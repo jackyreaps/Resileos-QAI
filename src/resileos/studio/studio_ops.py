@@ -374,7 +374,9 @@ def build_world(project: dict[str, Any], body: dict[str, Any], on_step: Step = _
                              source="made")
     words = {"regions_fit": "Neighbouring regions fit together", "tiles_fit": "Neighbouring tiles fit together",
              "tiles_nest_in_regions": "Every tile fits its region", "game_rules_hold": "Game rules hold for 12 rounds",
-             "timeline_fits": "The timeline has no clashes"}
+             "timeline_fits": "The timeline has no clashes", "detail_built": "Detail tiles are filled in",
+             "detail_copies_within_waist": "Detail stays within 36 copies",
+             "places_oriented": "Each place has a facing"}
     summary = [("✓ " if ok else "✗ ") + words.get(k, k) for k, ok in ev["checks"].items()]
     summary += [
         f"{p['name'] or 'Unnamed'} is in the {_TILE_WORDS.get(p['region_kind'], p['region_kind'])}"
