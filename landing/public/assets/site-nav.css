@@ -13,6 +13,17 @@
 html:not(.signed-in) body:has(.site-strip) #portal {
   min-height: calc(100dvh - 64px);
 }
+html.app-open body:has(.site-strip) {
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+body:has(.site-strip) .app-shell {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
 .site-strip-inner {
   max-width: 1120px;
   margin: 0 auto;
@@ -54,7 +65,7 @@ html:not(.signed-in) body:has(.site-strip) #portal {
 .site-strip-links a.is-chat {
   color: #fff !important;
   font-weight: 600;
-  background: linear-gradient(135deg, #5b8cff, #8b6cff);
+  background: #5b8cff;
 }
 .site-strip-links a.is-chat:hover {
   color: #fff !important;

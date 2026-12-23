@@ -55,6 +55,7 @@ body.studio-app { min-height: 100vh; background: var(--bg); }
 .sa-result { margin-top: 10px; }
 .sa-result .trail { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 4px; }
 .sa-result .trail-step { font-size: .86rem; color: var(--muted); }
+.sa-result .ui-skeleton { margin: 8px 0; width: min(220px, 100%); }
 .sa-result .trail-step.done::before { content: "✓ "; color: var(--ok); }
 .sa-result .trail-step.running::before { content: "• "; color: var(--accent); }
 .sa-result .trail-step.unavailable::before { content: "– "; color: var(--warn); }

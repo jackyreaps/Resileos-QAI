@@ -52,7 +52,9 @@
     }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok && typeof data.detail !== "string") {
-      data.detail = res.status === 503 ? "Sign-in email isn't available right now. Try again later." : "Something went wrong. Try again.";
+      data.detail = (res.status === 503 || res.status === 502)
+        ? "Sign-in email isn't available right now. Try again later, or use your password."
+        : "Something went wrong. Try again.";
     }
     return { res: res, data: data };
   }

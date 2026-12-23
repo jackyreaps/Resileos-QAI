@@ -61,15 +61,15 @@ code, pre, .mono { font-family: var(--mono); }
 }
 .logo-mark {
   width: 28px; height: 28px; border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 0 24px var(--accent-glow);
+  background: var(--accent);
+  box-shadow: none;
 }
 .nav-links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
 .nav-links a { color: var(--muted); font-size: 0.9rem; }
 .nav-links a:hover { color: var(--text); text-decoration: none; }
 .nav-cta {
   padding: 8px 14px !important; border-radius: 9px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff !important; font-weight: 600; font-size: 0.88rem !important;
 }
 .nav-cta:hover { filter: brightness(1.08); text-decoration: none !important; }
@@ -108,8 +108,8 @@ h1 .line2 { color: transparent; background: linear-gradient(105deg, var(--accent
   border: 1px solid transparent; cursor: pointer; font-family: inherit;
 }
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #fff; box-shadow: 0 8px 28px var(--accent-glow);
+  background: var(--accent);
+  color: #fff; box-shadow: none;
 }
 .btn-primary:hover { filter: brightness(1.07); text-decoration: none; }
 .btn-ghost {
@@ -446,9 +446,9 @@ footer a { color: var(--muted); }
 .nav-links a.nav-cta {
   padding: 8px 14px !important;
   color: #fff !important; font-weight: 600; font-size: 0.9rem !important;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
 }
-.nav-links a.nav-cta:hover { color: #fff; filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.nav-links a.nav-cta:hover { color: #fff; filter: brightness(1.08); background: var(--accent); }
 .nav-toggle {
   display: none;
   width: 42px; height: 42px; padding: 0;

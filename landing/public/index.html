@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Resileos — Remembers exactly. Grows with your hub.</title>
-  <meta name="description" content="Remembers exactly, grows with your hub, and does not make things up. Stores, derives, and abstains." />
+  <title>Resileos AI — Remembers exactly. Grows with your hub.</title>
+  <meta name="description" content="Resileos AI remembers exactly, grows with your hub, and does not make things up. Titanos stores facts, derives from those facts, and abstains when it does not know." />
   <meta name="theme-color" content="#06080e" />
   <link rel="icon" href="/assets/gods/hermes.webp" />
   <link rel="stylesheet" href="/assets/fonts/fonts.css" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/ui-kit.css" />
   <script>
     (function () {
       var routes = {
@@ -39,7 +40,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <nav class="nav" aria-label="Primary">
     <div class="nav-inner">
-      <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span> Resileos</a>
+      <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span> Resileos AI</a>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
         <span></span><span></span><span></span>
       </button>
@@ -55,11 +56,12 @@
   <main id="main">
     <header class="hero" id="top">
       <div class="hero-copy">
-        <div class="eyebrow">Stores · Derives · Abstains</div>
+        <div class="eyebrow">Resileos AI · Stores · Derives · Abstains</div>
         <h1>Remembers exactly.<br><span class="line2">Grows with your hub.</span></h1>
         <p class="lede">
-          It keeps the facts you store, derives only from those facts, and abstains when it does not know.
-          <strong>It does not make things up.</strong> Open chat, or read how a fact moves through the engine.
+          Resileos AI keeps the facts you store, derives only from those facts, and abstains when it does not know.
+          <strong>It does not make things up.</strong> Titanos is the engine over the deterministic residual core: it stores a fact, follows a stored path, or leaves an unknown empty.
+          Open chat, or read how a fact moves through the engine.
         </p>
         <div class="cta-row">
           <a class="btn btn-primary" href="/chat">Open chat</a>
@@ -125,8 +127,8 @@
     <section id="does">
       <div class="meander" aria-hidden="true"></div>
       <h2>What it does</h2>
-      <p class="sub">Exact memory for structured work. Capability scales with what you store in your hubs, not with guessing harder.</p>
-      <div class="verb-grid">
+      <p class="sub">Exact memory for structured work. Titanos sits over a deterministic residual core. <code>ask</code>, <code>ask_list</code>, and <code>chain</code> return ACCEPTED, ABSTAINED, or CONFLICT. Capability scales with what you store in your hubs, not with guessing harder.</p>
+      <div class="grid">
         <article class="card">
           <span class="badge badge-ok">STORES</span>
           <h3>Remembers exactly</h3>
@@ -142,6 +144,77 @@
           <h3>Doesn't make things up</h3>
           <p>Unknown pairs stay empty. On the same run, 12 of 12 unknown probes abstained. The invention bench derived 0 and invented 0.</p>
         </article>
+        <article class="card">
+          <span class="badge badge-soon">CONFLICT</span>
+          <h3>Dated facts that disagree</h3>
+          <p>Facts can carry a valid-from and valid-to window. Ask as of a date. If overlapping dated facts disagree, Titanos returns CONFLICT instead of picking one.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="pages">
+      <div class="meander" aria-hidden="true"></div>
+      <h2>On this site</h2>
+      <p class="sub">These pages and tools are already in the product. Each line says what that surface actually does.</p>
+      <div class="grid">
+        <article class="card">
+          <h3><a href="/chat">Chat</a></h3>
+          <p>Ask from stored facts, attach pictures, clips, text, or Lean files, and search the hub first. Signed-out use is a short trial. Sign in to save conversations.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/studio">Studio</a></h3>
+          <p>Build a world, make clips, and create pictures from your own photos. Made work is marked not checked. Text-to-video stays unavailable when no provider is set.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/how-it-works">How it works</a></h3>
+          <p>Learn, query, chain, dated facts, abstain, and conflict. The measured benches are on that page. They do not measure general reasoning.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/kin">Kin</a></h3>
+          <p>The role map: Titanos, Zeus, the residual core, Kin, Demi-gods, Moirai, and Studio legions.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/pricing">Pricing</a></h3>
+          <p>Start free. Sign in for a free key. Builder and Team use Stripe checkout. Guild and world routes are not mounted on the hosted API yet.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/files">My files</a></h3>
+          <p>Signed-in uploads stay with the account. Chat and Studio can use those files.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/account">Account</a></h3>
+          <p>See the signed-in email, the account key, the plan, and the optional password.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/login">Sign in</a></h3>
+          <p>One email sign-in for chat, account, and admin. Use a password or a one-time link.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="alt" id="limits">
+      <div class="inner">
+        <div class="meander" aria-hidden="true"></div>
+        <h2>What it does not claim</h2>
+        <p class="sub">These limits are already written on How it works and in the capability notes.</p>
+        <div class="grid">
+          <article class="card">
+            <h3>Residual compression</h3>
+            <p>The residual core compresses images and video frames you already have. It does not generate pixels from a prompt.</p>
+          </article>
+          <article class="card">
+            <h3>Senses</h3>
+            <p>Image, audio, video, and text perception report signal statistics. They do not recognize objects, speech, or scenes, and they do not translate.</p>
+          </article>
+          <article class="card">
+            <h3>Grounded speech</h3>
+            <p>Stored rows can be turned into template sentences marked grounded. Empty rows return that nothing is stored.</p>
+          </article>
+          <article class="card">
+            <h3>Hubs</h3>
+            <p><code>user:</code>, <code>world:</code>, and <code>org:</code> keep owned memory apart. Capability grows with what you store there.</p>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -149,7 +222,7 @@
       <div class="inner">
         <div class="meander" aria-hidden="true"></div>
         <h2>A few patrons</h2>
-        <p class="sub">The engine has named roles. The full map, including Kin, Demi-gods, and Studio legions, is on its own page. Hermes is paths and dispatch. Hades is lessons and checkpoints, not Studio. Apollo is proof.</p>
+        <p class="sub">Titanos is the engine. Zeus applies a write only after reviewers approve. The residual core is the source of truth. The four cards below are a short list. The full map is on Kin.</p>
         <div class="pantheon-grid">
           <a class="pantheon-card" href="/kin#structure">
             <span class="frame img-hover"><img src="/assets/gods/zeus.webp" width="864" height="1152" alt="AI-generated portrait of Zeus Ammon, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
@@ -167,6 +240,24 @@
             <span class="frame img-hover"><img src="/assets/gods/hermes.webp" width="864" height="1152" alt="AI-generated portrait of Hermes, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
             <span class="meta"><span class="name">Hermes</span><span class="role">Dispatch</span></span>
           </a>
+        </div>
+        <div class="grid" style="margin-top: 18px;">
+          <article class="card">
+            <h3>Kin</h3>
+            <p>Iris observes. Metis sets policy. Hermes ranks context. Apollo checks success. Hades keeps lessons. Aphrodite keeps preferences and does not write residual facts. Eat accepts, rejects, or abstains before a learn. Athena fails closed when Apollo does not succeed.</p>
+          </article>
+          <article class="card">
+            <h3>Demi-gods</h3>
+            <p>Themis, Momus, Hephaestus, Nike, and Atlas are summoned for one check, then dismissed. They are deterministic checks, not a language model.</p>
+          </article>
+          <article class="card">
+            <h3>Moirai and Psyche</h3>
+            <p>Clotho, Lachesis, Atropos, and Harmonia sit under Hermes. Psyche is a state container, not a Kin and not evidence of awareness.</p>
+          </article>
+          <article class="card">
+            <h3>Legions and Forge</h3>
+            <p>A legion is one bounded tool on one Kin. Calliope, Ligeia, and Echo sit under Aphrodite. Hephaestus is Forge patronage, not a Kin. With no video provider, Forge stays unavailable and invents no URL.</p>
+          </article>
         </div>
         <p class="cta-row tight-top"><a class="btn btn-ghost" href="/kin">Open the Kin map</a></p>
       </div>
@@ -192,10 +283,12 @@
       <a href="/pricing">Pricing</a>
       <a href="/chat">Chat</a>
       <a href="/studio">Studio</a>
+      <a href="/files">Files</a>
+      <a href="/account">Account</a>
       <a href="/credits">Credits</a>
       <a href="https://github.com/jackyreaps/Resileos-QAI">GitHub</a>
     </nav>
-    <div>Resileos · Remembers exactly · Stores, derives, abstains</div>
+    <div>Resileos AI · Remembers exactly · Stores, derives, abstains</div>
     <div>No trackers · float32 default · Hubs grow capability</div>
     <p class="credits">Portraits expand the earlier figures in bronze, marble, and crystal. Where a public-domain sculpture was the reference, that photograph is credited. <a href="/credits">Image credits</a>.</p>
   </footer>
@@ -205,5 +298,6 @@
   <script src="/assets/vendor/lenis.min.js"></script>
   <script src="/assets/site.js"></script>
   <script src="/assets/nav.js"></script>
+  <script src="/assets/ui-kit.js"></script>
 </body>
 </html>

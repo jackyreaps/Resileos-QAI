@@ -402,8 +402,9 @@
     await flush();
     var out = $(resultId);
     out.innerHTML = "";
-    var trail = el("ul", { class: "trail live" });
+    var trail = el("ul", { class: "trail live bui-task-rows" });
     out.appendChild(trail);
+    out.appendChild(el("span", { class: "ui-skeleton", "aria-hidden": "true" }));
     status("Working…");
     var final = null, error = null;
     var res = window.ResileosParts ? await window.ResileosParts.run({
@@ -411,12 +412,14 @@
       resumeUrl: function (id) { return "/api/session/v1/chat/stream/" + id; },
       fallback: function () { return call("POST", "/" + project.id + "/op/" + op, body); },
       onPart: function (p) {
-        if (p.type === "step") trail.appendChild(el("li", { class: "trail-step " + p.status, text: p.label }));
+        if (p.type === "step") trail.appendChild(el("li", { class: "trail-step bui-task-row " + p.status, text: p.label }));
         if (p.type === "final") final = p;
         if (p.type === "error") error = p.label;
       }
     }) : { fallback: true, result: await call("POST", "/" + project.id + "/op/" + op, body) };
     if (res && res.error && res.response) { var d = await res.response.json().catch(function () { return {}; }); error = d.detail || "Couldn't make that."; }
+    var skel = out.querySelector(".ui-skeleton");
+    if (skel) skel.remove();
     if (error) { status(error, "error"); out.appendChild(el("p", { class: "sa-msg error", text: error })); return; }
     project = await call("GET", "/" + project.id);
     var result = res && res.fallback ? res.result.result : (final && final.assist && final.assist.result) || {};

@@ -1,0 +1,222 @@
+/* Vanilla ports of fitting pieces from the public component libraries.
+   The site stays HTML/CSS/JS. React packages are not loaded.
+
+   shadcn/ui: button, card, badge, input, tabs, sidebar, skeleton, separator
+   Beautiful UI: task rows, loading state, tool chips, prompt bar
+   beUI: magnetic button, sliding tabs
+   Rare UI: quiet fluid-orb status mark
+   Transitions.dev: press, focus ring, toast, skeleton reveal, reduced motion
+*/
+
+:root {
+  --ui-radius: 10px;
+  --ui-radius-lg: 14px;
+  --ui-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-quick: 160ms;
+  --ui-panel: 240ms;
+}
+
+/* shadcn-like buttons: quieter fill, press dip, keyboard focus ring */
+.btn,
+.nav-cta,
+button.send {
+  border-radius: var(--ui-radius);
+  transition:
+    transform var(--ui-quick) var(--ui-ease),
+    background-color var(--ui-quick) var(--ui-ease),
+    border-color var(--ui-quick) var(--ui-ease),
+    box-shadow var(--ui-quick) var(--ui-ease),
+    filter var(--ui-quick) var(--ui-ease);
+}
+.btn:active,
+.nav-cta:active,
+button.send:active {
+  transform: translateY(1px) scale(0.98);
+}
+.btn:focus-visible,
+.nav-cta:focus-visible,
+.nav-links a:focus-visible,
+.sa-nav a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-ring);
+}
+.btn-primary,
+.nav-links a.nav-cta {
+  background: var(--accent);
+  box-shadow: none;
+}
+.site-strip-links a.is-chat {
+  background: #5b8cff !important;
+  color: #fff !important;
+  box-shadow: none;
+}
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border);
+}
+.btn-magnetic { will-change: transform; }
+
+/* Cards and badges */
+.sa-card,
+.price-card,
+.panel,
+.card {
+  border-radius: var(--ui-radius-lg);
+  box-shadow: none;
+}
+.sa-tag,
+.panel .tag,
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+}
+.sa-tag.unverified,
+.ui-badge.warn {
+  background: rgba(240, 180, 41, 0.12);
+  border-color: rgba(240, 180, 41, 0.35);
+  color: var(--warn);
+}
+
+/* Inputs */
+.sa-card input,
+.sa-card textarea,
+.sa-card select,
+.sa-new input,
+.field input,
+.field textarea {
+  border-radius: var(--ui-radius);
+  transition: border-color var(--ui-quick) var(--ui-ease), box-shadow var(--ui-quick) var(--ui-ease);
+}
+
+/* Studio sidebar + sliding tabs */
+.sa-rail {
+  background: color-mix(in srgb, var(--bg-elev) 92%, #000);
+}
+.sa-nav a {
+  transition: background-color var(--ui-quick) var(--ui-ease), color var(--ui-quick) var(--ui-ease);
+}
+.sa-nav a[aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.seg {
+  position: relative;
+}
+.seg label span {
+  transition: background-color var(--ui-quick) var(--ui-ease), color var(--ui-quick) var(--ui-ease);
+}
+
+/* Beautiful UI task rows for Studio progress */
+.sa-result .trail.bui-task-rows,
+.trail.bui-task-rows {
+  gap: 6px;
+}
+.sa-result .trail-step.bui-task-row,
+.trail-step.bui-task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+  color: var(--text);
+  animation: ui-row-in var(--ui-panel) var(--ui-ease);
+}
+.trail-step.bui-task-row.running {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.trail-step.bui-task-row.done {
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
+}
+.bui-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1a2336;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+/* Loading: skeleton + quiet orb */
+.ui-skeleton {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1a2336, #243049, #1a2336);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.2s linear infinite;
+}
+.ui-orb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #dbe7ff, var(--accent) 55%, #31467a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  flex: 0 0 auto;
+}
+.sa-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: ui-toast-in var(--ui-panel) var(--ui-ease);
+}
+.sa-status:empty { display: none; animation: none; }
+
+/* Chat prompt bar */
+.input-box {
+  border-radius: 18px !important;
+  box-shadow: none;
+}
+.input-box:focus-within {
+  box-shadow: var(--ui-ring) !important;
+}
+.file-chip,
+.composer-action {
+  border-radius: 999px;
+}
+
+@keyframes ui-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@keyframes ui-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .nav-cta, button.send, .sa-nav a, .seg label span,
+  .sa-card input, .sa-card textarea, .sa-card select {
+    transition: none;
+  }
+  .btn:active, .nav-cta:active, button.send:active { transform: none; }
+  .ui-skeleton, .trail-step.bui-task-row, .sa-status { animation: none; }
+  .btn-magnetic { transform: none !important; }
+}
+
+@media (max-width: 760px) {
+  .sa-nav a[aria-current="page"] {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+}

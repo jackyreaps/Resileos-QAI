@@ -19,6 +19,7 @@
     </script>
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
     <link rel="stylesheet" href="/assets/site-nav.css" />
+    <link rel="stylesheet" href="/assets/ui-kit.css" />
     <script src="/assets/auth.js"></script>
     <script src="/assets/nav.js" defer></script>
     <script src="/assets/media.js"></script>
@@ -183,8 +184,8 @@
             border: 0;
             cursor: pointer;
             color: #fff;
-            background: linear-gradient(135deg, var(--accent-2), var(--user-b));
-            box-shadow: 0 8px 24px var(--accent-glow);
+            background: var(--accent-2);
+            box-shadow: none;
         }
         .portal-go {
             border-radius: 12px;
@@ -614,6 +615,7 @@
             .empty h2 { font-size: 2.5rem; }
             .portal-card { padding: 22px 16px 16px; }
             .composer-hint { font-size: 0.7rem; }
+            textarea.composer { min-height: 68px; }
             #studio-tools { grid-template-columns: 1fr; }
         }
     </style>
@@ -2270,5 +2272,6 @@
         showApp();
     </script>
     <script src="/assets/chat-ui.js"></script>
+  <script src="/assets/ui-kit.js"></script>
 </body>
 </html>
