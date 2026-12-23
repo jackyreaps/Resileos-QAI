@@ -174,6 +174,18 @@ export function emailMode(env) {
   return "";
 }
 
+function emailTimeoutMs(env) {
+  return intEnv(env, "EMAIL_SEND_TIMEOUT_MS", 8000);
+}
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label || "email send timed out")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export async function sendEmail(env, message, deps = {}) {
   const mode = emailMode(env);
   if (!mode) {
@@ -181,16 +193,18 @@ export async function sendEmail(env, message, deps = {}) {
     err.code = "email_not_configured";
     throw err;
   }
+  const timeoutMs = emailTimeoutMs(env);
+  const fetchImpl = deps.fetchImpl || fetch;
+  const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined;
   if (mode === "cloudflare-binding") {
-    await env.EMAIL.send({
+    await withTimeout(env.EMAIL.send({
       to: message.to,
       from: String(env.EMAIL_FROM).trim(),
       subject: message.subject,
       text: message.text,
-    });
+    }), timeoutMs, "email send timed out");
     return;
   }
-  const fetchImpl = deps.fetchImpl || fetch;
   if (mode === "cloudflare-api") {
     const account = String(env.CLOUDFLARE_ACCOUNT_ID).trim();
     const res = await fetchImpl(
@@ -207,6 +221,7 @@ export async function sendEmail(env, message, deps = {}) {
           subject: message.subject,
           text: message.text,
         }),
+        signal,
       }
     );
     if (!res.ok) throw new Error("email send failed");
@@ -225,6 +240,7 @@ export async function sendEmail(env, message, deps = {}) {
       subject: message.subject,
       text: message.text,
     }),
+    signal,
   });
   if (!res.ok) throw new Error("email send failed");
 }
@@ -704,7 +720,15 @@ function noStore(response) {
   return response;
 }
 
-export async function handleMagicLink({ request, env, now, send }) {
+export async function handleMagicLink(args) {
+  try {
+    return await sendMagicLink(args);
+  } catch {
+    return detail("We couldn't send the email just now. Try again in a minute.", 502);
+  }
+}
+
+async function sendMagicLink({ request, env, now, send }) {
   if (!originAllowed(request, env)) return detail("Cross-site request blocked.", 403);
   if (!emailMode(env)) return detail("email not configured", 503);
   const kv = env.KEYS;
@@ -749,7 +773,11 @@ export async function handleMagicLink({ request, env, now, send }) {
   ].join("\n");
   const deliver = send || ((message) => sendEmail(env, message));
   try {
-    await deliver({ to: email, subject, text });
+    await withTimeout(
+      Promise.resolve().then(() => deliver({ to: email, subject, text })),
+      emailTimeoutMs(env),
+      "email send timed out"
+    );
   } catch (err) {
     await kv.delete(`magic:${await sha256Hex(issued.token)}`);
     if (err && err.code === "email_not_configured") return detail("email not configured", 503);

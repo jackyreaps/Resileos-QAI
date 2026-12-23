@@ -139,6 +139,29 @@ test("magic link is rate limited per IP and per email", async () => {
   assert.equal(ipSecond.status, 429);
 });
 
+test("a hung or crashing email send returns JSON, not an uncaught failure", async () => {
+  const kv = memoryKv();
+  const env = { ...baseEnv(kv), EMAIL_SEND_TIMEOUT_MS: "20" };
+  const hung = await handleMagicLink({
+    request: request("/api/session/magic-link", { method: "POST", body: { email: "ada@example.com" } }),
+    env,
+    now: () => NOW,
+    send: () => new Promise(() => {}),
+  });
+  assert.equal(hung.status, 502);
+  assert.match((await hung.json()).detail, /couldn't send the email/);
+  const crashed = await handleMagicLink({
+    request: request("/api/session/magic-link", { method: "POST", body: { email: "ada@example.com" } }),
+    env: baseEnv(kv),
+    now: () => NOW,
+    send: async () => {
+      throw new Error("provider down");
+    },
+  });
+  assert.equal(crashed.status, 502);
+  assert.equal(typeof (await crashed.json()).detail, "string");
+});
+
 test("email is not configured returns 503 and does not send", async () => {
   const kv = memoryKv();
   const sent = [];
