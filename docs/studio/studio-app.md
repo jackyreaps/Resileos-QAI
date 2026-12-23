@@ -49,7 +49,7 @@ The operation names are `add_asset`, `edit`, `variations`, `clip`, `recolor_clip
 - **#5 Phase-based video:** used, through Muse. In-betweens are phase-based on the cascade bands, and each level gets a Kuramoto coherence score (`clip_metrics.phase_band_coherence`). It uses a whole-picture phase unwrap instead of a steerable pyramid.
 - **#8 Temporal lore consistency:** partly used. Quintuple bounds with an Allen-style overlap and order check. Datalog rules are not done yet.
 - **Runners-up:** structured game rules with Lean invariants (§10), and the native edit operations (§11): tone, crop, mirror, and over.
-- **#7 Leveled WFC:** partly used, through Muse. WFC runs at frame 3 (regions) and frame 9 (scene tiles). Frame 12 detail tiles and the Penrose pentagrid wait on two questions (see Muse below).
+- **#7 Leveled WFC:** used, through Muse. WFC runs at frame 3 (regions), frame 9 (scene tiles), and frame 12 (detail tiles). Frame 5 places get a pentagrid orientation.
 - **Not used yet:** #2 VSA layer, #4 resonator cleanup, #6 MAP-Elites, #9 persistence metrics, #10 color upgrades.
 
 ## Frame math (the user's rule)
@@ -82,8 +82,9 @@ Muse is a legion under Apollo, not a Kin (`kin/studio_tools.py`: `muse`, `run_mu
   - Each clip is checked with `clip_check_metrics` and `phase_band_coherence`. Confidence is the mean per-level R.
 - **Worlds** (`level_core.environment`, op `build_world`):
   - Frame 3: a 3 × 3 region layout by WFC (span 12 on the 36 lattice).
-  - Frame 5: places and factions are put into land regions. This is the orientation frame, so it has no span and no tiles.
+  - Frame 5: places and factions are put on land that matches the name and notes (Harbor → coast, Hill Fort → hills). This is the orientation frame, so it has no span and no tiles. Each place gets one of five pentagrid orientations. Line spacing on the 36-grid is the Fibonacci mark 13 (integer stand-in for 36·φ⁻² ≈ 13.75); marks 8 and 13 are the lattice pair. Orientation does not change tile odds at frames 9 or 12.
   - Frame 9: a 9 × 9 scene-tile layout by WFC (span 4). Each tile is limited to what its region can hold, so each region's 3 × 3 tiles nest exactly.
+  - Frame 12: detail tiles (span 3) nest 12 ⊂ 9 ⊂ 3. The primary parent is the frame-9 tile under the detail tile's centre. A tile that crosses a frame-9 boundary is also limited by every overlapped parent’s residual budget. Frame 3 is the region container, never a substitute parent. Copies stop at the waist of 36. Color and detail stay full strength.
   - The map is the 36 × 36 waist lattice, with colors at full strength.
   - The scene graph is the overlay tree world (3) → places (5) → scenes (9) → shot assets (12).
   - Game rules are played and checked, and a Lean source is produced when the game has whole-number stats.
@@ -92,7 +93,7 @@ Muse is a legion under Apollo, not a Kin (`kin/studio_tools.py`: `muse`, `run_mu
   - With a scene set in a place of the world, Muse makes a slow pan over that world's map, starting at the place. It uses the magnetic-phase/φ motion step and 12 frames, as single-picture clips already do. The page says plainly that the words were not turned into pictures.
   - Words alone, or a scene with no place, stay `UNAVAILABLE` with `url: null`. The external provider slot is unchanged, and it is `UNAVAILABLE` when no provider is set up.
 
-### Not built yet (questions for the user)
+### Frame-12 and pentagrid rules
 
-1. **Frame-12 detail tiles.** A frame-12 block is 3 units and a frame-9 block is 4, so detail tiles straddle scene tiles. Should a detail tile take its constraints from the scene tile under its center, from every scene tile it overlaps, or nest directly in the frame-3 region (12 is a multiple of 3, giving 4 × 4 per region) and skip 9?
-2. **Penrose pentagrid.** Frame 5 is orientation only. Should the pentagrid give each frame-5 place one of its five orientations? If so, which line spacing on the 36 lattice? Or should it bias WFC tile weights, and at which frame? Its φ inflation does not line up with the 3 → 9 → 12 lattice ratios (3 and 4/3), so the level mapping is a choice.
+1. **Frame-12 detail tiles.** Nesting is 12 ⊂ 9 ⊂ 3. Frame 12 is the outer cascade level. A detail tile anchors to the frame-9 tile under its centre and is also limited by every frame-9 tile it overlaps. Frame 3 never substitutes as parent. Block widths 3 and 4 never share a tile size; boundaries coincide every 12. The waist of 36 is the only total copy cap.
+2. **Penrose pentagrid.** Frame 5 is orientation only. Each place gets one of five orientations. Spacing is 36·φ⁻² or the Fibonacci marks 8 and 13 (integer lattice prefers 13). Frames 9 and 12 stay axis-aligned waist blocks.

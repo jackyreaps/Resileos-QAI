@@ -9,7 +9,17 @@ from resileos.studio import level_core as core
 from resileos.studio import projects as P
 from resileos.studio import studio_ops as O
 from resileos.substrate.suite_constants import PHI
-from resileos.ui.cascade_address import CASCADE_FRAMES, frame_control, frame_weight, phi_address
+from resileos.ui.cascade_address import (
+    CASCADE_FRAMES,
+    FIBONACCI_MARKS,
+    WAIST,
+    frame_control,
+    frame_weight,
+    parent_under_center,
+    pentagrid_spacing,
+    phi_address,
+    tiles_overlapped,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 PIC = np.random.default_rng(3).random((18, 22, 3)).round(3).tolist()
@@ -311,14 +321,119 @@ def test_leveled_wfc_environment_nests_and_keeps_the_frame_rules():
     assert env["regions"]["adjacency_ok"] and env["tiles"]["adjacency_ok"] and env["tiles"]["nested_in_regions"]
     # Places sit at frame 5: orientation, no span, no tiles.
     assert all(p["frame"] == 5 and p["region_kind"] != "sea" for p in env["places"])
+    assert all(p["orientation"] in {0, 1, 2, 3, 4} for p in env["places"])
     assert frame_control(5)["span"] is None
-    # Frame 12 detail is not built until the inheritance rule is chosen.
-    assert env["detail"]["built"] is False
+    # Frame 12 detail nests 12 ⊂ 9 ⊂ 3 and stays within the waist of 36.
+    assert env["detail"]["built"] is True
+    assert env["detail"]["copy_count"] <= WAIST
     assert env["map"].shape == (36, 36, 3) and env["map"].max() > 0.9  # full-strength colour
     # Scene graph: world 3 -> place 5 -> scene 9 -> shot asset 12.
     frames = {i["name"]: i["frame"] for i in env["scene_graph"]["instances"]}
     assert frames == {"Salt Coast": 3, "Harbor": 5, "Arrival": 9, "x1": 12, "Hill Fort": 5}
     assert not core.adjacency_ok([["sea", "mountain"]], core.REGION_TILES)
+
+
+def test_frame12_primary_parent_is_the_frame9_tile_under_center():
+    env = core.environment(WORLD)
+    assert env["detail"]["built"] is True
+    for i in range(12):
+        for j in range(12):
+            parent = parent_under_center(i, j, 12, 9)
+            cy, cx = i * 3 + 1.5, j * 3 + 1.5
+            assert parent == (int(cy // 4), int(cx // 4))
+    for copy in env["detail"]["copies"]:
+        assert tuple(copy["parent"]) == parent_under_center(copy["i"], copy["j"], 12, 9)
+        assert copy["strength"] == 1.0  # address never dims detail
+        assert copy["address"] == round(frame_weight(12), 6)
+
+
+def test_frame12_overlap_constraint_across_a_frame9_boundary():
+    # Tile (1, 0) covers rows 3..5 on the 36-lattice, so it straddles the
+    # frame-9 boundary at 4. Widths 3 and 4 never share a tile size.
+    overlaps = tiles_overlapped(1, 0, 12, 9)
+    assert (0, 0) in overlaps and (1, 0) in overlaps
+    assert parent_under_center(1, 0, 12, 9) == (1, 0)
+    env = core.environment(WORLD)
+    residual = core._scene_residual(env["tiles"]["grid"])
+    kept = {(c["i"], c["j"]) for c in env["detail"]["copies"]}
+    straddling = [c for c in env["detail"]["copies"] if len(c["overlaps"]) > 1]
+    for copy in env["detail"]["copies"]:
+        assert copy["overlaps"] == [list(p) for p in tiles_overlapped(copy["i"], copy["j"], 12, 9)]
+        assert copy["parent"] in copy["overlaps"]
+        allowed = None
+        for pi, pj in (tuple(p) for p in copy["overlaps"]):
+            kind = env["tiles"]["grid"][pi][pj]
+            opts = set(core.SCENE_TILES[kind]["next"]) | {kind}
+            allowed = opts if allowed is None else allowed & opts
+            assert residual[pi][pj] >= 1 / 64  # every overlapped parent still has residual budget
+        assert copy["kind"] in (allowed or set())
+    # A kept copy that crosses a boundary lists every overlapped parent.
+    assert straddling and all(len(c["overlaps"]) >= 2 for c in straddling)
+    # A tile whose overlapped parent is under the residual floor is not kept.
+    for i in range(12):
+        for j in range(12):
+            overlaps = tiles_overlapped(i, j, 12, 9)
+            if any(residual[pi][pj] < 1 / 64 for pi, pj in overlaps):
+                assert (i, j) not in kept
+    # Boundaries of 3 and 4 coincide every 12; tile (4, 0) starts on a shared edge.
+    assert tiles_overlapped(4, 0, 12, 9)[0][0] == 3  # row 12 / 4 = 3
+
+
+def test_detail_copies_stay_within_the_waist():
+    env = core.environment(WORLD)
+    assert env["detail"]["copy_count"] == len(env["detail"]["copies"])
+    assert env["detail"]["copy_count"] <= 36
+    assert env["detail"]["waist"] == 36
+
+
+def test_orientation_only_at_frame_5_and_does_not_shift_tile_odds():
+    env = core.environment(WORLD)
+    assert all(p["frame"] == 5 and p["orientation"] in {0, 1, 2, 3, 4} for p in env["places"])
+    assert "orientation" not in env["tiles"] and "orientation" not in env["detail"]
+    assert env["tiles"]["frame"]["orientation"] is False
+    assert env["detail"]["frame"]["orientation"] is False
+    renamed = {
+        **WORLD,
+        "bible": {
+            **WORLD["bible"],
+            "places": [{"id": "pa", "name": "Harbor", "notes": "west"}, {"id": "pb", "name": "Hill Fort"}],
+            "factions": [{"id": "fa", "name": "Guild of the Peak"}],
+        },
+    }
+    other = core.environment(renamed)
+    # Same seed: renaming places may move them, but frame 9/12 tile odds stay put.
+    assert other["tiles"]["grid"] == env["tiles"]["grid"]
+    assert other["detail"]["grid"] == env["detail"]["grid"]
+    assert other["regions"]["grid"] == env["regions"]["grid"]
+
+
+def test_pentagrid_spacing_is_phi_or_fibonacci_marks():
+    spacing = pentagrid_spacing()
+    phi = 36 * PHI ** -2
+    assert spacing["phi"] == pytest.approx(phi)
+    assert spacing["marks"] == FIBONACCI_MARKS == (8, 13)
+    assert spacing["used"] in (8, 13) or spacing["used"] == pytest.approx(phi)
+    assert spacing["used"] != 36 / 5
+    env = core.environment(WORLD)
+    used = env["pentagrid"]["spacing"]["used"]
+    assert used in (8, 13) or used == pytest.approx(phi)
+
+
+def test_places_match_terrain_by_name():
+    env = core.environment(WORLD, seed=2)
+    kinds = {cell for row in env["regions"]["grid"] for cell in row}
+    assert "coast" in kinds and ({"hills", "mountain"} & kinds)
+    by_name = {p["name"]: p for p in env["places"]}
+    assert by_name["Harbor"]["region_kind"] == "coast"
+    assert by_name["Hill Fort"]["region_kind"] in {"hills", "mountain"}
+    # Notes count too, and an unmatched name still lands on land.
+    noted = core.environment({
+        **WORLD,
+        "bible": {**WORLD["bible"], "places": [{"id": "pc", "name": "Westwatch", "notes": "a stone hill fort"}]},
+    }, seed=2)
+    assert noted["places"][0]["region_kind"] in {"hills", "mountain"}
+    guild = by_name["Guild"]
+    assert guild["region_kind"] != "sea"
 
 
 def test_muse_is_an_apollo_legion_that_returns_evidence_never_facts(tmp_path):

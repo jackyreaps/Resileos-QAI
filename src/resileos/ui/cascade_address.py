@@ -277,6 +277,105 @@ def frame_weight(frame: int) -> float:
     return phi_address(frame) / phi_address(CASCADE_FRAMES[0])
 
 
+# Fibonacci marks on the integer 36-lattice. 13 is the nearest mark to
+# 36·φ^{-2} ≈ 13.75. Never 36/5: the 5-frame is orientation, not a divisor.
+FIBONACCI_MARKS: tuple[int, int] = (8, 13)
+PENTAGRID_LATTICE = 13
+
+
+def pentagrid_spacing() -> dict[str, Any]:
+    """Line spacing for the frame-5 pentagrid on the waist of 36.
+
+    ``phi`` is 36·φ^{-2}. ``marks`` are the Fibonacci integers 8 and 13.
+    ``used`` is the integer lattice spacing (13). This spacing belongs
+    to the orientation layer only; frames 9 and 12 stay axis-aligned
+    waist blocks.
+    """
+    from resileos.substrate.suite_constants import PHI
+
+    phi = float(WAIST) * float(PHI ** -2)
+    return {
+        "phi": phi,
+        "marks": FIBONACCI_MARKS,
+        "lattice": PENTAGRID_LATTICE,
+        "used": PENTAGRID_LATTICE,
+        "waist": WAIST,
+    }
+
+
+def pentagrid_orientation(x: float, y: float, *, spacing: float | None = None) -> int:
+    """One of five orientations {0, 1, 2, 3, 4} at a waist-lattice point.
+
+    Five line families at k·2π/5, indexed on the integer pentagrid.
+    Frame 5 only: callers must not feed this into frame-9 or frame-12
+    tile odds.
+    """
+    import math
+
+    delta = float(PENTAGRID_LATTICE if spacing is None else spacing)
+    if delta <= 0:
+        raise ValueError("pentagrid spacing must be positive")
+    total = 0
+    for k in range(BELT):
+        theta = k * 2.0 * math.pi / BELT
+        total += int(math.floor((float(x) * math.cos(theta) + float(y) * math.sin(theta)) / delta))
+    return total % BELT
+
+
+def block_span(frame: int) -> int:
+    """Waist block size at a tiled frame. Frame 5 has no span."""
+    span = waist_span(frame)
+    if span is None:
+        raise ValueError("frame 5 is orientation only; it has no block span")
+    return int(span)
+
+
+def tile_center(index: int, frame: int) -> float:
+    """Centre of tile ``index`` on the 36-lattice at ``frame``."""
+    span = block_span(frame)
+    return int(index) * span + span / 2.0
+
+
+def parent_under_center(child_i: int, child_j: int, child_frame: int = 12,
+                        parent_frame: int = 9) -> tuple[int, int]:
+    """Parent tile under the child tile's centre.
+
+    Frame-12 detail anchors to the frame-9 tile under its centre.
+    Nesting is 12 ⊂ 9 ⊂ 3; frame 3 is the region container, never a
+    substitute parent for a detail tile.
+    """
+    cy = tile_center(child_i, child_frame)
+    cx = tile_center(child_j, child_frame)
+    parent_span = block_span(parent_frame)
+    n = parent_frame
+    pi = min(n - 1, max(0, int(cy // parent_span)))
+    pj = min(n - 1, max(0, int(cx // parent_span)))
+    return pi, pj
+
+
+def tiles_overlapped(child_i: int, child_j: int, child_frame: int = 12,
+                     parent_frame: int = 9) -> list[tuple[int, int]]:
+    """Every parent tile the child tile covers, including a straddled boundary.
+
+    Frame-12 width 3 and frame-9 width 4 never share a tile size;
+    boundaries coincide every lcm(3, 4) = 12. A detail tile that crosses
+    a frame-9 boundary lists every overlapped parent.
+    """
+    child_span = block_span(child_frame)
+    parent_span = block_span(parent_frame)
+    y0, y1 = int(child_i) * child_span, int(child_i) * child_span + child_span
+    x0, x1 = int(child_j) * child_span, int(child_j) * child_span + child_span
+    n = parent_frame
+    rows = range(y0 // parent_span, (y1 - 1) // parent_span + 1)
+    cols = range(x0 // parent_span, (x1 - 1) // parent_span + 1)
+    out: list[tuple[int, int]] = []
+    for r in rows:
+        for c in cols:
+            if 0 <= r < n and 0 <= c < n:
+                out.append((r, c))
+    return out
+
+
 def orientation_scale(scale: str) -> dict[str, Any]:
     """Visual-path control for one orientation scale.
 

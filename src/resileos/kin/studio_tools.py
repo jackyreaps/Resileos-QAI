@@ -684,10 +684,15 @@ def _muse_environment(brief: dict[str, Any]) -> dict[str, Any]:
         return {"status": "FAILED", "reason": env.get("reason"), "confidence": 0.0}
     game = project.get("game") or {}
     bible = project.get("bible") or {}
+    detail = env.get("detail") or {}
+    copies = list(detail.get("copies") or [])
     checks = {
         "regions_fit": env["regions"]["adjacency_ok"],
         "tiles_fit": env["tiles"]["adjacency_ok"],
         "tiles_nest_in_regions": env["tiles"]["nested_in_regions"],
+        "detail_built": bool(detail.get("built")),
+        "detail_copies_within_waist": len(copies) <= 36,
+        "places_oriented": all(p.get("orientation") in {0, 1, 2, 3, 4} for p in env.get("places") or []),
     }
     game_out = check_game(game) if game.get("stats") else None
     if game_out is not None:
@@ -699,7 +704,7 @@ def _muse_environment(brief: dict[str, Any]) -> dict[str, Any]:
         "status": "MADE",
         "evidence": {**env, "game": game_out, "timeline": timeline, "checks": checks,
                      "lean_source": game_source if (game_source := game_lean_source(game)) else None,
-                     "method": "leveled wave function collapse: regions at frame 3, places at 5, scene tiles at 9"},
+                     "method": "leveled wave function collapse: regions at frame 3, places at 5 with orientation, scene tiles at 9, detail tiles at 12"},
         "confidence": sum(bool(v) for v in checks.values()) / len(checks),
     }
 
