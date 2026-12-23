@@ -45,7 +45,11 @@ from resileos.ui.cascade_address import (
     frame_control,
     frame_weight,
     keep_packet,
+    parent_under_center,
+    pentagrid_orientation,
+    pentagrid_spacing,
     phi_address,
+    tiles_overlapped,
 )
 
 MAX_SIDE = 256
@@ -291,10 +295,14 @@ def world_at(project: dict[str, Any], frame: int) -> dict[str, Any]:
 # lattice of 36: a frame-3 block is 12 units (3 × 3 blocks), a frame-9
 # block is 4 units (9 × 9 blocks), so each region holds exactly 3 × 3
 # scene tiles. Places and factions sit at frame 5, the orientation
-# frame, which has no span: they are placed in a region, not tiled.
-# Frame-12 detail tiles are not built: 12-blocks (3 units) do not nest
-# in 9-blocks (4 units), and how a detail tile inherits from the scene
-# tiles it straddles is an open choice (see docs/studio/studio-app.md).
+# frame, which has no span: they are placed in a region, not tiled,
+# and each gets one of five pentagrid orientations. Frame-12 detail
+# tiles are 3 units wide. Nesting is 12 ⊂ 9 ⊂ 3: a detail tile anchors
+# to the frame-9 tile under its centre and is also limited by every
+# frame-9 tile it overlaps. Frame 3 is the region container, never a
+# substitute parent. Widths 3 and 4 never share a tile size; boundaries
+# coincide every lcm(3, 4) = 12. The waist of 36 is the only total
+# copy cap. Color and detail stay full strength.
 REGION_TILES: dict[str, dict[str, Any]] = {
     "sea": {"next": {"sea", "coast"}, "holds": {"water"}, "weight": 3},
     "coast": {"next": {"sea", "coast", "plain"}, "holds": {"water", "sand", "grass"}, "weight": 2},
@@ -311,6 +319,17 @@ SCENE_TILES: dict[str, dict[str, Any]] = {
     "rock": {"next": {"rock", "grass", "trees", "snow"}, "color": (0.55, 0.50, 0.45), "weight": 2},
     "snow": {"next": {"snow", "rock"}, "color": (0.95, 0.96, 0.98), "weight": 1},
 }
+# Place / faction name + notes → terrain. First matching family wins.
+# Fallback is a stable land cell when nothing matches or the terrain
+# is absent from this map.
+TERRAIN_BY_NAME: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("harbor", "harbour", "port", "dock", "quay", "pier", "beach", "shore", "coast", "bay"), "coast"),
+    (("mountain", "peak", "summit", "mount", "alpine"), "mountain"),
+    (("hill", "fort", "ridge", "downs"), "hills"),
+    (("forest", "wood", "grove", "jungle"), "forest"),
+    (("plain", "field", "meadow", "farm", "prairie"), "plain"),
+)
+HILL_FAMILY = frozenset({"hills", "mountain"})
 
 
 def _rng(seed: Any) -> np.random.Generator:
@@ -381,16 +400,146 @@ def adjacency_ok(grid_: list[list[str]], tiles: dict[str, dict[str, Any]]) -> bo
     return True
 
 
+def terrain_for(item: dict[str, Any]) -> str | None:
+    """Terrain family from a place or faction name and notes, or None."""
+    text = f"{item.get('name') or ''} {item.get('notes') or ''}".lower()
+    for keys, terrain in TERRAIN_BY_NAME:
+        if any(k in text for k in keys):
+            return terrain
+    return None
+
+
+def _land_cells(regions: list[list[str]]) -> list[tuple[int, int]]:
+    land = [(i, j) for i in range(len(regions)) for j in range(len(regions[i])) if regions[i][j] != "sea"]
+    return land or [(1, 1)]
+
+
+def _stable_cell(item: dict[str, Any], cells: list[tuple[int, int]]) -> tuple[int, int]:
+    import hashlib
+
+    digest = hashlib.sha256(f"{item.get('id') or ''}/{item.get('name') or ''}".encode("utf-8")).digest()
+    return cells[int.from_bytes(digest[:8], "big") % len(cells)]
+
+
+def place_on_terrain(item: dict[str, Any], regions: list[list[str]]) -> tuple[int, int]:
+    """Land cell whose terrain matches the name, else a stable land fallback."""
+    land = _land_cells(regions)
+    want = terrain_for(item)
+    if want:
+        matched = [(i, j) for i, j in land if regions[i][j] == want]
+        if not matched and want in HILL_FAMILY:
+            matched = [(i, j) for i, j in land if regions[i][j] in HILL_FAMILY]
+        if matched:
+            return _stable_cell(item, matched)
+    return _stable_cell(item, land)
+
+
+def _scene_residual(scene: list[list[str]]) -> list[list[float]]:
+    """Residual energy of each frame-9 tile against its frame-3 region mean."""
+    per = CASCADE_FRAMES[2] // CASCADE_FRAMES[0]
+    energy = [[0.0] * CASCADE_FRAMES[2] for _ in range(CASCADE_FRAMES[2])]
+    for ri in range(CASCADE_FRAMES[0]):
+        for rj in range(CASCADE_FRAMES[0]):
+            colors = [SCENE_TILES[scene[ri * per + a][rj * per + b]]["color"]
+                      for a in range(per) for b in range(per)]
+            mean = tuple(sum(c[k] for c in colors) / len(colors) for k in range(3))
+            for a in range(per):
+                for b in range(per):
+                    col = SCENE_TILES[scene[ri * per + a][rj * per + b]]["color"]
+                    energy[ri * per + a][rj * per + b] = sum(abs(col[k] - mean[k]) for k in range(3)) / 3.0
+    return energy
+
+
+def _detail_allowed(scene: list[list[str]], overlaps: list[tuple[int, int]]) -> set[str]:
+    allowed: set[str] | None = None
+    for pi, pj in overlaps:
+        kind = scene[pi][pj]
+        opts = set(SCENE_TILES[kind]["next"]) | {kind}
+        allowed = opts if allowed is None else allowed & opts
+    return allowed or set()
+
+
+def build_detail(scene: list[list[str]], *, seed: Any = 0) -> dict[str, Any]:
+    """Frame-12 detail tiles on the 36-lattice, nested 12 ⊂ 9 ⊂ 3.
+
+    Each tile's primary parent is the frame-9 tile under its centre.
+    Every overlapped frame-9 tile also constrains it: a tile that
+    crosses a frame-9 boundary needs that parent's residual budget
+    (energy at least 1/64). Copies stop at the waist of 36. Tile odds
+    stay the axis-aligned scene weights; orientation does not enter.
+    """
+    n = CASCADE_FRAMES[3]
+    residual = _scene_residual(scene)
+    allowed = []
+    parents = []
+    overlaps_grid = []
+    for i in range(n):
+        row_allowed, row_parents, row_overlaps = [], [], []
+        for j in range(n):
+            parent = parent_under_center(i, j, 12, 9)
+            overlaps = tiles_overlapped(i, j, 12, 9)
+            row_parents.append(parent)
+            row_overlaps.append(overlaps)
+            budget_ok = all(keep_packet(residual[pi][pj]) for pi, pj in overlaps)
+            opts = _detail_allowed(scene, overlaps) if budget_ok else set()
+            row_allowed.append(opts if opts else set(SCENE_TILES))
+        allowed.append(row_allowed)
+        parents.append(row_parents)
+        overlaps_grid.append(row_overlaps)
+    solved = wfc(n, SCENE_TILES, seed=f"{seed}/detail", allowed=allowed)
+    if not solved["ok"]:
+        return {"frame": frame_control(n), "built": False, "reason": "the detail tiles could not be solved",
+                "copies": [], "grid": None}
+    grid = solved["grid"]
+    candidates = []
+    for i in range(n):
+        for j in range(n):
+            overlaps = overlaps_grid[i][j]
+            if not all(keep_packet(residual[pi][pj]) for pi, pj in overlaps):
+                continue
+            if grid[i][j] not in _detail_allowed(scene, overlaps):
+                continue
+            pi, pj = parents[i][j]
+            energy = float(residual[pi][pj])
+            if not keep_packet(energy):
+                continue
+            candidates.append({
+                "i": i, "j": j, "kind": grid[i][j],
+                "parent": [pi, pj],
+                "overlaps": [[a, b] for a, b in overlaps],
+                "region": [pi // 3, pj // 3],
+                "energy": round(energy, 6),
+                "address": round(frame_weight(12), 6),
+                "strength": 1.0,
+            })
+    # Rank by residual energy; frame_weight is level order only, never a gain.
+    candidates.sort(key=lambda c: (-c["energy"], c["i"], c["j"]))
+    copies = candidates[:WAIST]
+    return {
+        "frame": frame_control(n),
+        "built": True,
+        "grid": grid,
+        "attempts": solved["attempts"],
+        "adjacency_ok": adjacency_ok(grid, SCENE_TILES),
+        "copies": copies,
+        "copy_count": len(copies),
+        "waist": WAIST,
+        "floor": EPSILON,
+        "nesting": "12 ⊂ 9 ⊂ 3",
+    }
+
+
 def environment(project: dict[str, Any], *, seed: Any = None) -> dict[str, Any]:
     """Build a world map level by level from the project's world bible.
 
     Frame 3: a 3 × 3 region layout by WFC. Frame 5: each place and faction
-    is put in a land region (orientation frame, no span, no tiles).
-    Frame 9: a 9 × 9 scene-tile layout by WFC, each tile limited to what
-    its region holds, so each region's 3 × 3 tiles nest exactly. The map
-    picture is the 36 × 36 waist lattice (4 × 4 cells per scene tile),
-    colours at full strength. The scene graph is the overlay tree world
-    (3) → places (5) → scenes (9) → shot assets (12).
+    is put on matching land (orientation frame, no span, no tiles) and
+    given one of five pentagrid orientations. Frame 9: a 9 × 9 scene-tile
+    layout by WFC, each tile limited to what its region holds, so each
+    region's 3 × 3 tiles nest exactly. Frame 12: detail tiles nest
+    12 ⊂ 9 ⊂ 3, capped at 36 copies. The map picture is the 36 × 36
+    waist lattice, colours at full strength. The scene graph is the
+    overlay tree world (3) → places (5) → scenes (9) → shot assets (12).
     """
     seed = project.get("id") if seed is None else seed
     regions = wfc(CASCADE_FRAMES[0], REGION_TILES, seed=f"{seed}/regions")
@@ -405,18 +554,32 @@ def environment(project: dict[str, Any], *, seed: Any = None) -> dict[str, Any]:
         return {"ok": False, "reason": "the scene tiles could not be solved", "regions": r}
     t = scene["grid"]
     bible = project.get("bible") or {}
-    land = [(i, j) for i in range(len(r)) for j in range(len(r)) if r[i][j] != "sea"] or [(1, 1)]
+    spacing = pentagrid_spacing()
+    region_span = WAIST // CASCADE_FRAMES[0]
     placed = []
-    for k, item in enumerate(list(bible.get("places") or []) + list(bible.get("factions") or [])):
-        i, j = land[k % len(land)]
+    places = list(bible.get("places") or [])
+    factions = list(bible.get("factions") or [])
+    for k, item in enumerate(places + factions):
+        i, j = place_on_terrain(item, r)
+        # Region centre on the 36-lattice; pentagrid is orientation only.
+        y = i * region_span + region_span / 2.0
+        x = j * region_span + region_span / 2.0
         placed.append({"id": item.get("id"), "name": item.get("name"),
-                       "kind": "place" if k < len(bible.get("places") or []) else "faction",
-                       "region": [i, j], "region_kind": r[i][j], "frame": 5})
-    cell = WAIST // CASCADE_FRAMES[2]
+                       "kind": "place" if k < len(places) else "faction",
+                       "region": [i, j], "region_kind": r[i][j], "frame": 5,
+                       "orientation": pentagrid_orientation(x, y, spacing=spacing["used"]),
+                       "terrain": terrain_for(item)})
+    detail = build_detail(t, seed=seed)
+    cell9 = WAIST // CASCADE_FRAMES[2]
+    cell12 = WAIST // CASCADE_FRAMES[3]
     pic = np.zeros((WAIST, WAIST, 3))
     for i in range(CASCADE_FRAMES[2]):
         for j in range(CASCADE_FRAMES[2]):
-            pic[i * cell:(i + 1) * cell, j * cell:(j + 1) * cell] = SCENE_TILES[t[i][j]]["color"]
+            pic[i * cell9:(i + 1) * cell9, j * cell9:(j + 1) * cell9] = SCENE_TILES[t[i][j]]["color"]
+    if detail.get("built") and detail.get("grid"):
+        for i in range(CASCADE_FRAMES[3]):
+            for j in range(CASCADE_FRAMES[3]):
+                pic[i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12] = SCENE_TILES[detail["grid"][i][j]]["color"]
     nest = all(t[i][j] in REGION_TILES[r[i // per][j // per]]["holds"]
                for i in range(CASCADE_FRAMES[2]) for j in range(CASCADE_FRAMES[2]))
     scenes = project.get("scenes") or []
@@ -432,8 +595,8 @@ def environment(project: dict[str, Any], *, seed: Any = None) -> dict[str, Any]:
         "places": placed,
         "tiles": {"frame": frame_control(CASCADE_FRAMES[2]), "grid": t, "attempts": scene["attempts"],
                   "adjacency_ok": adjacency_ok(t, SCENE_TILES), "nested_in_regions": nest},
-        "detail": {"frame": frame_control(CASCADE_FRAMES[3]), "built": False,
-                   "reason": "frame-12 tiles straddle frame-9 tiles; the inheritance rule is an open choice"},
+        "detail": detail,
+        "pentagrid": {"spacing": spacing, "orientations": 5},
         "map": pic,
         "scene_graph": instances(tree),
     }

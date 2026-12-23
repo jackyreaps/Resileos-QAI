@@ -521,6 +521,15 @@
       if (!res || res.status !== "MADE") return;
       var maps = project.assets.filter(function (a) { return a.name === "World map" && a.matrix; });
       if (maps.length) drawMap(maps[maps.length - 1].matrix);
+      var places = (res.details && res.details.places) || [];
+      if (places.length) {
+        var ol = el("ul", { class: "sa-summary" });
+        places.forEach(function (p) {
+          if (p.orientation == null) return;
+          ol.appendChild(el("li", { text: (p.name || "Unnamed") + " faces " + p.orientation }));
+        });
+        if (ol.childNodes.length) $("world-map-result").appendChild(ol);
+      }
     }
     $("build-world").addEventListener("click", function () { mapSeed = 0; buildWorld(); });
     $("rebuild-world").addEventListener("click", function () { mapSeed += 1; buildWorld(); });

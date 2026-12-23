@@ -376,11 +376,16 @@ def build_world(project: dict[str, Any], body: dict[str, Any], on_step: Step = _
              "tiles_nest_in_regions": "Every tile fits its region", "game_rules_hold": "Game rules hold for 12 rounds",
              "timeline_fits": "The timeline has no clashes"}
     summary = [("✓ " if ok else "✗ ") + words.get(k, k) for k, ok in ev["checks"].items()]
-    summary += [f"{p['name'] or 'Unnamed'} is in the {_TILE_WORDS.get(p['region_kind'], p['region_kind'])}" for p in ev["places"]]
+    summary += [
+        f"{p['name'] or 'Unnamed'} is in the {_TILE_WORDS.get(p['region_kind'], p['region_kind'])}"
+        + (f", facing {p['orientation']}" if p.get("orientation") is not None else "")
+        for p in ev["places"]
+    ]
     on_step("Map ready", "done")
     return project, {"status": "MADE", "made": [res["asset"]], "verified": False, "summary": summary,
                      "details": {"regions": ev["regions"]["grid"], "places": ev["places"], "checks": ev["checks"],
                                  "scene_graph": ev["scene_graph"], "detail_level": ev["detail"],
+                                 "pentagrid": ev.get("pentagrid"),
                                  "game": ev["game"], "lean_source": ev["lean_source"], "confidence": made["confidence"],
                                  "cost": made["cost"], "source": made["generative_source"],
                                  "evidence_id": made["generative_evidence_id"]}}
