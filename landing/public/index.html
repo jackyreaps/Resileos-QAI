@@ -128,7 +128,7 @@
       <div class="meander" aria-hidden="true"></div>
       <h2>What it does</h2>
       <p class="sub">Exact memory for structured work. Titanos sits over a deterministic residual core. <code>ask</code>, <code>ask_list</code>, and <code>chain</code> return ACCEPTED, ABSTAINED, or CONFLICT. Capability scales with what you store in your hubs, not with guessing harder.</p>
-      <div class="verb-grid">
+      <div class="grid">
         <article class="card">
           <span class="badge badge-ok">STORES</span>
           <h3>Remembers exactly</h3>
@@ -144,6 +144,77 @@
           <h3>Doesn't make things up</h3>
           <p>Unknown pairs stay empty. On the same run, 12 of 12 unknown probes abstained. The invention bench derived 0 and invented 0.</p>
         </article>
+        <article class="card">
+          <span class="badge badge-soon">CONFLICT</span>
+          <h3>Dated facts that disagree</h3>
+          <p>Facts can carry a valid-from and valid-to window. Ask as of a date. If overlapping dated facts disagree, Titanos returns CONFLICT instead of picking one.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="pages">
+      <div class="meander" aria-hidden="true"></div>
+      <h2>On this site</h2>
+      <p class="sub">These pages and tools are already in the product. Each line says what that surface actually does.</p>
+      <div class="grid">
+        <article class="card">
+          <h3><a href="/chat">Chat</a></h3>
+          <p>Ask from stored facts, attach pictures, clips, text, or Lean files, and search the hub first. Signed-out use is a short trial. Sign in to save conversations.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/studio">Studio</a></h3>
+          <p>Build a world, make clips, and create pictures from your own photos. Made work is marked not checked. Text-to-video stays unavailable when no provider is set.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/how-it-works">How it works</a></h3>
+          <p>Learn, query, chain, dated facts, abstain, and conflict. The measured benches are on that page. They do not measure general reasoning.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/kin">Kin</a></h3>
+          <p>The role map: Titanos, Zeus, the residual core, Kin, Demi-gods, Moirai, and Studio legions.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/pricing">Pricing</a></h3>
+          <p>Start free. Sign in for a free key. Builder and Team use Stripe checkout. Guild and world routes are not mounted on the hosted API yet.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/files">My files</a></h3>
+          <p>Signed-in uploads stay with the account. Chat and Studio can use those files.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/account">Account</a></h3>
+          <p>See the signed-in email, the account key, the plan, and the optional password.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/login">Sign in</a></h3>
+          <p>One email sign-in for chat, account, and admin. Use a password or a one-time link.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="alt" id="limits">
+      <div class="inner">
+        <div class="meander" aria-hidden="true"></div>
+        <h2>What it does not claim</h2>
+        <p class="sub">These limits are already written on How it works and in the capability notes.</p>
+        <div class="grid">
+          <article class="card">
+            <h3>Residual compression</h3>
+            <p>The residual core compresses images and video frames you already have. It does not generate pixels from a prompt.</p>
+          </article>
+          <article class="card">
+            <h3>Senses</h3>
+            <p>Image, audio, video, and text perception report signal statistics. They do not recognize objects, speech, or scenes, and they do not translate.</p>
+          </article>
+          <article class="card">
+            <h3>Grounded speech</h3>
+            <p>Stored rows can be turned into template sentences marked grounded. Empty rows return that nothing is stored.</p>
+          </article>
+          <article class="card">
+            <h3>Hubs</h3>
+            <p><code>user:</code>, <code>world:</code>, and <code>org:</code> keep owned memory apart. Capability grows with what you store there.</p>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -151,7 +222,7 @@
       <div class="inner">
         <div class="meander" aria-hidden="true"></div>
         <h2>A few patrons</h2>
-        <p class="sub">Titanos is the engine. Zeus routing stands over that core. The full map, including Kin, Demi-gods, and Studio legions, is on its own page. Hermes is paths and dispatch. Hades is lessons and checkpoints, not Studio. Apollo is proof.</p>
+        <p class="sub">Titanos is the engine. Zeus applies a write only after reviewers approve. The residual core is the source of truth. The four cards below are a short list. The full map is on Kin.</p>
         <div class="pantheon-grid">
           <a class="pantheon-card" href="/kin#structure">
             <span class="frame img-hover"><img src="/assets/gods/zeus.webp" width="864" height="1152" alt="AI-generated portrait of Zeus Ammon, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
@@ -169,6 +240,24 @@
             <span class="frame img-hover"><img src="/assets/gods/hermes.webp" width="864" height="1152" alt="AI-generated portrait of Hermes, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
             <span class="meta"><span class="name">Hermes</span><span class="role">Dispatch</span></span>
           </a>
+        </div>
+        <div class="grid" style="margin-top: 18px;">
+          <article class="card">
+            <h3>Kin</h3>
+            <p>Iris observes. Metis sets policy. Hermes ranks context. Apollo checks success. Hades keeps lessons. Aphrodite keeps preferences and does not write residual facts. Eat accepts, rejects, or abstains before a learn. Athena fails closed when Apollo does not succeed.</p>
+          </article>
+          <article class="card">
+            <h3>Demi-gods</h3>
+            <p>Themis, Momus, Hephaestus, Nike, and Atlas are summoned for one check, then dismissed. They are deterministic checks, not a language model.</p>
+          </article>
+          <article class="card">
+            <h3>Moirai and Psyche</h3>
+            <p>Clotho, Lachesis, Atropos, and Harmonia sit under Hermes. Psyche is a state container, not a Kin and not evidence of awareness.</p>
+          </article>
+          <article class="card">
+            <h3>Legions and Forge</h3>
+            <p>A legion is one bounded tool on one Kin. Calliope, Ligeia, and Echo sit under Aphrodite. Hephaestus is Forge patronage, not a Kin. With no video provider, Forge stays unavailable and invents no URL.</p>
+          </article>
         </div>
         <p class="cta-row tight-top"><a class="btn btn-ghost" href="/kin">Open the Kin map</a></p>
       </div>
@@ -194,6 +283,8 @@
       <a href="/pricing">Pricing</a>
       <a href="/chat">Chat</a>
       <a href="/studio">Studio</a>
+      <a href="/files">Files</a>
+      <a href="/account">Account</a>
       <a href="/credits">Credits</a>
       <a href="https://github.com/jackyreaps/Resileos-QAI">GitHub</a>
     </nav>
