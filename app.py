@@ -1357,6 +1357,31 @@ def _mount_surfaces() -> None:
     from resileos.studio.project_routes import register_project_routes
 
     register_project_routes(app, conversation_key_id, get_titanos=lambda: titanos_singleton)
+    from resileos.kin.eat import eat_and_learn
+    from resileos.spectral.routes import register_spectral_routes
+
+    def _spectral_learn():
+        titan = titanos_singleton
+
+        def learn(subject, relation, obj, valid_from=None, valid_to=None):
+            def _write(s, r, o):
+                titan.learn(s, r, o, valid_from=valid_from, valid_to=valid_to)
+
+            decision = eat_and_learn(
+                {"subject": subject, "relation": relation, "obj": obj},
+                _write,
+            )
+            if decision.action != "accept":
+                raise RuntimeError(decision.reason or "eat rejected spectral commit")
+
+        return learn
+
+    register_spectral_routes(
+        app,
+        get_titanos=lambda: titanos_singleton,
+        auth_dep=verify_api_key,
+        get_learn_fn=_spectral_learn,
+    )
 
 
 _mount_surfaces()

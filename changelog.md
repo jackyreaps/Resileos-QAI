@@ -6,6 +6,10 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Spectral sidecar (`src/resileos/spectral/`): read-only Titanos view,
+  cascade-frame perception, 1-D crawlers, compaction, and a Zeus commit
+  gate. Live writes still go through Eat. See
+  `docs/320-titanos/spectral-sidecar.md`.
 - Content-free residual factors (`src/resileos/persona/residual_factors.py`)
   train `org:` and `world:` by default when verified, not opted out,
   above 1/64, within the waist of 36, and aggregated with at least
