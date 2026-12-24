@@ -171,6 +171,14 @@
     });
     if (signedIn && !(list || []).length) host.appendChild(el("p", { class: "micro", text: "No projects yet. Name one above to start." }));
   }
+  /* Upscale stays off unless a caller opts in. session_id is copied into
+   * opts.upstream_session_id so the evidence chain can name the Genie session.
+   * studio_ops / run_muse are not wired from this hook. */
+  function onUpscale(sessionId, opts) {
+    opts = opts || {};
+    opts.upstream_session_id = sessionId;
+    return opts;
+  }
   function renderWorld() {
     var b = project.bible;
     rows("lore-list", b.lore, [{ key: "title", label: "Title" }, { key: "text", label: "What happened", multiline: true }], "lore");
@@ -640,5 +648,5 @@
     show(parts[0] === "make" ? "make" : "projects");
   }
   document.addEventListener("DOMContentLoaded", start);
-  window.ResileosStudio = { open: open, make: make };
+  window.ResileosStudio = { open: open, make: make, onUpscale: onUpscale };
 })();
