@@ -8,7 +8,7 @@ No ``from __future__ import annotations``: postponed annotations make
 FastAPI treat request models as query parameters.
 """
 
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, is_dataclass, replace
 from enum import Enum
 from typing import Any, Callable, Optional
 
@@ -45,6 +45,7 @@ def register_spectral_routes(
     get_titanos: Callable[[], Any],
     auth_dep: Optional[Any] = None,
     get_learn_fn: Optional[Callable[[], Callable[..., Any]]] = None,
+    save: Optional[Callable[[], None]] = None,
 ) -> None:
     """Register /api/v1/spectral/* on the existing FastAPI app."""
     try:
@@ -54,6 +55,8 @@ def register_spectral_routes(
         raise ImportError("fastapi required to register spectral routes") from exc
 
     deps = [Depends(auth_dep)] if auth_dep is not None else []
+    if save is not None:
+        app.state.spectral_save = save
 
     gate_holder: dict[str, HermesAtlasGate] = {}
     channel_holder: dict[str, DormancyWakeChannel] = {}
@@ -157,6 +160,7 @@ def register_spectral_routes(
         req: CrawlStepRequest,
         titanos_view: ReadOnlyTitanos = Depends(get_titanos_read_view),
         gate: HermesAtlasGate = Depends(get_hermes_atlas_gate),
+        channel: DormancyWakeChannel = Depends(get_dormancy_wake_channel),
     ):
         if hasattr(titanos_view, "learn"):
             raise RuntimeError("SECURITY INVARIANT VIOLATION: ReadOnlyTitanos exposes .learn")
@@ -172,14 +176,21 @@ def register_spectral_routes(
             as_of=req.as_of,
             budget=req.budget,
         )
-        c_next, slc = step_crawler(
-            crawler,
-            req.axis,
-            gate,
-            relation=req.relation,
-            apollo_coord=req.apollo_coord,
-            titanos=titanos_view,
-        )
+        try:
+            c_next, slc = step_crawler(
+                crawler,
+                req.axis,
+                gate,
+                relation=req.relation,
+                apollo_coord=req.apollo_coord,
+                titanos=titanos_view,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        existing_ids = {item.slice_id for item in channel.buffer}
+        if slc.slice_id in existing_ids:
+            slc = replace(slc, slice_id=f"{slc.slice_id}:{len(channel.buffer)}")
+        channel.ingest(slc)
         crawler_payload = asdict(c_next)
         crawler_payload.pop("current_bundle", None)
         return {"crawler": _jsonable(crawler_payload), "slice": _jsonable(slc)}
@@ -234,6 +245,8 @@ def register_spectral_routes(
         stored_decision, wrote_now = ledger.execute_decision(decision)
         if not stored_decision.approved:
             raise HTTPException(status_code=422, detail=stored_decision.reason)
+        if wrote_now and hasattr(app.state, "spectral_save") and callable(app.state.spectral_save):
+            app.state.spectral_save()
         return {
             "status": "committed" if wrote_now else "already_committed",
             "wrote_now": wrote_now,

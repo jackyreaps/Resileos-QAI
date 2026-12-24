@@ -220,6 +220,9 @@ class ZeusCommitLedger:
             return CommitDecision(False, "Muse evidence cannot be committed"), False
 
         self._hades_checkpoint_fn(decision)
-        _call_learn(self._learn_fn, cand, decision)
+        try:
+            _call_learn(self._learn_fn, cand, decision)
+        except Exception as exc:
+            return CommitDecision(False, f"learn rejected: {exc}"), False
         self._committed[key] = decision
         return decision, True

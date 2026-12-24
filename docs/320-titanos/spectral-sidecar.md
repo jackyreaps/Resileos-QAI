@@ -42,4 +42,11 @@ Apollo, Eat, or the cascade address.
 - Query-time `as_of` is not copied into `valid_from`.
 
 Routes: `/api/v1/spectral/crawl/step`, `/context/compact`,
-`/temporal/*`, `/zeus/commit`.
+`/temporal/*`, `/zeus/commit`. Crawl slices enter the dormancy
+channel so dream replay has a ledger. A rejected Eat decision returns
+422 and does not write. Perception and chiral grafting stay callable
+from `resileos.spectral`; they have no HTTP route in the packets.
+
+HTTP crawl keeps the crawler fail-closed necessity default, so a
+Titanos `ACCEPTED` hop parks as `SCAFFOLD` until a caller supplies a
+necessity audit in process.

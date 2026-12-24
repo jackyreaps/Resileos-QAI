@@ -1381,6 +1381,7 @@ def _mount_surfaces() -> None:
         get_titanos=lambda: titanos_singleton,
         auth_dep=verify_api_key,
         get_learn_fn=_spectral_learn,
+        save=_save_titanos,
     )
 
 

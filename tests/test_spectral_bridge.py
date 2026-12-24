@@ -433,3 +433,117 @@ def test_chiral_anomaly_violation_raises_and_scaffold_injects_zero_legs():
     readout = mod.step(bundle, [scaf])
     assert readout.active_legs == ()
     assert readout.emitted_slice.verified is False
+
+
+def test_crawl_step_feeds_dream_channel_and_rejects_unwired_axes():
+    raw_db = FakeTitanos({("A", "r", None): {"status": "ABSTAINED"}})
+    channel = DormancyWakeChannel(HigherOrderSpectralOperator())
+    client = TestClient(
+        _spectral_app(raw_db, ZeusCommitLedger(learn_fn=raw_db.learn), channel)
+    )
+    crawl = client.post(
+        "/api/v1/spectral/crawl/step",
+        json={
+            "crawler_id": "c1",
+            "axis": "HOP",
+            "hop_path": ["A"],
+            "relation": "r",
+            "budget": 1,
+        },
+    )
+    assert crawl.status_code == 200
+    dream = client.post("/api/v1/spectral/temporal/dream", json={"target_frame": 3})
+    assert dream.status_code == 200
+    assert dream.json()["report"]["replayed_count"] == 1
+    tree = client.post(
+        "/api/v1/spectral/crawl/step",
+        json={"crawler_id": "c2", "axis": "TREE", "hop_path": ["A"], "budget": 1},
+    )
+    assert tree.status_code == 422
+    assert raw_db.writes == []
+
+
+def test_eat_reject_does_not_write_or_mark_committed():
+    from resileos.kin.eat import eat_and_learn
+
+    writes = []
+
+    def learn(subject, relation, obj, valid_from=None, valid_to=None):
+        def _write(s, r, o):
+            writes.append((s, r, o, valid_from, valid_to))
+
+        decision = eat_and_learn(
+            {"subject": subject, "relation": relation, "obj": obj},
+            _write,
+        )
+        if decision.action != "accept":
+            raise RuntimeError(decision.reason or "eat rejected spectral commit")
+
+    raw_db = FakeTitanos()
+    channel = DormancyWakeChannel(HigherOrderSpectralOperator())
+    client = TestClient(_spectral_app(raw_db, ZeusCommitLedger(learn_fn=learn), channel))
+    payload = {
+        "slices": [
+            {
+                "slice_id": "h2",
+                "axis": "HOP",
+                "subject": "sys:secret",
+                "relation": "r",
+                "obj": "B",
+                "status": "ACCEPTED",
+                "verified": True,
+                "as_of": "2026-12-01",
+                "valid_from": "2026-01-01",
+                "evidence_refs": ["ref_1"],
+            },
+            {
+                "slice_id": "p2",
+                "axis": "PHASE",
+                "order_param_R": 0.92,
+                "status": "ACCEPTED",
+                "verified": True,
+                "as_of": "2026-12-01",
+                "evidence_refs": ["ph_1"],
+            },
+        ]
+    }
+    rejected = client.post("/api/v1/spectral/zeus/commit", json=payload)
+    assert rejected.status_code == 422
+    assert writes == []
+    payload["slices"][0]["subject"] = "A"
+    payload["slices"][0]["slice_id"] = "h3"
+    accepted = client.post("/api/v1/spectral/zeus/commit", json=payload)
+    assert accepted.status_code == 200
+    assert accepted.json()["wrote_now"] is True
+    assert writes == [("A", "r", "B", "2026-01-01", None)]
+
+
+def test_live_app_registers_spectral_routes_and_hides_learn(client, monkeypatch):
+    import app as app_module
+    from titanos import Titanos, TitanosConfig
+
+    paths = {getattr(route, "path", None) for route in app_module.app.routes}
+    for path in (
+        "/api/v1/spectral/crawl/step",
+        "/api/v1/spectral/context/compact",
+        "/api/v1/spectral/temporal/dormancy",
+        "/api/v1/spectral/temporal/dream",
+        "/api/v1/spectral/temporal/wake",
+        "/api/v1/spectral/zeus/commit",
+    ):
+        assert path in paths
+
+    titan = Titanos(TitanosConfig(dim=2500, m=50, n=50, r=4, n_loops=6, seed=42))
+    view = TitanosReadView.from_titanos(titan)
+    assert not hasattr(view, "learn")
+    answer = titan.ask("missing", "rel")
+    assert answer.status in {"ABSTAINED", "CANDIDATE"}
+    mapped = view.ask("missing", "rel")
+    assert mapped.status in {HopStatus.ABSTAINED, HopStatus.SCAFFOLD}
+
+    monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
+    closed = client.post(
+        "/api/v1/spectral/context/compact",
+        json={"slices": []},
+    )
+    assert closed.status_code in (401, 503)
