@@ -736,7 +736,14 @@
                         <button class="menu-item" id="btn-share-patterns" type="button" role="menuitemcheckbox" aria-pressed="true">
                             <span class="menu-copy"><span class="menu-label">Share anonymous patterns</span><span class="menu-desc">Only counts and color codes from checked answers, never your words, pictures, or files.</span></span>
                         </button>
+                        <button class="menu-item js-signed-in" id="btn-save-memory" type="button" role="menuitem" hidden>
+                            <span class="menu-copy"><span class="menu-label">Save memory</span><span class="menu-desc">Download a .rslz file of this account's memory.</span></span>
+                        </button>
+                        <button class="menu-item js-signed-in" id="btn-restore-memory" type="button" role="menuitem" hidden>
+                            <span class="menu-copy"><span class="menu-label">Restore memory</span><span class="menu-desc">Load a .rslz file you saved earlier.</span></span>
+                        </button>
                     </div>
+                    <input type="file" id="memory-input" accept=".rslz,application/json" hidden>
                 </div>
                 <span class="mode-chip" id="mode-chip" hidden><span id="mode-chip-label">Searching the web</span>
                     <button type="button" id="mode-chip-clear" aria-label="Clear option">×</button>
@@ -1555,18 +1562,49 @@
 
 
         function formatError(r, d) {
-            if (d && d.code === 'trial_exhausted') {
+            d = d || {};
+            if (!r) {
+                setStatus('offline', 'Unavailable');
+                return 'The backend is temporarily unavailable. Try again in a moment.';
+            }
+            if (d.code === 'trial_exhausted' || (r.status === 429 && /trial/i.test(String(d.detail || '')))) {
                 setStatus('needs-key', 'Trial used');
-                return 'Daily trial is used up on this network. Sign in to continue.';
+                return 'Daily trial limit reached. Sign in to continue, or sign in to save your .rslz memory.';
             }
-            if (r.status === 401 || r.status === 403) {
+            if (r.status === 429 && (d.error === 'quota_exhausted' || d.meter)) {
+                setStatus('needs-key', 'Quota used');
+                if (d.meter === 'hdrift_escalations') {
+                    return "This period's extra reasoning budget is used up. Try again later, or upgrade your plan.";
+                }
+                if (d.meter === 'state_steps') {
+                    return "This period's memory-step budget is used up. Try again later, or upgrade your plan.";
+                }
+                return "This period's usage budget is used up. Try again later, or upgrade your plan.";
+            }
+            if (r.status === 429) {
+                setStatus('needs-key', 'Slow down');
+                if (typeof d.detail === 'string' && /quota/i.test(d.detail)) {
+                    return "This plan's usage limit is reached. Sign in or upgrade to continue.";
+                }
+                return 'Too many requests right now. Wait a moment and try again.';
+            }
+            if (r.status === 401) {
                 setStatus('needs-key', 'Sign in');
-                return 'Sign in to continue. The anonymous trial is counted on the server for this network.';
+                return 'Sign in required. Sign in to continue, or sign in to save your .rslz memory.';
             }
-            if (d && d.detail) {
-                return typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail);
+            if (r.status === 403) {
+                setStatus('needs-key', 'Sign in');
+                if (d.error === 'api_access_requires_pro_tier') {
+                    return 'This action needs a programmatic API plan. Chat still works from a signed-in browser session.';
+                }
+                return 'Sign in required. Sign in to continue.';
             }
-            return 'Request failed (' + r.status + ')';
+            if (r.status === 502 || r.status === 503 || r.status === 504) {
+                setStatus('offline', 'Unavailable');
+                return 'The backend is temporarily unavailable. Try again in a moment.';
+            }
+            if (typeof d.detail === 'string' && d.detail) return d.detail;
+            return 'The request could not be completed (' + r.status + '). Try again.';
         }
 
         const historyPanel = document.getElementById('history-panel');
@@ -2231,7 +2269,7 @@
                 } else if (out.error) {
                     const r = out.response;
                     const d = r ? await r.json().catch(() => ({})) : {};
-                    renderReply(bubble, { status: 'ERROR', value: r ? formatError(r, d) : 'Network error.' }, { ms: ms });
+                    renderReply(bubble, { status: 'ERROR', value: r ? formatError(r, d) : formatError(null, {}) }, { ms: ms });
                     retryButton(bubble, payload, sent, text);
                 } else if (final) {
                     const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist };
@@ -2241,8 +2279,8 @@
                     retryButton(bubble, payload, sent, text);
                 }
             } catch (e) {
-                renderReply(bubble, { status: 'ERROR', value: 'Network error.' });
-                setStatus('offline', 'Network error');
+                renderReply(bubble, { status: 'ERROR', value: 'The backend is temporarily unavailable. Try again in a moment.' });
+                setStatus('offline', 'Unavailable');
                 retryButton(bubble, payload, sent, text);
             } finally {
                 if (activeTurn === turn) activeTurn = null;
@@ -2252,6 +2290,76 @@
                 schedulePersist();
             }
         }
+        function memoryNote(text) {
+            setHistoryNote(text);
+        }
+        async function saveMemory() {
+            closePanels();
+            if (!sessionState.signed_in) {
+                memoryNote('Sign in to save your .rslz memory.');
+                return;
+            }
+            try {
+                const response = await apiFetch(apiUrl() + '/state/export', { headers: authHeaders() });
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    memoryNote(formatError(response, data));
+                    return;
+                }
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'state.rslz';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+                memoryNote('Memory saved as state.rslz.');
+            } catch (err) {
+                memoryNote('The backend is temporarily unavailable. Try again in a moment.');
+            }
+        }
+        async function restoreMemory(file) {
+            if (!file) return;
+            if (!sessionState.signed_in) {
+                memoryNote('Sign in to restore your .rslz memory.');
+                return;
+            }
+            try {
+                const raw = await file.arrayBuffer();
+                const response = await apiFetch(apiUrl() + '/state/import', {
+                    method: 'POST',
+                    headers: Object.assign(authHeaders(), { 'Content-Type': 'application/json' }),
+                    body: raw
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    memoryNote(formatError(response, data));
+                    return;
+                }
+                memoryNote('Memory restored from the .rslz file.');
+            } catch (err) {
+                memoryNote('The backend is temporarily unavailable. Try again in a moment.');
+            }
+        }
+        const saveMemoryBtn = document.getElementById('btn-save-memory');
+        const restoreMemoryBtn = document.getElementById('btn-restore-memory');
+        const memoryInput = document.getElementById('memory-input');
+        if (saveMemoryBtn) saveMemoryBtn.addEventListener('click', saveMemory);
+        if (restoreMemoryBtn) restoreMemoryBtn.addEventListener('click', () => {
+            closePanels();
+            if (!sessionState.signed_in) {
+                memoryNote('Sign in to restore your .rslz memory.');
+                return;
+            }
+            if (memoryInput) memoryInput.click();
+        });
+        if (memoryInput) memoryInput.addEventListener('change', () => {
+            const file = memoryInput.files && memoryInput.files[0];
+            memoryInput.value = '';
+            restoreMemory(file);
+        });
         sendBtn.addEventListener('click', sendMsg);
         // /chat?file=<id>: attach one of your saved files (from My files).
         (function () {

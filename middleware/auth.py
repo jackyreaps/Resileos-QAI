@@ -90,11 +90,6 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
                 auth = request.headers.get("authorization", "").strip()
                 if auth.lower().startswith("bearer "):
                     raw = auth[7:].strip()
-            if not raw:
-                return JSONResponse(
-                    {"detail": "missing API key: send X-API-Key or Authorization: Bearer"},
-                    status_code=401,
-                )
             try:
                 info = describe_usage(raw, headers=request.headers)
             except AuthError as exc:

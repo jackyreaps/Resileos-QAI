@@ -185,3 +185,11 @@ def test_live_browser_json_chat_is_unaffected(client, monkeypatch, tmp_path):
         headers=_account_headers(),
     )
     assert response.status_code == 200, response.text
+    exported = client.get("/api/v1/state/export", headers=_account_headers())
+    assert exported.status_code == 200, exported.text
+    imported = client.post(
+        "/api/v1/state/import",
+        content=exported.content,
+        headers=_account_headers(),
+    )
+    assert imported.status_code == 200, imported.text

@@ -32,7 +32,7 @@
     <header class="page-hero">
       <p class="eyebrow">Account</p>
       <h1 id="account-title">Account</h1>
-      <p class="lede" id="account-lede">The key stays on the server. This page shows the prefix and this month's usage.</p>
+      <p class="lede" id="account-lede">Chat uses this signed-in session. Programmatic API keys appear only on PRO_API and Enterprise plans.</p>
     </header>
     <section>
       <div class="inner" style="max-width: 40rem;">
@@ -46,10 +46,16 @@
           </dl>
         </div>
 
-        <div class="card" style="margin-top: 16px;">
-          <h2>Key</h2>
+        <div class="card" style="margin-top: 16px;" id="session-card">
+          <h2>Browser session</h2>
+          <p class="micro">Free and Plus accounts use this signed-in session. Chat, files, and .rslz memory stay on the account without an API key.</p>
+        </div>
+
+        <div class="card" style="margin-top: 16px;" id="key-card" hidden>
+          <h2>API key</h2>
+          <p class="micro">Programmatic API access is for PRO_API and Enterprise. The key stays on the server until you reveal it once.</p>
           <div class="cta-row">
-            <button class="btn btn-primary" id="free-btn" type="button">Create free key</button>
+            <button class="btn btn-primary" id="free-btn" type="button">Create API key</button>
             <button class="btn btn-ghost" id="rotate-btn" type="button">Rotate key</button>
             <button class="btn btn-ghost" id="reveal-btn" type="button">Email a reveal link</button>
           </div>
@@ -142,10 +148,13 @@
       list.hidden = false;
       document.getElementById("f-email").textContent = data.email || "";
       document.getElementById("f-plan").textContent = data.plan || "free";
-      document.getElementById("f-prefix").textContent = data.prefix || "No key yet";
+      document.getElementById("f-prefix").textContent = data.api_access ? (data.prefix || "No key yet") : "Session only";
       const count = typeof data.count === "number" ? data.count : "—";
       const quota = data.usage && data.usage.unlimited ? "unlimited" : (data.quota ?? "—");
       document.getElementById("f-usage").textContent = count + " / " + quota;
+      const apiAccess = Boolean(data.api_access);
+      document.getElementById("session-card").hidden = apiAccess;
+      document.getElementById("key-card").hidden = !apiAccess;
       document.getElementById("free-btn").hidden = Boolean(data.has_key || data.free_issued);
       renderPassword(data);
     }
@@ -224,7 +233,7 @@
         setMsg("key-msg", data.detail || "Could not create a key.", "err");
         return;
       }
-      setMsg("key-msg", "Free key created. Prefix " + (data.prefix || "") + ". Chat uses it from this account.", "ok");
+      setMsg("key-msg", "API key created. Prefix " + (data.prefix || "") + ". Programmatic calls can use it; chat still uses this session.", "ok");
       load();
     });
     document.getElementById("rotate-btn").addEventListener("click", async () => {

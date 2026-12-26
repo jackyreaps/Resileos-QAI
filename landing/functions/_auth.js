@@ -887,13 +887,38 @@ export async function handleLogin({ request, env, now }) {
   return noStore(json({ ok: true, csrf: result.csrf, email }, 200, { "Set-Cookie": result.cookie }));
 }
 
-export async function handleLogout({ request, env, now }) {
+async function evictSessionState({ env, session, now, fetchImpl }) {
+  if (!session || typeof fetchImpl !== "function") return;
+  const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
+  if (proxySecret.length < 16) return;
+  try {
+    const headers = { accept: "application/json" };
+    const stamped = await accountHeaders(proxySecret, {
+      email: session.email,
+      digests: [session.account.key_digest, ...(session.account.past_digests || [])].filter(Boolean),
+      admin: false,
+      method: "POST",
+      path: "/state/logout",
+      ts: Math.floor(now / 1000),
+    });
+    Object.assign(headers, stamped);
+    await fetchImpl(`${apiBase(env).replace(/\/$/, "")}/state/logout`, { method: "POST", headers });
+  } catch {
+    /* logout still clears the browser session if the API is unreachable */
+  }
+}
+
+export async function handleLogout({ request, env, now, fetchImpl }) {
   if (!originAllowed(request, env)) return detail("Cross-site request blocked.", 403);
   const kv = env.KEYS;
   if (!kv) return detail("Key storage is not bound.", 503);
-  const session = await readSession({ kv, env, request, now: momentOf(now) });
+  const clock = momentOf(now);
+  const session = await readSession({ kv, env, request, now: clock });
   if (session && !csrfOk(request, session.record)) return detail("This page is out of date. Refresh it and try again.", 403);
-  if (session) await kv.delete(`session:${session.storage}`);
+  if (session) {
+    await evictSessionState({ env, session, now: clock, fetchImpl });
+    await kv.delete(`session:${session.storage}`);
+  }
   return noStore(json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() }));
 }
 
@@ -912,6 +937,7 @@ export function publicAccount(session, now) {
     csrf: session.record.csrf,
     reveal_ready: (session.record.reveal_until || 0) > now,
     reset_ready: (session.record.reset_until || 0) > now,
+    api_access: accountApiAllowed(account),
   };
 }
 
@@ -923,16 +949,19 @@ export async function handleMe({ request, env, now, fetchImpl }) {
   if (!session) return noStore(json({ signed_in: false }));
   const body = publicAccount(session, clock);
   body.admin = isAdminEmail(session.email, env);
-  if (session.account.key_digest && String(env.KEY_SEAL_SECRET || "").length >= 16) {
+  const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
+  const canReadUsage = proxySecret.length >= 16 || (session.account.key_digest && accountApiAllowed(session.account) && String(env.KEY_SEAL_SECRET || "").length >= 16);
+  if (canReadUsage) {
     try {
-      const apiKey = await openSeal(await kv.get(`seal:${session.account.key_digest}`), env.KEY_SEAL_SECRET);
       const fetchFn = fetchImpl || fetch;
-      const usageHeaders = { "X-API-Key": apiKey, accept: "application/json" };
-      const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
+      const usageHeaders = { accept: "application/json" };
+      if (session.account.key_digest && accountApiAllowed(session.account) && String(env.KEY_SEAL_SECRET || "").length >= 16) {
+        usageHeaders["X-API-Key"] = await openSeal(await kv.get(`seal:${session.account.key_digest}`), env.KEY_SEAL_SECRET);
+      }
       if (proxySecret.length >= 16) {
         const stamped = await accountHeaders(proxySecret, {
           email: session.email,
-          digests: [session.account.key_digest, ...(session.account.past_digests || [])],
+          digests: [session.account.key_digest, ...(session.account.past_digests || [])].filter(Boolean),
           admin: false,
           method: "GET",
           path: "/usage",
@@ -1097,6 +1126,9 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
     if (!session) return detail("This tool is for site admins. Sign in with an admin account.", 401);
     if (!isAdminEmail(session.email, env)) return detail("This tool is for site admins only.", 403);
   }
+  if (parts[0] === "state" && !session) {
+    return detail("Sign in to save or restore your memory.", 401);
+  }
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
@@ -1108,7 +1140,8 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
       return detail("This page is out of date. Refresh it and try again.", 403);
     }
     const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
-    if (session.account.key_digest) {
+    const sendProgrammaticKey = Boolean(session.account.key_digest) && accountApiAllowed(session.account);
+    if (sendProgrammaticKey) {
       let apiKey = "";
       try {
         apiKey = await openSeal(await kv.get(`seal:${session.account.key_digest}`), env.KEY_SEAL_SECRET);
@@ -1117,7 +1150,7 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
       }
       headers.set("X-API-Key", apiKey);
     } else if (proxySecret.length < 16) {
-      return detail("This account has no active key. Open Account to set one up.", 409);
+      return detail("Sign in to continue.", 401);
     }
     if (proxySecret.length >= 16) {
       const stamped = await accountHeaders(proxySecret, {
@@ -1141,9 +1174,14 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
   const fetchFn = fetchImpl || fetch;
   const init = { method, headers };
   if (method !== "GET" && method !== "HEAD") init.body = request.body;
-  const upstream = await fetchFn(target, init);
+  let upstream;
+  try {
+    upstream = await fetchFn(target, init);
+  } catch {
+    return detail("The backend is temporarily unavailable. Try again in a moment.", 503);
+  }
   const out = new Headers();
-  for (const name of ["content-type", "content-disposition", "cache-control", "x-content-type-options", "x-usage-count", "x-usage-quota", "x-ratelimit-remaining", "x-trial-remaining", "retry-after", "x-stream-id", "x-accel-buffering"]) {
+  for (const name of ["content-type", "content-disposition", "cache-control", "x-content-type-options", "x-usage-count", "x-usage-quota", "x-ratelimit-remaining", "x-trial-remaining", "retry-after", "x-stream-id", "x-accel-buffering", "x-resileos-snapshot-format"]) {
     const value = upstream.headers.get(name);
     if (value) out.set(name, value);
   }

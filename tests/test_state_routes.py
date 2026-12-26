@@ -239,3 +239,6 @@ def test_state_step_and_hdrift_metering_receipts_and_429(client, monkeypatch):
     assert snap["state_steps"] == 2
     assert snap["hdrift_escalations"] == 1
     assert snap["remaining_quota"]["state_steps"] == 0
+    api_telemetry = client.get("/api/v1/state/telemetry", headers=headers)
+    assert api_telemetry.status_code == 200, api_telemetry.text
+    assert api_telemetry.json()["state_steps"] == 2

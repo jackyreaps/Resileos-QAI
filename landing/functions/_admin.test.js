@@ -65,6 +65,7 @@ test("publicApiAllowed lets through only what chat and Studio use", () => {
     ["POST", "studio/forge/video"], ["POST", "studio/video"], ["POST", "generate/video"],
     ["POST", "studio/variations"], ["POST", "studio/clip-from-picture"],
     ["GET", "aphrodite/anon/state"], ["HEAD", "ready"],
+    ["GET", "state/export"], ["POST", "state/import"], ["GET", "state/telemetry"], ["POST", "state/logout"],
   ];
   for (const [method, path] of allowed) {
     assert.equal(publicApiAllowed(method, path.split("/")), true, `${method} ${path} should be public`);
