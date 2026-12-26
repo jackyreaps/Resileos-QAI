@@ -23,9 +23,7 @@ def prompt_synthesizer(graph: SceneGraph) -> str:
     if graph.meta.get("cascade_address"):
         parts.append(f"Address: {graph.meta['cascade_address']}.")
     if graph.nodes:
-        entities = ", ".join(
-            sorted(n.label for n in graph.nodes if n.render_hint in ("entity", "city"))
-        )
+        entities = ", ".join(sorted(n.label for n in graph.nodes))
         parts.append(f"Entities: {entities}.")
     if graph.edges:
         rels = ", ".join(

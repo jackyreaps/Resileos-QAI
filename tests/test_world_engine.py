@@ -5,9 +5,12 @@ import ast
 import sys
 from pathlib import Path
 
+import pytest
+
 from resileos.harness.packet import ControlPacket
-from resileos.kin.legions import kin_catalogue, reset_legions
+from resileos.kin.legions import kin_catalogue, list_legions, reset_legions
 from resileos.kin.world_engine import (
+    register_atlas_legion,
     register_world_engine_legion,
     render_world,
 )
@@ -81,14 +84,61 @@ def test_verify_render_takes_explicit_residual_hash():
     assert packet.evidence[-1]["verified"] is True
 
 
+WORLD = {
+    "id": "0123456789abcdef",
+    "name": "Salt Coast",
+    "bible": {
+        "places": [{"id": "pa", "name": "Harbor"}, {"id": "pb", "name": "Hill Fort"}],
+        "factions": [{"id": "fa", "name": "Guild"}],
+        "timeline": [],
+        "lore": [],
+    },
+    "scenes": [
+        {"id": "s1", "title": "Arrival", "place": "pa", "shots": [{"asset": "x1", "hold": 1}]},
+        {"id": "s2", "title": "Nowhere", "place": "", "shots": []},
+    ],
+}
+
+
+def test_render_world_projects_atlas_from_level_core():
+    packet = _packet()
+    graph, result = render_world(packet, project=WORLD, residual_hash=RESIDUAL)
+    assert result.adapter == "remotion"
+    assert graph.meta["projection"] == "atlas"
+    assert packet.evidence[-1]["verified"] is False
+    assert packet.evidence[-1]["residual_hashes"] == [RESIDUAL]
+    keys = list(packet.evidence[-1].keys())
+    assert keys.index("residual_hashes") < keys.index("scene_graph_hash")
+    assert keys.index("scene_graph_hash") < keys.index("render_hash")
+    ok, errors = verify_render(
+        packet, graph, result, project=WORLD, residual_hash=RESIDUAL
+    )
+    assert ok and errors == []
+    assert packet.evidence[-1]["verified"] is True
+
+
 def test_world_engine_legion_is_opt_in_and_off_by_default():
     reset_legions()
     assert register_world_engine_legion() == []
     names = {row["name"] for row in kin_catalogue("apollo")}
     assert "world_engine" not in names
+    assert "atlas" not in names
     register_world_engine_legion(enable=True)
     names = {row["name"] for row in kin_catalogue("apollo")}
     assert "world_engine" in names
+    assert "atlas" in names
+    reset_legions()
+
+
+def test_atlas_legion_registers_under_apollo_only():
+    reset_legions()
+    assert register_atlas_legion() == []
+    assert "atlas" not in list_legions()
+    registered = register_atlas_legion(enable=True)
+    assert "atlas" in registered
+    names = {row["name"] for row in kin_catalogue("apollo")}
+    assert "atlas" in names
+    assert "atlas" not in {row["name"] for row in kin_catalogue("iris")}
     reset_legions()
 
 
@@ -141,6 +191,7 @@ def test_world_engine_never_learns_or_writes_scars():
         "src/resileos/kin/world_engine.py",
         "src/resileos/kin/world_verify.py",
         "src/resileos/studio/world/scene_builder.py",
+        "src/resileos/studio/world/atlas.py",
         "src/resileos/studio/world/panel.py",
     ):
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
@@ -186,15 +237,34 @@ def test_live_call_keeps_pump_assumption():
     assert "session.pump(timeout=tick)" in text
 
 
-def test_scene_builder_does_not_call_world_at():
-    imported = _imported_modules(ROOT / "src/resileos/studio/world/scene_builder.py")
-    assert not any("level_core" in name or name.endswith("world_at") for name in imported)
+def test_scene_builder_projects_from_world_at():
+    imported = _imported_modules(ROOT / "src/resileos/studio/world/atlas.py")
+    assert any("level_core" in name for name in imported)
     tree = ast.parse(
-        (ROOT / "src/resileos/studio/world/scene_builder.py").read_text(encoding="utf-8")
+        (ROOT / "src/resileos/studio/world/atlas.py").read_text(encoding="utf-8")
     )
     called = {
         n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
         for n in ast.walk(tree)
         if isinstance(n, ast.Call)
     }
-    assert "world_at" not in called
+    assert "world_at" in called
+    assert "environment" in called
+
+
+def test_render_world_and_verify_refuse_missing_residual_hash():
+    packet = _packet()
+    with pytest.raises(ValueError, match="residual_hash"):
+        render_world(packet, GOLDEN_TRIPLES)
+    with pytest.raises(ValueError, match="residual_hash"):
+        render_world(packet, GOLDEN_TRIPLES, residual_hash="")
+    graph = SceneBuilder.build(packet, GOLDEN_TRIPLES, residual_hash=RESIDUAL)
+    rebuilt, result = render_world(
+        packet, graph=graph, residual_hash=RESIDUAL
+    )
+    with pytest.raises(ValueError, match="residual_hash"):
+        verify_render(packet, rebuilt, result, triple_source=GOLDEN_TRIPLES)
+    with pytest.raises(ValueError, match="residual_hash"):
+        verify_render(
+            packet, rebuilt, result, triple_source=GOLDEN_TRIPLES, residual_hash=" "
+        )

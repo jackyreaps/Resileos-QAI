@@ -1,7 +1,8 @@
-"""World-engine legion. Default adapter is Remotion. Fallbacks stay off.
+"""Atlas legion: world-bearing map under Apollo. Default adapter is Remotion.
 
 Never calls learn. Never writes the scar matrix. Never sets verified=True.
-Registered only through register_world_engine_legion(enable=True).
+Registered only through register_atlas_legion(enable=True). The PR 1 name
+``world_engine`` remains a backward-compatible alias.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from typing import Any, Iterable, Optional
 from resileos.studio.world import budget as _budget
 from resileos.studio.world.adapters.base import RendererAdapter
 from resileos.studio.world.adapters.remotion_adapter import RemotionAdapter
+from resileos.studio.world.provenance import require_residual_hash
 from resileos.studio.world.scene_builder import SceneBuilder
 from resileos.studio.world.schema import SceneGraph
 
@@ -17,6 +19,14 @@ _DEFAULT_ADAPTER = RemotionAdapter()
 
 # Tier limits per google's pricing doc; override from config if your tier differs.
 _GENIE_CONCURRENCY_LIMIT = 2
+
+_LEGION_CONSTRAINTS = {
+    "action": "render world evidence",
+    "writes_residual": False,
+    "executes": True,
+    "may_set_verified": False,
+    "evidence_only": True,
+}
 
 
 def _packet_get(packet: Any, name: str, default: Any = None) -> Any:
@@ -51,7 +61,7 @@ def is_allowed(
     if _packet_get(packet, "risk_class") != "allow":
         return (
             False,
-            f"risk_class={_packet_get(packet, 'risk_class')!r}; world_engine requires 'allow'",
+            f"risk_class={_packet_get(packet, 'risk_class')!r}; atlas requires 'allow'",
         )
     est = _budget.estimate(graph, adapter_name, opts)
     budget = _packet_get(packet, "budget_remaining") or {}
@@ -132,33 +142,45 @@ def render_world(
     opts: Optional[dict] = None,
     graph: Optional[SceneGraph] = None,
     residual_hash: Optional[str] = None,
+    project: Optional[dict[str, Any]] = None,
+    frame: int = 12,
+    seed: Any = None,
+    environment: Optional[dict[str, Any]] = None,
 ):
     """
     Full pipeline: build -> gate -> render -> attach evidence.
     Never calls learn. Never writes scar matrix. Never sets verified=True.
     Pass graph= to reuse an existing graph (upscale path).
+    residual_hash is required and fail-closed.
     """
+    residual_hash = require_residual_hash(residual_hash)
     if graph is None:
-        if triples is None:
-            raise ValueError("render_world requires triples unless graph= is given")
+        if project is None and triples is None:
+            raise ValueError(
+                "render_world requires a project or triples unless graph= is given"
+            )
         graph = SceneBuilder.build(
             packet,
             triples,
             cascade_address=cascade_address,
             residual_hash=residual_hash,
+            project=project,
+            frame=frame,
+            seed=seed,
+            environment=environment,
         )
     allowed, reason = is_allowed(packet, graph, adapter.name, opts)
     if not allowed:
-        raise PermissionError(f"world_engine blocked: {reason}")
+        raise PermissionError(f"atlas blocked: {reason}")
     result = adapter.render(graph, packet, **(opts or {}))
     evidence_attach(packet, result, graph)
     _budget.reconcile(packet, result)
     return graph, result
 
 
-def world_engine(seen: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """World render legion. Evidence only. Default adapter is Remotion."""
-    triples = kwargs.get("triples") or []
+def atlas(seen: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+    """Atlas world-map legion. Evidence only. Default adapter is Remotion."""
+    triples = kwargs.get("triples")
     graph, result = render_world(
         seen,
         triples,
@@ -166,6 +188,10 @@ def world_engine(seen: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
         opts=kwargs.get("opts"),
         graph=kwargs.get("graph"),
         residual_hash=kwargs.get("residual_hash"),
+        project=kwargs.get("project"),
+        frame=int(kwargs.get("frame") or 12),
+        seed=kwargs.get("seed"),
+        environment=kwargs.get("environment"),
     )
     return {
         "graph": graph.to_dict(),
@@ -178,23 +204,36 @@ def world_engine(seen: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
     }
 
 
-def register_world_engine_legion(*, enable: bool = False) -> list[str]:
-    """Register world_engine on Apollo. Off unless enable is true."""
+# PR 1 callable name. Same legion body.
+world_engine = atlas
+
+
+def register_atlas_legion(*, enable: bool = False) -> list[str]:
+    """Register Atlas on Apollo. Off unless enable is true. No new top-level Kin."""
     if not enable:
         return []
     from resileos.kin.legions import register_legion
 
-    return [
+    registered = [
+        register_legion(
+            "apollo",
+            atlas,
+            name="atlas",
+            constraints=dict(_LEGION_CONSTRAINTS),
+        )
+    ]
+    # Keep the PR 1 legion name so existing callers still resolve.
+    registered.append(
         register_legion(
             "apollo",
             world_engine,
             name="world_engine",
-            constraints={
-                "action": "render world evidence",
-                "writes_residual": False,
-                "executes": True,
-                "may_set_verified": False,
-                "evidence_only": True,
-            },
+            constraints=dict(_LEGION_CONSTRAINTS),
         )
-    ]
+    )
+    return registered
+
+
+def register_world_engine_legion(*, enable: bool = False) -> list[str]:
+    """PR 1 alias for register_atlas_legion."""
+    return register_atlas_legion(enable=enable)

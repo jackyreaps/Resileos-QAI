@@ -9,6 +9,16 @@ import hashlib
 from typing import Any, Optional
 
 
+def require_residual_hash(residual_hash: Optional[str]) -> str:
+    """Fail closed unless the caller supplies a non-empty residual hash."""
+    if residual_hash is None:
+        raise ValueError("residual_hash is required")
+    text = str(residual_hash).strip()
+    if not text:
+        raise ValueError("residual_hash must be non-empty")
+    return text
+
+
 def node_id(role: str, name: str) -> str:
     """Stable id for a node. Independent of packet — two packets referencing
     'Athens' produce the same node id, so graph diffs stay meaningful."""
@@ -23,17 +33,24 @@ def edge_id(subject: str, relation: str, obj: str) -> str:
 
 def make_provenance(
     packet: Any,
-    triple: dict,
+    triple: Optional[dict] = None,
     residual_hash: Optional[str] = None,
+    *,
+    source: Optional[dict] = None,
 ) -> dict:
     """The one place provenance is constructed. Everything downstream reads it."""
     packet_id = packet.get("id") if isinstance(packet, dict) else getattr(packet, "id", None)
-    return {
+    record = {
         "residual_hash": residual_hash,
         "packet_id": packet_id,
-        "triple": {
+        "triple": None,
+    }
+    if triple is not None:
+        record["triple"] = {
             "subject": triple["subject"],
             "predicate": triple["predicate"],
             "object": triple["object"],
-        },
-    }
+        }
+    if source is not None:
+        record["source"] = dict(source)
+    return record
