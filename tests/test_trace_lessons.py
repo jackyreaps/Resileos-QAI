@@ -104,7 +104,7 @@ def test_runs_endpoints_are_admin_only(client, monkeypatch):
 
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
     monkeypatch.setenv("RESILEOS_PROXY_SECRET", "proxy-secret-value")
-    monkeypatch.setenv("RESILEOS_API_KEYS", '{"user-key":{"name":"ada","tier":"free","quota":500}}')
+    monkeypatch.setenv("RESILEOS_API_KEYS", '{"user-key":{"name":"ada","tier":"pro","quota":500}}')
     assert client.get("/api/v1/runs", headers={"X-API-Key": "user-key"}).status_code == 403
     with RT.start_run("api") as rid:
         risk_classify("read")
@@ -149,7 +149,7 @@ def test_coherence_endpoint_is_admin_only(client, monkeypatch):
 
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
     monkeypatch.setenv("RESILEOS_PROXY_SECRET", "proxy-secret-value")
-    monkeypatch.setenv("RESILEOS_API_KEYS", '{"user-key":{"name":"ada","tier":"free","quota":500}}')
+    monkeypatch.setenv("RESILEOS_API_KEYS", '{"user-key":{"name":"ada","tier":"pro","quota":500}}')
     assert client.get("/api/v1/coherence", headers={"X-API-Key": "user-key"}).status_code == 403
     ok = client.get("/api/v1/coherence?held_out=true",
                     headers={"X-API-Key": "user-key", **admin_headers("GET", "/coherence")})

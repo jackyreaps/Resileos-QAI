@@ -146,45 +146,11 @@ def public_config() -> dict:
 
 
 @app.post("/api/free-key")
-def issue_free_key(body: FreeKeyRequest, request: Request) -> dict:
-    ip = _client_ip(request)
-    if not _rate_ok(ip):
-        raise HTTPException(
-            429,
-            detail="Too many free keys from this network. Try again later.",
-        )
-    if body.email and count_keys_for_email(str(body.email)) >= 2:
-        raise HTTPException(
-            429,
-            detail="This email already has free keys. Upgrade or contact support.",
-        )
-    plaintext, record = mint_key(
-        plan="free",
-        name=(body.name or "free")[:64],
-        email=str(body.email) if body.email else None,
-    )
-    base = os.getenv(
-        "RESILEOS_API_BASE_URL", "https://api.yourdomain.dev/api/v1"
-    )
-    return {
-        "api_key": plaintext,
-        "tier": record["tier"],
-        "quota": record["quota"],
-        "plan": record["plan"],
-        "base_url": base,
-        "header": "X-API-Key",
-        "note": (
-            "Store this key now — it is shown once. "
-            "Send it as the X-API-Key header on every request. "
-            "Optional mouth (LLM render) is off by default."
-        ),
-        "demo_namespace": "coming_soon",
-        "quickstart": {
-            "learn": f"curl -sS -X POST {base}/learn -H 'Content-Type: application/json' -H 'X-API-Key: {plaintext}' -d '{{\"subject\":\"alice\",\"relation\":\"parent_of\",\"obj\":\"bob\"}}'",
-            "query": f"curl -sS -X POST {base}/query -H 'Content-Type: application/json' -H 'X-API-Key: {plaintext}' -d '{{\"subject\":\"alice\",\"relation\":\"parent_of\"}}'",
-            "chain": f"curl -sS -X POST {base}/chain -H 'Content-Type: application/json' -H 'X-API-Key: {plaintext}' -d '{{\"start\":\"alice\",\"relations\":[\"parent_of\",\"parent_of\"]}}'",
-        },
-    }
+def issue_free_key(body: FreeKeyRequest, request: Request):
+    """FREE and PLUS accounts cannot mint programmatic API keys."""
+    from resileos.config.tiers import UPGRADE_PAYLOAD
+
+    return JSONResponse(UPGRADE_PAYLOAD, status_code=403)
 
 
 @app.post("/api/create-checkout-session")

@@ -25,8 +25,8 @@ def _auth_off(monkeypatch):
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
     monkeypatch.setenv(
         "RESILEOS_API_KEYS",
-        '{"conv-key":{"name":"conv","tier":"free","quota":50},'
-        '"other-key":{"name":"other","tier":"free","quota":50}}',
+        '{"conv-key":{"name":"conv","tier":"pro","quota":50},'
+        '"other-key":{"name":"other","tier":"pro","quota":50}}',
     )
 
 

@@ -41,7 +41,7 @@ def test_files_endpoints_exist(client, monkeypatch, tmp_path):
     import app as app_module
 
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
-    monkeypatch.setenv("RESILEOS_API_KEYS", '{"k":{"name":"k","tier":"free","quota":50}}')
+    monkeypatch.setenv("RESILEOS_API_KEYS", '{"k":{"name":"k","tier":"pro","quota":50}}')
     monkeypatch.setenv("RESILEOS_FILES_DIR", str(tmp_path))
     h = {"X-API-Key": "k"}
     assert client.get("/api/v1/files", headers=h).status_code == 200

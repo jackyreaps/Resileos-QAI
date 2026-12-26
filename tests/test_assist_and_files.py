@@ -181,7 +181,7 @@ def _keys(monkeypatch):
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
     monkeypatch.setenv(
         "RESILEOS_API_KEYS",
-        '{"ada-key":{"name":"ada","tier":"free","quota":500},"bob-key":{"name":"bob","tier":"free","quota":500}}',
+        '{"ada-key":{"name":"ada","tier":"pro","quota":500},"bob-key":{"name":"bob","tier":"pro","quota":500}}',
     )
 
 

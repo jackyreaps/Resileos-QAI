@@ -9,6 +9,25 @@ import {
   siteUrl,
 } from "./_lib.js";
 import { isAdminEmail, publicApiAllowed } from "./_admin.js";
+import {
+  accountApiAllowed,
+  apiAccessAllowed,
+  normalizeTier,
+  planQuota,
+  upgradeResponse,
+} from "./_tiers.js";
+
+function mintPlanFor(account) {
+  const canonical = normalizeTier(account && account.tier, account && account.plan);
+  if (canonical === "ENTERPRISE") {
+    return account && TIER_QUOTA[account.plan] && normalizeTier(account.plan) === "ENTERPRISE" ? account.plan : "org";
+  }
+  if (canonical === "PRO_API") {
+    if (account && ["builder", "founding_builder", "team", "pro_api"].includes(account.plan)) return account.plan;
+    return "pro_api";
+  }
+  return "free";
+}
 
 const COOKIE = "resileos_session";
 const FAIL_LIMIT = 5;
@@ -340,7 +359,7 @@ export async function attachDigest(kv, account, digest) {
   account.key_digest = digest;
   account.prefix = rec.prefix || "";
   account.plan = rec.plan || account.plan || "free";
-  account.tier = rec.tier || account.tier || "free";
+  account.tier = normalizeTier(rec.tier || account.tier, account.plan);
   account.quota = rec.quota ?? account.quota;
   if (rec.plan === "free") account.free_issued = true;
   await saveAccount(kv, account);
@@ -356,7 +375,7 @@ export async function ensureAccount(kv, email, now) {
       key_digest: "",
       prefix: "",
       plan: "free",
-      tier: TIER_QUOTA.free.tier,
+      tier: "FREE",
       quota: TIER_QUOTA.free.quota,
       free_issued: false,
       session_generation: 0,
@@ -576,7 +595,7 @@ export async function mintStoredKey({ kv, env, plan, email, name }) {
     return { ok: false, status: 503, detail: "key seal is not configured" };
   }
   const mapped = TIER_QUOTA[plan] ? plan : "free";
-  const quota = TIER_QUOTA[mapped];
+  const quota = planQuota(mapped, env);
   const plaintext = mintPlaintext();
   const digest = await sha256Hex(plaintext);
   const prefix = plaintext.slice(0, 12);
@@ -597,10 +616,14 @@ export async function mintStoredKey({ kv, env, plan, email, name }) {
 
 export async function createFreeKey({ kv, env, email, now }) {
   const account = await ensureAccount(kv, email, now);
+  if (!accountApiAllowed(account)) {
+    return { ok: false, status: 403, upgrade: true, detail: "api_access_requires_pro_tier" };
+  }
   if (account.free_issued || account.key_digest) {
     return { ok: false, status: 409, detail: "This account already has a key. Rotate it, or upgrade." };
   }
-  const minted = await mintStoredKey({ kv, env, plan: "free", email, name: "free" });
+  const plan = mintPlanFor(account);
+  const minted = await mintStoredKey({ kv, env, plan, email, name: plan });
   if (!minted.ok) return minted;
   account.free_issued = true;
   await attachDigest(kv, account, minted.digest);
@@ -611,7 +634,7 @@ export async function createFreeKey({ kv, env, email, now }) {
   return {
     ok: true,
     prefix: minted.prefix,
-    plan: "free",
+    plan: minted.record.plan,
     tier: minted.record.tier,
     quota: minted.record.quota,
   };
@@ -619,11 +642,14 @@ export async function createFreeKey({ kv, env, email, now }) {
 
 export async function rotateKey({ kv, env, email, now }) {
   const account = await loadAccount(kv, email);
+  if (!accountApiAllowed(account)) {
+    return { ok: false, status: 403, upgrade: true, detail: "api_access_requires_pro_tier" };
+  }
   if (!account || !account.key_digest) {
     return { ok: false, status: 409, detail: "This account has no key to rotate." };
   }
   const old = account.key_digest;
-  const plan = TIER_QUOTA[account.plan] ? account.plan : "free";
+  const plan = mintPlanFor(account);
   const minted = await mintStoredKey({ kv, env, plan, email, name: plan });
   if (!minted.ok) return minted;
   await revokeDigest(kv, old);
@@ -639,6 +665,9 @@ export async function rotateKey({ kv, env, email, now }) {
 }
 
 export async function revealKey({ kv, env, session, now }) {
+  if (!accountApiAllowed(session.account)) {
+    return { ok: false, status: 403, upgrade: true, detail: "api_access_requires_pro_tier" };
+  }
   if (!session.record.reveal_until || session.record.reveal_until < now) {
     return { ok: false, status: 403, detail: "Confirm by email before revealing a key." };
   }
@@ -874,7 +903,7 @@ export function publicAccount(session, now) {
     signed_in: true,
     email: session.email,
     plan: account.plan || "free",
-    tier: account.tier || "free",
+    tier: normalizeTier(account.tier, account.plan),
     quota: account.quota ?? TIER_QUOTA.free.quota,
     prefix: account.prefix || "",
     has_key: Boolean(account.key_digest),
@@ -898,8 +927,21 @@ export async function handleMe({ request, env, now, fetchImpl }) {
     try {
       const apiKey = await openSeal(await kv.get(`seal:${session.account.key_digest}`), env.KEY_SEAL_SECRET);
       const fetchFn = fetchImpl || fetch;
+      const usageHeaders = { "X-API-Key": apiKey, accept: "application/json" };
+      const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
+      if (proxySecret.length >= 16) {
+        const stamped = await accountHeaders(proxySecret, {
+          email: session.email,
+          digests: [session.account.key_digest, ...(session.account.past_digests || [])],
+          admin: false,
+          method: "GET",
+          path: "/usage",
+          ts: Math.floor(clock / 1000),
+        });
+        Object.assign(usageHeaders, stamped);
+      }
       const res = await fetchFn(`${apiBase(env).replace(/\/$/, "")}/usage`, {
-        headers: { "X-API-Key": apiKey, accept: "application/json" },
+        headers: usageHeaders,
       });
       if (res.ok) {
         const usage = await res.json();
@@ -956,11 +998,31 @@ export async function handlePassword({ request, env, now }) {
   return noStore(json({ ok: true }));
 }
 
+function keyGateFailure(result) {
+  if (result && result.upgrade) return noStore(upgradeResponse());
+  return detail(result.detail, result.status);
+}
+
+async function requireApiAccount({ request, env, now }) {
+  if (!originAllowed(request, env)) return { response: detail("Cross-site request blocked.", 403) };
+  const kv = env.KEYS;
+  if (!kv) return { response: detail("Key storage is not bound.", 503) };
+  const clock = momentOf(now);
+  const session = await readSession({ kv, env, request, now: clock });
+  if (!session || !accountApiAllowed(session.account)) {
+    return { response: noStore(upgradeResponse()) };
+  }
+  if (!csrfOk(request, session.record)) {
+    return { response: detail("This page is out of date. Refresh it and try again.", 403) };
+  }
+  return { kv, session, now: clock };
+}
+
 export async function handleFreeKey({ request, env, now }) {
-  const gate = await requireUser({ request, env, now });
+  const gate = await requireApiAccount({ request, env, now });
   if (gate.response) return gate.response;
   const result = await createFreeKey({ kv: gate.kv, env, email: gate.session.email, now: gate.now });
-  if (!result.ok) return detail(result.detail, result.status);
+  if (!result.ok) return keyGateFailure(result);
   return noStore(json({
     ok: true,
     prefix: result.prefix,
@@ -971,10 +1033,10 @@ export async function handleFreeKey({ request, env, now }) {
 }
 
 export async function handleRotate({ request, env, now }) {
-  const gate = await requireUser({ request, env, now });
+  const gate = await requireApiAccount({ request, env, now });
   if (gate.response) return gate.response;
   const result = await rotateKey({ kv: gate.kv, env, email: gate.session.email, now: gate.now });
-  if (!result.ok) return detail(result.detail, result.status);
+  if (!result.ok) return keyGateFailure(result);
   return noStore(json(
     { ok: true, prefix: result.prefix, plan: result.plan },
     200,
@@ -983,11 +1045,34 @@ export async function handleRotate({ request, env, now }) {
 }
 
 export async function handleReveal({ request, env, now }) {
-  const gate = await requireUser({ request, env, now });
+  const gate = await requireApiAccount({ request, env, now });
   if (gate.response) return gate.response;
   const result = await revealKey({ kv: gate.kv, env, session: gate.session, now: gate.now });
-  if (!result.ok) return detail(result.detail, result.status);
+  if (!result.ok) return keyGateFailure(result);
   return noStore(json({ api_key: result.api_key, prefix: result.prefix }));
+}
+
+async function inboundProgrammaticDenied(request, kv) {
+  const raw = (request.headers.get("x-api-key") || "").trim();
+  if (!raw) {
+    const auth = (request.headers.get("authorization") || "").trim();
+    if (!auth.toLowerCase().startsWith("bearer ")) return null;
+    return inboundProgrammaticDenied(
+      new Request(request.url, { headers: { "x-api-key": auth.slice(7).trim() } }),
+      kv,
+    );
+  }
+  const digest = await sha256Hex(raw);
+  let rec = null;
+  try {
+    rec = JSON.parse((await kv.get(`key:${digest}`)) || "null");
+  } catch {
+    rec = null;
+  }
+  if (!rec || rec.revoked || !apiAccessAllowed(rec.tier, rec.plan)) {
+    return noStore(upgradeResponse());
+  }
+  return null;
 }
 
 export async function handleProxy({ request, env, params, fetchImpl, now }) {
@@ -1004,6 +1089,10 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
   }
   const clock = momentOf(now);
   const session = await readSession({ kv, env, request, now: clock });
+  if (!session) {
+    const blocked = await inboundProgrammaticDenied(request, kv);
+    if (blocked) return blocked;
+  }
   if (method !== "OPTIONS" && !publicApiAllowed(method, parts)) {
     if (!session) return detail("This tool is for site admins. Sign in with an admin account.", 401);
     if (!isAdminEmail(session.email, env)) return detail("This tool is for site admins only.", 403);
@@ -1018,34 +1107,22 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && !csrfOk(request, session.record)) {
       return detail("This page is out of date. Refresh it and try again.", 403);
     }
-    if (!session.account.key_digest && !session.account.free_issued) {
-      // First chat after sign-in: give the account its one free key on the server,
-      // under the same per-network limit as /api/free-key.
-      const rateKey = `rate:${clientIp(request)}`;
-      const hits = Number((await kv.get(rateKey)) || "0");
-      if (hits < intEnv(env, "FREE_KEY_RATE_PER_HOUR", 5)) {
-        const created = await createFreeKey({ kv, env, email: session.email, now: clock });
-        if (created.ok) {
-          await kv.put(rateKey, String(hits + 1), { expirationTtl: 3600 });
-          session.account = (await loadAccount(kv, session.email)) || session.account;
-        }
+    const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
+    if (session.account.key_digest) {
+      let apiKey = "";
+      try {
+        apiKey = await openSeal(await kv.get(`seal:${session.account.key_digest}`), env.KEY_SEAL_SECRET);
+      } catch {
+        return detail("Key is unavailable.", 503);
       }
-    }
-    if (!session.account.key_digest) {
+      headers.set("X-API-Key", apiKey);
+    } else if (proxySecret.length < 16) {
       return detail("This account has no active key. Open Account to set one up.", 409);
     }
-    let apiKey = "";
-    try {
-      apiKey = await openSeal(await kv.get(`seal:${session.account.key_digest}`), env.KEY_SEAL_SECRET);
-    } catch {
-      return detail("Key is unavailable.", 503);
-    }
-    headers.set("X-API-Key", apiKey);
-    const proxySecret = String(env.RESILEOS_PROXY_SECRET || "").trim();
     if (proxySecret.length >= 16) {
       const stamped = await accountHeaders(proxySecret, {
         email: session.email,
-        digests: [session.account.key_digest, ...(session.account.past_digests || [])],
+        digests: [session.account.key_digest, ...(session.account.past_digests || [])].filter(Boolean),
         admin: isAdminEmail(session.email, env),
         method,
         path: "/" + parts.join("/"),

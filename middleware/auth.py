@@ -34,6 +34,7 @@ from middleware.keyring import (
     AuthError,
     authenticate,
     describe_usage,
+    is_unlimited_tier,
 )
 
 PUBLIC_PATHS = {
@@ -51,6 +52,8 @@ _USAGE_READ = {"/api/v1/usage"}
 
 
 def _error(exc: AuthError, headers: dict | None = None) -> JSONResponse:
+    if exc.extra.get("error") == "api_access_requires_pro_tier":
+        return JSONResponse(dict(exc.extra), status_code=exc.status, headers=headers or {})
     body = {"detail": exc.detail}
     body.update(exc.extra)
     return JSONResponse(body, status_code=exc.status, headers=headers or {})
@@ -93,7 +96,7 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
                     status_code=401,
                 )
             try:
-                info = describe_usage(raw)
+                info = describe_usage(raw, headers=request.headers)
             except AuthError as exc:
                 return _error(exc)
             if info.get("revoked"):
@@ -118,7 +121,7 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
 
         request.state.resileos_decision = decision
         response = await call_next(request)
-        quota_header = "unlimited" if decision.tier == "enterprise" else str(decision.quota)
+        quota_header = "unlimited" if is_unlimited_tier(decision.tier, decision.plan) else str(decision.quota)
         response.headers["X-Usage-Count"] = str(decision.count)
         response.headers["X-Usage-Quota"] = quota_header
         response.headers["X-RateLimit-Remaining"] = str(remaining)
