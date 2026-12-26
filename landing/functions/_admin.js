@@ -65,6 +65,13 @@ const PUBLIC_API = [
   ["POST", ["state", "import"]],
   ["GET", ["state", "telemetry"]],
   ["POST", ["state", "logout"]],
+  ["GET", ["demo"]],
+  ["POST", ["demo", "ask"]],
+  ["GET", ["demo", "export"]],
+  ["GET", ["memory"]],
+  ["POST", ["memory", "confirm"]],
+  ["PUT", ["memory"]],
+  ["DELETE", ["memory"]],
 ];
 
 export function publicApiAllowed(method, parts) {

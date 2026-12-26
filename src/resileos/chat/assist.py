@@ -71,6 +71,7 @@ class AssistBody(BaseModel):
     # Content-free use factors (residual_factors) are on by default; this
     # opts the turn out. Files never contribute either way.
     factors_opt_out: bool = False
+    demo: bool = False
 
 
 class CascadeMakeBody(BaseModel):
@@ -541,16 +542,22 @@ async def _run_assist(
             reply["value"] = reply["reply_text"] = "\n".join(lines)
             reply["verified"] = False
     elif message and not pasted_lean and not pure_create:
-        reply = await chat_fn(
-            titanos,
-            message,
-            history,
-            hub_id=body.hub_id,
-            last_tool_empty=body.last_tool_empty,
-            persona=persona,
-            prose=bool(body.prose),
-        )
-        trail.append({"step": "answer", "label": "Checked what's saved", "status": "done", "detail": ""})
+        from resileos.demo_hub import answer_demo, wants_demo
+
+        if wants_demo(message, demo=bool(getattr(body, "demo", False))):
+            reply = answer_demo(message)
+            trail.append({"step": "answer", "label": "Checked the sample facts", "status": "done", "detail": ""})
+        else:
+            reply = await chat_fn(
+                titanos,
+                message,
+                history,
+                hub_id=body.hub_id,
+                last_tool_empty=body.last_tool_empty,
+                persona=persona,
+                prose=bool(body.prose),
+            )
+            trail.append({"step": "answer", "label": "Checked what's saved", "status": "done", "detail": ""})
     else:
         reply = {"status": "ACCEPTED", "value": "", "verified": False}
 
@@ -680,6 +687,17 @@ async def _run_assist(
         "context": " ".join(context_lines)[:4000],
         "learned": False,
     }
+    from resileos.demo_hub import learn_feedback
+
+    feedback = learn_feedback(reply)
+    if feedback:
+        reply["learn_feedback"] = feedback
+        reply["assist"]["learned"] = bool(feedback.get("wrote"))
+        reply["assist"]["learn_feedback"] = feedback
+    if reply.get("demo"):
+        reply["assist"]["demo"] = True
+        reply["assist"]["audit"] = reply.get("audit")
+        reply["assist"]["read_only"] = True
     return to_jsonable(reply)
 
 

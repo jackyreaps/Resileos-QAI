@@ -6,6 +6,12 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Pre-seeded read-only `world:` demo hub for first-time chat visitors:
+  multi-hop sample answers, conflict surfacing, clean abstention, and a
+  portable public demo `.rslz` export. Guest demo queries never write.
+- Chat starter chips, Export Demo `.rslz`, signed-in Export Memory /
+  Load Memory toolbar controls, live learn pills with Undo, and a
+  Cmd+K / Ctrl+K command palette.
 - Runtime, auth, and edge-proxy parity: Pages sessions proxy
   `.rslz` export/import/telemetry on `/api/v1/state/*`, FREE/PLUS
   browser traffic stays on signed session identity, and chat shows
