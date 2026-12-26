@@ -6,6 +6,10 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Runtime, auth, and edge-proxy parity: Pages sessions proxy
+  `.rslz` export/import/telemetry on `/api/v1/state/*`, FREE/PLUS
+  browser traffic stays on signed session identity, and chat shows
+  explicit trial, quota, auth, and backend-unavailable errors.
 - Portable `.rslz` state snapshots (`GET /v1/state/export`,
   `POST /v1/state/import`) with HMAC-SHA3-256 server signing, Golden
   Spiral `key_id` / `account_hash` / `prev_checkpoint_hash` binding,

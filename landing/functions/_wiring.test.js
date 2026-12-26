@@ -44,6 +44,10 @@ function fakeBackend() {
     "GET /api/v1/aphrodite/anon/state": () => ({ companion_prompt: "Welcome back." }),
     "GET /api/v1/ready": () => ({ ready: true }),
     "GET /api/v1/usage": () => ({ count: 1 }),
+    "GET /api/v1/state/export": () => new Response(JSON.stringify({ format: "rslz", payload: { steps: 0 } }), { status: 200, headers: { "content-type": "application/json", "content-disposition": 'attachment; filename="state.rslz"', "x-resileos-snapshot-format": "rslz" } }),
+    "POST /api/v1/state/import": () => ({ status: "imported", format: "rslz" }),
+    "GET /api/v1/state/telemetry": () => ({ state_steps: 0, hdrift_escalations: 0, remaining_quota: { state_steps: 500, hdrift_escalations: 15 } }),
+    "POST /api/v1/state/logout": () => ({ status: "logged_out", evicted: true }),
   };
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
@@ -108,6 +112,9 @@ const TOOLS = [
   ["Studio clip from a picture", "POST", "studio/clip-from-picture", { matrix: [[[0, 0, 0]]] }, "assets/studio.js", '"/studio/clip-from-picture"'],
   ["persona / tutorial state", "GET", "aphrodite/anon/state", undefined, "chat.html", "/aphrodite/"],
   ["ready", "GET", "ready", undefined, "chat.html", "${apiUrl()}/ready"],
+  ["memory export", "GET", "state/export", undefined, "chat.html", "/state/export"],
+  ["memory import", "POST", "state/import", { format: "rslz" }, "chat.html", "/state/import"],
+  ["memory telemetry", "GET", "state/telemetry", undefined, null, null],
 ];
 
 for (const [name, method, path, body, page, needle] of TOOLS) {

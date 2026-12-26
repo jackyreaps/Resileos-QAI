@@ -425,6 +425,9 @@ def describe_usage(
 ) -> dict:
     """Usage snapshot. Does not increment. Over quota still returns 200 data."""
     if not raw_key:
+        session = _ui_session(headers)
+        if session:
+            return _describe_session_usage(session, now=now)
         raise AuthError(401, "missing API key: send X-API-Key or Authorization: Bearer")
     try:
         record = lookup_record(raw_key)
@@ -515,6 +518,31 @@ def _authenticate_key(
             _save_usage(usage)
             count = bucket["count"]
     return Decision("key", digest, tier, quota, count, plan)
+
+
+def _describe_session_usage(assertion: dict, now: float | None = None) -> dict:
+    """Usage snapshot for a signed Pages session. Does not increment."""
+    moment = time.time() if now is None else now
+    canonical = "FREE"
+    cfg = tier_config(canonical)
+    _, quota = plan_request_quota("free")
+    if cfg.get("request_quota") is not None:
+        quota = int(cfg["request_quota"])
+    key_id = "session:" + str(assertion["id"])
+    month = time.strftime("%Y-%m", time.localtime(moment))
+    with _USAGE_LOCK:
+        usage = _load_usage()
+        count = int(usage.get(key_id, {}).get(month, {}).get("count", 0) or 0)
+    return {
+        "count": count,
+        "quota": quota,
+        "unlimited": False,
+        "tier": canonical,
+        "plan": "free",
+        "month": month,
+        "prefix": "",
+        "revoked": False,
+    }
 
 
 def _authenticate_session(assertion: dict, *, increment: bool, now: float) -> Decision:

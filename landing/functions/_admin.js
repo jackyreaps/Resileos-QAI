@@ -61,6 +61,10 @@ const PUBLIC_API = [
   ["POST", ["studio-projects", "*", "stream", "*"]],
   ["GET", ["aphrodite", "*", "state"]],
   ["POST", ["aphrodite", "*", "state"]],
+  ["GET", ["state", "export"]],
+  ["POST", ["state", "import"]],
+  ["GET", ["state", "telemetry"]],
+  ["POST", ["state", "logout"]],
 ];
 
 export function publicApiAllowed(method, parts) {

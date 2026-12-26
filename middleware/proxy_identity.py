@@ -59,6 +59,10 @@ PUBLIC_API: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("POST", ("studio-projects", "*", "stream", "*")),
     ("GET", ("aphrodite", "*", "state")),
     ("POST", ("aphrodite", "*", "state")),
+    ("GET", ("state", "export")),
+    ("POST", ("state", "import")),
+    ("GET", ("state", "telemetry")),
+    ("POST", ("state", "logout")),
 )
 # Open probes that never need an identity.
 OPEN_PATHS = {"/api/v1/ready", "/api/v1/substrate_stats", "/api/v1/lecore/health"}

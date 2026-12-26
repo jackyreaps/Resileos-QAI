@@ -22,6 +22,8 @@ CALLS = [
     ("POST", "/api/v1/studio/forge/video", {"prompt": "a fox", "stage": "draft"}),
     ("POST", "/api/v1/studio/video", {"prompt": "waves", "stage": "draft", "frames": [[[0.1, 0.2], [0.3, 0.4]], [[0.2, 0.3], [0.4, 0.5]]]}),
     ("GET", "/api/v1/aphrodite/anon/state", None),
+    ("GET", "/api/v1/state/export", None),
+    ("GET", "/api/v1/state/telemetry", None),
 ]
 
 

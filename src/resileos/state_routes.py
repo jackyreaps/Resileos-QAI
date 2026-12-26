@@ -107,13 +107,15 @@ def _quota_response(exc: QuotaExceeded) -> JSONResponse:
     )
 
 
+STATE_PREFIXES = ("/v1/state", "/api/v1/state")
+
+
 def register_state_routes(
     app: FastAPI,
     auth_dep: Optional[Callable[..., Any]] = None,
 ) -> None:
     deps = [Depends(auth_dep)] if auth_dep is not None else []
 
-    @app.get("/v1/state/export", dependencies=deps)
     def export_state(request: Request, portable_public: bool = False):
         caller = resolve_caller(request)
         store = default_store()
@@ -143,7 +145,6 @@ def register_state_routes(
             },
         )
 
-    @app.post("/v1/state/import", dependencies=deps)
     async def import_state(request: Request):
         caller = resolve_caller(request)
         raw = await request.body()
@@ -183,7 +184,6 @@ def register_state_routes(
             "receipt": receipt,
         }
 
-    @app.post("/v1/state/step", dependencies=deps)
     def state_step(request: Request):
         caller = resolve_caller(request)
         try:
@@ -216,7 +216,6 @@ def register_state_routes(
         )
         return {"status": "stepped", "payload": payload, "receipt": receipt}
 
-    @app.post("/v1/state/hdrift", dependencies=deps)
     def hdrift_escalate(request: Request):
         caller = resolve_caller(request)
         try:
@@ -256,7 +255,6 @@ def register_state_routes(
             "receipt": receipt,
         }
 
-    @app.get("/v1/state/telemetry", dependencies=deps)
     def state_telemetry(request: Request):
         caller = resolve_caller(request)
         default_store().evict_expired()
@@ -266,7 +264,6 @@ def register_state_routes(
             plan=caller["plan"],
         )
 
-    @app.post("/v1/state/logout", dependencies=deps)
     def state_logout(request: Request):
         caller = resolve_caller(request)
         evicted = default_store().logout(
@@ -282,7 +279,6 @@ def register_state_routes(
             "buffer_present": default_store().contains(caller["account_hash"]),
         }
 
-    @app.post("/v1/state/seed", dependencies=deps)
     async def seed_state(request: Request):
         """Replace the in-memory buffer. Used by the UI and tests."""
         caller = resolve_caller(request)
@@ -302,5 +298,14 @@ def register_state_routes(
             return _error_response(exc)
         return {"status": "seeded", "payload": record["payload"]}
 
+    for prefix in STATE_PREFIXES:
+        app.add_api_route(f"{prefix}/export", export_state, methods=["GET"], dependencies=deps)
+        app.add_api_route(f"{prefix}/import", import_state, methods=["POST"], dependencies=deps)
+        app.add_api_route(f"{prefix}/step", state_step, methods=["POST"], dependencies=deps)
+        app.add_api_route(f"{prefix}/hdrift", hdrift_escalate, methods=["POST"], dependencies=deps)
+        app.add_api_route(f"{prefix}/telemetry", state_telemetry, methods=["GET"], dependencies=deps)
+        app.add_api_route(f"{prefix}/logout", state_logout, methods=["POST"], dependencies=deps)
+        app.add_api_route(f"{prefix}/seed", seed_state, methods=["POST"], dependencies=deps)
 
-__all__ = ["register_state_routes", "resolve_caller"]
+
+__all__ = ["STATE_PREFIXES", "register_state_routes", "resolve_caller"]

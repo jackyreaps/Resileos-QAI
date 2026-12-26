@@ -29,7 +29,7 @@ if _origins:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["X-Usage-Count", "X-Usage-Quota", "X-RateLimit-Remaining"],
+        expose_headers=["X-Usage-Count", "X-Usage-Quota", "X-RateLimit-Remaining", "Content-Disposition", "X-Resileos-Snapshot-Format"],
     )
 
 
