@@ -344,3 +344,75 @@ a.menu-item { text-decoration: none; }
 .created-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-bottom: 8px; }
 .created-grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .created-grid canvas { width: 100%; height: auto; border-radius: 8px; }
+
+/* Replit-like empty chat: centered prompt, inviting composer, quick starts. */
+.chat-column:has(#empty-state:not([hidden])) {
+    justify-content: center;
+    padding: 12px 0 20px;
+    overflow-y: auto;
+}
+.chat-column:has(#empty-state:not([hidden])) #chat {
+    flex: 0 1 auto;
+    overflow: visible;
+    padding-bottom: 8px;
+}
+.chat-column:has(#empty-state:not([hidden])) .empty {
+    margin: 0 auto;
+    padding: 12px 16px 8px;
+}
+.chat-column:has(#empty-state:not([hidden])) .input-wrap {
+    width: min(760px, calc(100% - 24px));
+    margin: 0 auto;
+    padding-top: 4px;
+}
+.chat-column:has(#empty-state:not([hidden])) .input-box {
+    max-width: none;
+    padding: 10px 10px 8px;
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+.chat-column:has(#empty-state:not([hidden])) textarea.composer {
+    min-height: 72px;
+    font-size: 1.05rem;
+}
+.suggestions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: min(680px, 100%);
+    margin: 18px auto 0;
+}
+.suggestion {
+    min-height: 72px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.suggestion:hover {
+    border-color: color-mix(in srgb, var(--text) 22%, var(--border));
+    background: color-mix(in srgb, var(--panel) 80%, var(--text) 4%);
+    color: var(--text);
+}
+.input-wrap { padding: 10px 16px 16px; }
+.input-box {
+    border-radius: 20px;
+    padding: 8px;
+}
+textarea.composer { min-height: 48px; }
+.msg-row { animation: rise .22s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (max-width: 720px) {
+    .suggestions { grid-template-columns: 1fr; }
+    .chat-column:has(#empty-state:not([hidden])) { justify-content: flex-start; padding-top: 8px; overflow: hidden; }
+    .chat-column:has(#empty-state:not([hidden])) #chat { flex: 1 1 auto; overflow-y: auto; padding-bottom: 12px; }
+    .chat-column:has(#empty-state:not([hidden])) textarea.composer { min-height: 52px; }
+    .chat-column:has(#empty-state:not([hidden])) .empty h2 { font-size: 2.05rem; }
+    .chat-column:has(#empty-state:not([hidden])) .empty { padding-top: 8px; }
+    .chat-column:has(#empty-state:not([hidden])) .suggestion { min-height: 56px; padding: 10px 12px; }
+    .chat-column:has(#empty-state:not([hidden])) .composer-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .suggestion, .msg-row { transition: none; animation: none; }
+}

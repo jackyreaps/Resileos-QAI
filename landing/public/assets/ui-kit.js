@@ -1,29 +1,28 @@
-/* Small motion helpers for the vanilla UI kit.
-   Magnetic buttons follow beUI; reduced motion turns them off. */
+/* Small UI helpers. Magnetic cursor-follow is off: it made buttons feel jumpy.
+   Studio view changes get a short enter class unless reduced motion is on. */
 (function () {
   "use strict";
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;
 
-  function bindMagnetic(btn) {
-    if (btn.dataset.magneticBound) return;
-    btn.dataset.magneticBound = "1";
-    btn.classList.add("btn-magnetic");
-    btn.addEventListener("pointermove", function (e) {
-      var r = btn.getBoundingClientRect();
-      var x = (e.clientX - r.left - r.width / 2) / r.width;
-      var y = (e.clientY - r.top - r.height / 2) / r.height;
-      btn.style.transform = "translate(" + (x * 6).toFixed(2) + "px," + (y * 4).toFixed(2) + "px)";
+  function markStudio() {
+    if (reduce) return;
+    var views = document.querySelectorAll(".sa-view");
+    if (!views.length) return;
+    var obs = new MutationObserver(function (records) {
+      records.forEach(function (rec) {
+        var el = rec.target;
+        if (el.classList && el.classList.contains("sa-view") && !el.hidden) {
+          el.classList.remove("is-entering");
+          void el.offsetWidth;
+          el.classList.add("is-entering");
+        }
+      });
     });
-    btn.addEventListener("pointerleave", function () {
-      btn.style.transform = "";
+    views.forEach(function (view) {
+      obs.observe(view, { attributes: true, attributeFilter: ["hidden"] });
     });
   }
 
-  function scan() {
-    document.querySelectorAll(".btn-primary, .nav-cta").forEach(bindMagnetic);
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scan);
-  else scan();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", markStudio);
+  else markStudio();
 })();
