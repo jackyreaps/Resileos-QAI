@@ -19,6 +19,7 @@ from resileos.kin.http_routes import register_kin_routes
 
 # Process-wide bundle (one per worker)
 _BUNDLE: Optional[KinBundle] = None
+_HERCULES: Any = None
 
 
 def get_kin_bundle() -> KinBundle:
@@ -26,6 +27,20 @@ def get_kin_bundle() -> KinBundle:
     if _BUNDLE is None:
         _BUNDLE = build_kin_bundle()
     return _BUNDLE
+
+
+def get_hercules() -> Any:
+    """Return the process-wide Hercules demigod facade.
+
+    Hercules serves under Kin. It is not a new top-level Kin and it
+    does not join the summon roster of check-only demi-gods.
+    """
+    global _HERCULES
+    if _HERCULES is None:
+        from resileos.kin.demigods.hercules import make_hercules
+
+        _HERCULES = make_hercules()
+    return _HERCULES
 
 
 def wire_kin(
@@ -42,6 +57,7 @@ def wire_kin(
     - mount POST /api/v1/eat, /eat/preview, /kin/cycle
     """
     bundle = get_kin_bundle()
+    get_hercules()
     agency = getattr(titanos, "agency", None)
     if register_side_handlers and agency is not None:
         try:

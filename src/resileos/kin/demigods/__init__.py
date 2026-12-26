@@ -35,6 +35,14 @@ from .results import (
     DemigodResult,
     NeedMore,
 )
+from .hercules import (
+    ChiralJEPAPredictor,
+    FEPInferenceResult,
+    FEPReductionHead,
+    Hercules,
+    make_hercules,
+    modular_abs_diff,
+)
 from .router import demigod_dismiss, demigod_search, demigod_summon, list_demigods
 from .swarm import demigod_attempt, demigod_stop, swarm_surface
 
@@ -61,6 +69,12 @@ __all__ = [
     "demigod_stop",
     "demigod_summon",
     "durable_cross_attempt",
+    "ChiralJEPAPredictor",
+    "FEPInferenceResult",
+    "FEPReductionHead",
+    "Hercules",
+    "make_hercules",
+    "modular_abs_diff",
     "hephaestus_check",
     "list_demigods",
     "momus_review",

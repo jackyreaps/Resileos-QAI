@@ -8,6 +8,7 @@ Two-head system for QD-TER bridge integration, plus support utilities:
     rheology.py         interface for the coordinate map (unbound)
     nonconservative.py  non-conservative diagonal operator (RES-200 §ext)
     oscillator.py       Kuramoto phase field (RES-200 §ext)
+    chiral_shtuka.py    pure-Python chiral Shtuka algebra over F_p
     phasor.py           phasor graph, band carriers, banded memory (RES-306)
     sandbox.py          Causal Sandbox Index (RES-305)
     agency.py           heuristic routing layer (RES-307)
@@ -49,6 +50,15 @@ from .sandbox import (
 )
 from .agency import AgencyChild, AgencyGroup, HandlerFn
 from .constructive import ConstructiveHead
+from .chiral_shtuka import (
+    MERSENNE_31,
+    PHI_64,
+    ChiralAnomalyError,
+    ChiralStateBundle,
+    chiral_frobenius_twist,
+    derive_frobenius_q,
+    graft_at_legs,
+)
 
 __all__ = [
     # geometry
@@ -94,6 +104,14 @@ __all__ = [
     "HandlerFn",
     # constructive
     "ConstructiveHead",
+    # chiral shtuka
+    "MERSENNE_31",
+    "PHI_64",
+    "ChiralAnomalyError",
+    "ChiralStateBundle",
+    "chiral_frobenius_twist",
+    "derive_frobenius_q",
+    "graft_at_legs",
     # SDM / Hopfield (RES-317)
     "AttractorMemory",
     "HopfieldConfig",
