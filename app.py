@@ -166,8 +166,21 @@ async def verify_api_key(
     try:
         authenticate(request.headers, increment=False)
     except AuthError as exc:
+        if exc.extra.get("error") == "api_access_requires_pro_tier":
+            raise _UpgradeRequired() from exc
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
     return None
+
+
+class _UpgradeRequired(Exception):
+    """Programmatic API access needs PRO_API or ENTERPRISE."""
+
+
+@app.exception_handler(_UpgradeRequired)
+async def _upgrade_required_handler(request: Request, exc: _UpgradeRequired):
+    from resileos.config.tiers import UPGRADE_PAYLOAD
+
+    return JSONResponse(UPGRADE_PAYLOAD, status_code=403)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1277,8 +1290,10 @@ async def key_usage(
     from middleware.keyring import AuthError, describe_usage
 
     try:
-        info = describe_usage(raw)
+        info = describe_usage(raw, headers=request.headers)
     except AuthError as exc:
+        if exc.extra.get("error") == "api_access_requires_pro_tier":
+            raise _UpgradeRequired() from exc
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
     if info.get("revoked"):
         raise HTTPException(status_code=403, detail="API key revoked")

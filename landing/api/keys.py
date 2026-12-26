@@ -17,18 +17,22 @@ import hashlib
 import json
 import os
 import secrets
+import sys
 import threading
 import time
 from pathlib import Path
 
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from resileos.config.tiers import plan_request_quota
+
 _LOCK = threading.Lock()
 
 TIER_QUOTA = {
-    "free": ("free", 5000),
-    "builder": ("pro", 100_000),
-    "founding_builder": ("pro", 100_000),
-    "team": ("pro", 500_000),
-    "org": ("enterprise", 0),
+    plan: plan_request_quota(plan)
+    for plan in ("free", "plus", "builder", "founding_builder", "team", "pro_api", "org")
 }
 
 

@@ -118,7 +118,7 @@ for (const [name, method, path, body, page, needle] of TOOLS) {
     assert.equal(res.status, 200, await res.clone().text());
     assert.equal(backend.calls.length, 1);
     assert.equal(backend.calls[0].key, `${method} /api/v1/${path}`);
-    assert.ok(backend.calls[0].headers.get("x-api-key"), "signed-in calls carry the sealed key");
+    assert.ok(backend.calls[0].headers.get("x-resileos-account"), "signed-in calls carry the session account proof");
     if (body !== undefined) assert.deepEqual(JSON.parse(backend.calls[0].body), body);
     await res.json();
     if (page) assert.ok(readFileSync(new URL(page, PUBLIC), "utf8").includes(needle), `${page} calls ${needle}`);
@@ -171,11 +171,11 @@ test("wiring: account key buttons (free key, rotate, reveal) and /me", async () 
   const { env, session } = await setup();
   const call = (fn, path) => fn({ request: req(path, { method: "POST", body: {}, session }), env, now: () => NOW });
   const free = await call(handleFreeKey, "/api/session/free-key");
-  assert.ok([200, 409].includes(free.status), String(free.status));
+  assert.equal(free.status, 403);
   const reveal = await call(handleReveal, "/api/session/reveal");
-  assert.ok([200, 403].includes(reveal.status), String(reveal.status));
+  assert.equal(reveal.status, 403);
   const rotate = await call(handleRotate, "/api/session/rotate");
-  assert.equal(rotate.status, 200);
+  assert.equal(rotate.status, 403);
   const me = await handleMe({ request: req("/api/session/me", { session }), env, now: () => NOW, fetchImpl: async () => new Response("{}") });
   assert.equal(me.status, 200);
 });

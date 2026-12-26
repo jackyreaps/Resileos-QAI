@@ -32,6 +32,14 @@ import urllib.request
 from pathlib import Path
 from typing import Mapping
 
+from resileos.config.tiers import (
+    UPGRADE_PAYLOAD,
+    api_access_allowed,
+    is_unlimited_tier,
+    plan_request_quota,
+    tier_config,
+)
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _USAGE_LOCK = threading.Lock()
 _READER_LOCK = threading.Lock()
@@ -172,13 +180,35 @@ def _scrub(record: dict) -> dict:
 
 
 def _quota_of(record: dict) -> tuple[str, int, str]:
-    tier = str(record.get("tier") or "free")
     plan = str(record.get("plan") or "")
+    tier = str(record.get("tier") or plan or "free")
     try:
         quota = int(record.get("quota", 1000))
     except (TypeError, ValueError):
         quota = 1000
     return tier, quota, plan
+
+
+def _ui_session(headers: Mapping[str, str] | None) -> dict | None:
+    if not headers:
+        return None
+    try:
+        from middleware.proxy_identity import account_assertion
+    except Exception:
+        return None
+    return account_assertion(headers)
+
+
+def _upgrade_error() -> AuthError:
+    return AuthError(403, UPGRADE_PAYLOAD["error"], dict(UPGRADE_PAYLOAD))
+
+
+def _require_programmatic_access(tier: str, plan: str, headers: Mapping[str, str] | None) -> None:
+    if api_access_allowed(tier, plan):
+        return
+    if _ui_session(headers):
+        return
+    raise _upgrade_error()
 
 
 class CloudflareKvReader:
@@ -388,7 +418,11 @@ def _unconfigured_detail() -> str:
     )
 
 
-def describe_usage(raw_key: str, now: float | None = None) -> dict:
+def describe_usage(
+    raw_key: str,
+    now: float | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> dict:
     """Usage snapshot. Does not increment. Over quota still returns 200 data."""
     if not raw_key:
         raise AuthError(401, "missing API key: send X-API-Key or Authorization: Bearer")
@@ -402,13 +436,15 @@ def describe_usage(raw_key: str, now: float | None = None) -> dict:
     month = time.strftime("%Y-%m", time.localtime(moment))
     digest = record.get("_digest") or sha256_hex(raw_key)
     tier, quota, plan = _quota_of(record)
+    _require_programmatic_access(tier, plan, headers)
     with _USAGE_LOCK:
         usage = _load_usage()
         count = int(usage.get(digest, {}).get(month, {}).get("count", 0) or 0)
+    unlimited = is_unlimited_tier(tier, plan)
     return {
         "count": count,
-        "quota": quota if tier != "enterprise" else 0,
-        "unlimited": tier == "enterprise",
+        "quota": 0 if unlimited else quota,
+        "unlimited": unlimited,
         "tier": tier,
         "plan": plan or None,
         "month": month,
@@ -426,7 +462,10 @@ def authenticate(headers: Mapping[str, str], *, increment: bool, now: float | No
     moment = time.time() if now is None else now
     raw = _extract_key(headers)
     if raw:
-        return _authenticate_key(raw, increment=increment, now=moment)
+        return _authenticate_key(raw, increment=increment, now=moment, headers=headers)
+    session = _ui_session(headers)
+    if session:
+        return _authenticate_session(session, increment=increment, now=moment)
     ip = _trial_ip(headers, moment)
     if ip:
         return _authenticate_trial(ip, increment=increment, now=moment)
@@ -438,7 +477,13 @@ def authenticate(headers: Mapping[str, str], *, increment: bool, now: float | No
     )
 
 
-def _authenticate_key(raw: str, *, increment: bool, now: float) -> Decision:
+def _authenticate_key(
+    raw: str,
+    *,
+    increment: bool,
+    now: float,
+    headers: Mapping[str, str] | None = None,
+) -> Decision:
     try:
         record = lookup_record(raw)
     except KvUnavailable as exc:
@@ -448,6 +493,7 @@ def _authenticate_key(raw: str, *, increment: bool, now: float) -> Decision:
     if record.get("revoked"):
         raise AuthError(403, "API key revoked")
     tier, quota, plan = _quota_of(record)
+    _require_programmatic_access(tier, plan, headers)
     digest = str(record["_digest"])
     month = time.strftime("%Y-%m", time.localtime(now))
     with _USAGE_LOCK:
@@ -458,7 +504,7 @@ def _authenticate_key(raw: str, *, increment: bool, now: float) -> Decision:
         except (TypeError, ValueError):
             count = 0
         bucket["count"] = count
-        if tier != "enterprise" and count >= quota:
+        if not is_unlimited_tier(tier, plan) and count >= quota:
             raise AuthError(
                 429,
                 f"monthly quota exceeded ({count}/{quota})",
@@ -469,6 +515,36 @@ def _authenticate_key(raw: str, *, increment: bool, now: float) -> Decision:
             _save_usage(usage)
             count = bucket["count"]
     return Decision("key", digest, tier, quota, count, plan)
+
+
+def _authenticate_session(assertion: dict, *, increment: bool, now: float) -> Decision:
+    """Signed-in UI traffic from the Pages proxy. No programmatic key required."""
+    canonical = "FREE"
+    cfg = tier_config(canonical)
+    _, quota = plan_request_quota("free")
+    if cfg.get("request_quota") is not None:
+        quota = int(cfg["request_quota"])
+    key_id = "session:" + str(assertion["id"])
+    month = time.strftime("%Y-%m", time.localtime(now))
+    with _USAGE_LOCK:
+        usage = _load_usage()
+        bucket = usage.setdefault(key_id, {}).setdefault(month, {"count": 0})
+        try:
+            count = int(bucket.get("count", 0) or 0)
+        except (TypeError, ValueError):
+            count = 0
+        bucket["count"] = count
+        if quota and count >= quota:
+            raise AuthError(
+                429,
+                f"monthly quota exceeded ({count}/{quota})",
+                {"tier": canonical},
+            )
+        if increment:
+            bucket["count"] = count + 1
+            _save_usage(usage)
+            count = bucket["count"]
+    return Decision("session", key_id, canonical, quota, count, "free")
 
 
 def _authenticate_trial(ip: str, *, increment: bool, now: float) -> Decision:

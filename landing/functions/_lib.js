@@ -1,9 +1,13 @@
+import { planQuota } from "./_tiers.js";
+
 export const TIER_QUOTA = {
-  free: { tier: "free", quota: 5000 },
-  builder: { tier: "pro", quota: 100000 },
-  founding_builder: { tier: "pro", quota: 100000 },
-  team: { tier: "pro", quota: 500000 },
-  org: { tier: "enterprise", quota: 0 },
+  free: planQuota("free"),
+  plus: planQuota("plus"),
+  builder: planQuota("builder"),
+  founding_builder: planQuota("founding_builder"),
+  team: planQuota("team"),
+  pro_api: planQuota("pro_api"),
+  org: planQuota("org"),
 };
 
 export function json(data, status = 200, extra = {}) {

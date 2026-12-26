@@ -66,9 +66,10 @@ def test_file_env_and_legacy_keys_still_work(monkeypatch, tmp_path):
         json.dumps({digest: {"name": "file", "tier": "free", "quota": 3, "plan": "free"}}),
         encoding="utf-8",
     )
-    file_ok = authenticate({"x-api-key": "file-key"}, increment=True)
-    assert file_ok.kind == "key"
-    assert file_ok.plan == "free"
+    with pytest.raises(AuthError) as denied:
+        authenticate({"x-api-key": "file-key"}, increment=True)
+    assert denied.value.status == 403
+    assert denied.value.extra["error"] == "api_access_requires_pro_tier"
 
     monkeypatch.setenv(
         "RESILEOS_API_KEYS",
@@ -89,10 +90,10 @@ def test_kv_record_sets_quota_and_revocation(monkeypatch, tmp_path):
     digest = sha256_hex(secret)
     set_kv_reader(MapKv({
         digest: {
-            "name": "free",
-            "tier": "free",
+            "name": "pro",
+            "tier": "pro",
             "quota": 2,
-            "plan": "free",
+            "plan": "builder",
             "prefix": "rsk_example",
             "revoked": False,
         }
@@ -148,7 +149,7 @@ def test_monthly_bucket_resets_on_the_next_month(monkeypatch, tmp_path):
     _isolate(monkeypatch, tmp_path)
     digest = sha256_hex("month-key")
     (tmp_path / "api_keys.json").write_text(
-        json.dumps({digest: {"name": "m", "tier": "free", "quota": 1, "plan": "free"}}),
+        json.dumps({digest: {"name": "m", "tier": "pro", "quota": 1, "plan": "builder"}}),
         encoding="utf-8",
     )
     start = time.time()
@@ -187,14 +188,14 @@ def test_usage_route_accepts_a_kv_key_without_spending_quota(client, monkeypatch
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
     secret = "route-kv-key"
     set_kv_reader(MapKv({
-        sha256_hex(secret): {"tier": "free", "quota": 4, "plan": "free", "prefix": "rsk_route"}
+        sha256_hex(secret): {"tier": "pro", "quota": 4, "plan": "builder", "prefix": "rsk_route"}
     }))
     try:
         missing = client.get("/api/v1/usage")
         assert missing.status_code == 401
         ok = client.get("/api/v1/usage", headers={"X-API-Key": secret})
         assert ok.status_code == 200, ok.text
-        assert ok.json()["plan"] == "free"
+        assert ok.json()["plan"] == "builder"
         assert ok.json()["count"] == 0
         assert ok.json()["prefix"] == "rsk_route"
         unknown = client.get("/api/v1/usage", headers={"X-API-Key": "nope"})

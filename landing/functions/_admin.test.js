@@ -205,9 +205,15 @@ test("the proxy forwards an admin assertion only for admins, and an account id f
 });
 
 test("rotating a key remembers the old digest so the API can move old records", async () => {
-  const { rotateKey, loadAccount } = await import("./_auth.js");
+  const { createFreeKey, ensureAccount, rotateKey, loadAccount } = await import("./_auth.js");
   const kv = memoryKv();
   const env = baseEnv(kv);
+  const account = await ensureAccount(kv, "ada@example.com", NOW);
+  account.tier = "PRO_API";
+  account.plan = "pro_api";
+  await kv.put("account:ada@example.com", JSON.stringify(account));
+  const minted = await createFreeKey({ kv, env, email: "ada@example.com", now: NOW });
+  assert.equal(minted.ok, true);
   const user = await createSession({ kv, env, email: "ada@example.com", now: NOW });
   await proxy(env, "POST", "chat", { session: user, body: { message: "hi" }, fetchImpl: async () => new Response("{}") });
   const before = await loadAccount(kv, "ada@example.com");

@@ -8,6 +8,7 @@ import {
   createFreeKey,
   createSession,
   emailMode,
+  ensureAccount,
   handleFreeKey,
   handleLogin,
   handleLogout,
@@ -63,6 +64,14 @@ function request(path, { method = "GET", body, headers = {}, cookie = "" } = {})
     init.body = JSON.stringify(body);
   }
   return new Request("https://resileosai.fun" + path, init);
+}
+
+async function grantApiAccess(kv, email, { tier = "PRO_API", plan = "pro_api" } = {}) {
+  const account = await ensureAccount(kv, email, NOW);
+  account.tier = tier;
+  account.plan = plan;
+  await kv.put(`account:${email}`, JSON.stringify(account));
+  return account;
 }
 
 function tokenFrom(message) {
@@ -257,6 +266,7 @@ test("rotation revokes the old digest and existing sessions", async () => {
   const kv = memoryKv();
   const env = baseEnv(kv);
   const email = "ada@example.com";
+  await grantApiAccess(kv, email);
   const created = await createFreeKey({ kv, env, email, now: NOW });
   assert.equal(created.ok, true);
   assert.equal(created.api_key, undefined);
@@ -332,6 +342,8 @@ test("anonymous proxy uses the trial proof and a signed-in proxy uses the sealed
       key: headers.get("x-api-key"),
       trial: headers.get("x-resileos-trial"),
       proof: headers.get("x-resileos-trial-proof"),
+      account: headers.get("x-resileos-account"),
+      accountProof: headers.get("x-resileos-account-proof"),
     };
     return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
   };
@@ -363,7 +375,6 @@ test("anonymous proxy uses the trial proof and a signed-in proxy uses the sealed
   });
   assert.equal(blocked.status, 403);
 
-  await createFreeKey({ kv, env, email: "ada@example.com", now: NOW });
   const session = await createSession({ kv, env, email: "ada@example.com", now: NOW });
   const account = await loadAccount(kv, "ada@example.com");
   const signed = await handleProxy({
@@ -380,9 +391,12 @@ test("anonymous proxy uses the trial proof and a signed-in proxy uses the sealed
   });
   assert.equal(signed.status, 200);
   assert.equal(seen.trial, null);
-  assert.equal(await sha256Hex(seen.key), account.key_digest);
+  assert.equal(seen.key, null);
+  assert.match(seen.account, /^[0-9a-f]{64}$/);
+  assert.match(seen.accountProof, /^[0-9a-f]{64}$/);
+  assert.equal(account.key_digest, "");
   const responseText = await signed.text();
-  assert.equal(responseText.includes(seen.key), false);
+  assert.equal(responseText.includes("rsk_"), false);
 
   const missingCsrf = await handleProxy({
     request: request("/api/session/v1/chat", {
@@ -404,6 +418,23 @@ test("free key endpoint and logout do not return a raw key", async () => {
   const kv = memoryKv();
   const env = baseEnv(kv);
   const session = await createSession({ kv, env, email: "ada@example.com", now: NOW });
+  const denied = await handleFreeKey({
+    request: request("/api/session/free-key", {
+      method: "POST",
+      cookie: `resileos_session=${session.id}`,
+      headers: { "x-csrf-token": session.csrf },
+    }),
+    env,
+    now: () => NOW,
+  });
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), {
+    error: "api_access_requires_pro_tier",
+    required_tier: "PRO_API",
+    ui_session_allowed: true,
+  });
+
+  await grantApiAccess(kv, "ada@example.com");
   const created = await handleFreeKey({
     request: request("/api/session/free-key", {
       method: "POST",
@@ -415,8 +446,8 @@ test("free key endpoint and logout do not return a raw key", async () => {
   });
   assert.equal(created.status, 200);
   const body = await created.json();
-  assert.equal(body.plan, "free");
-  assert.equal(body.quota, 5000);
+  assert.equal(body.plan, "pro_api");
+  assert.equal(body.quota, 100000);
   assert.equal(body.api_key, undefined);
   const duplicate = await handleFreeKey({
     request: request("/api/session/free-key", {
@@ -645,11 +676,11 @@ test("magic link keeps a safe next path and drops unsafe ones", async () => {
   }
 });
 
-test("a signed-in chat with no key yet gets a free key on the server instead of an error", async () => {
+test("a signed-in FREE chat with no key uses the session proof instead of minting a key", async () => {
   const kv = memoryKv();
   const env = baseEnv(kv);
   const session = await createSession({ kv, env, email: "ada@example.com", now: NOW });
-  let seenKey = null;
+  let seen = null;
   const res = await handleProxy({
     request: request("/api/session/v1/chat", {
       method: "POST",
@@ -660,16 +691,23 @@ test("a signed-in chat with no key yet gets a free key on the server instead of 
     env,
     params: { path: ["chat"] },
     fetchImpl: async (url, init) => {
-      seenKey = new Headers(init.headers).get("x-api-key");
+      const headers = new Headers(init.headers);
+      seen = {
+        key: headers.get("x-api-key"),
+        account: headers.get("x-resileos-account"),
+        proof: headers.get("x-resileos-account-proof"),
+      };
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     },
     now: () => NOW,
   });
   assert.equal(res.status, 200);
   const account = await loadAccount(kv, "ada@example.com");
-  assert.equal(account.free_issued, true);
-  assert.equal(await sha256Hex(seenKey), account.key_digest);
-  assert.equal((await res.text()).includes(seenKey), false);
+  assert.equal(account.free_issued, false);
+  assert.equal(account.key_digest, "");
+  assert.equal(seen.key, null);
+  assert.match(seen.account, /^[0-9a-f]{64}$/);
+  assert.match(seen.proof, /^[0-9a-f]{64}$/);
 });
 
 test("PBKDF2 stays at the 100000 iterations Workers support, whatever the env says", async () => {

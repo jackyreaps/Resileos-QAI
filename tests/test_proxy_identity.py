@@ -40,8 +40,8 @@ def keys(monkeypatch, tmp_path):
 
     monkeypatch.setattr(app_module, "_AUTH_BYPASS", False)
     monkeypatch.setenv("RESILEOS_PROXY_SECRET", SECRET)
-    monkeypatch.setenv("RESILEOS_API_KEYS", '{"user-key":{"name":"ada","tier":"free","quota":500},'
-                       '"user-key-2":{"name":"ada","tier":"free","quota":500},'
+    monkeypatch.setenv("RESILEOS_API_KEYS", '{"user-key":{"name":"ada","tier":"pro","quota":500},'
+                       '"user-key-2":{"name":"ada","tier":"pro","quota":500},'
                        '"ops-key":{"name":"ops","tier":"enterprise","quota":500,"admin":true}}')
     monkeypatch.setenv("RESILEOS_CONVERSATIONS_PATH", str(tmp_path / "conv.json"))
     app_module._MIGRATED.clear()
