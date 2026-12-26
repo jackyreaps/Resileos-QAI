@@ -124,6 +124,13 @@ async def _admin_only_endpoints(request: Request, call_next):
             return JSONResponse({"detail": denied[1]}, status_code=denied[0])
     return await call_next(request)
 
+
+from middleware.packet_security import PacketSecurityMiddleware  # noqa: E402
+
+# Binary packet envelopes apply only to PRO_API / ENTERPRISE programmatic
+# requests. Browser JSON and Pages session traffic skip this middleware.
+app.add_middleware(PacketSecurityMiddleware)
+
 # Static site (Cloudflare Pages). RESILEOS_CORS_ORIGINS replaces this list.
 DEFAULT_CORS_ORIGINS = (
     "https://resileosai.fun",
