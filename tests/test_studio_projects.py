@@ -386,6 +386,78 @@ def test_detail_copies_stay_within_the_waist():
     assert env["detail"]["waist"] == 36
 
 
+def _scene_map(tiles):
+    """Frame-9 scene colours on the 36-lattice, before any detail overlay."""
+    cell9 = WAIST // CASCADE_FRAMES[2]
+    pic = np.zeros((WAIST, WAIST, 3))
+    for i in range(CASCADE_FRAMES[2]):
+        for j in range(CASCADE_FRAMES[2]):
+            pic[i * cell9:(i + 1) * cell9, j * cell9:(j + 1) * cell9] = core.SCENE_TILES[tiles[i][j]]["color"]
+    return pic
+
+
+def _kept_detail_map(env):
+    """Scene map with only the kept frame-12 copies painted."""
+    pic = _scene_map(env["tiles"]["grid"])
+    cell12 = WAIST // CASCADE_FRAMES[3]
+    for copy in env["detail"]["copies"]:
+        i, j = copy["i"], copy["j"]
+        pic[i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12] = core.SCENE_TILES[copy["kind"]]["color"]
+    return pic
+
+
+def test_world_map_paints_only_kept_frame12_detail_copies():
+    cell12 = WAIST // CASCADE_FRAMES[3]
+    for seed in (None, 0, 2, 6, 7, 8, 9, 10):
+        env = core.environment(WORLD, seed=seed)
+        assert env["ok"] and env["detail"]["built"] is True
+        copies = env["detail"]["copies"]
+        assert len(copies) <= 36
+        kept = {(c["i"], c["j"]) for c in copies}
+        residual = core._scene_residual(env["tiles"]["grid"])
+        scene_only = _scene_map(env["tiles"]["grid"])
+        expected = _kept_detail_map(env)
+        assert np.allclose(env["map"], expected)
+        painted = 0
+        for i in range(CASCADE_FRAMES[3]):
+            for j in range(CASCADE_FRAMES[3]):
+                block = env["map"][i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12]
+                scene_block = scene_only[i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12]
+                overlaps = tiles_overlapped(i, j, 12, 9)
+                fails_budget = any(residual[pi][pj] < 1 / 64 for pi, pj in overlaps)
+                if (i, j) in kept:
+                    painted += 1
+                    kind = next(c["kind"] for c in copies if c["i"] == i and c["j"] == j)
+                    assert np.allclose(block, core.SCENE_TILES[kind]["color"])
+                    assert all(residual[pi][pj] >= 1 / 64 for pi, pj in overlaps)
+                else:
+                    # Unkept cells, including those that fail the overlap
+                    # residual budget, stay on the frame-9 scene colours.
+                    assert np.allclose(block, scene_block)
+                    if fails_budget:
+                        assert (i, j) not in kept
+        assert painted == len(copies) <= 36
+        if seed == 6:
+            failing = [
+                (i, j)
+                for i in range(CASCADE_FRAMES[3])
+                for j in range(CASCADE_FRAMES[3])
+                if any(residual[pi][pj] < 1 / 64 for pi, pj in tiles_overlapped(i, j, 12, 9))
+            ]
+            assert failing  # seed 6 has cells that fail the overlap residual budget
+            assert all((i, j) not in kept for i, j in failing)
+            distinguishable = 0
+            for i, j in failing:
+                block = env["map"][i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12]
+                scene_block = scene_only[i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12]
+                assert np.allclose(block, scene_block)
+                detail_color = core.SCENE_TILES[env["detail"]["grid"][i][j]]["color"]
+                if not np.allclose(scene_block, detail_color):
+                    distinguishable += 1
+                    assert not np.allclose(block, detail_color)
+            assert distinguishable > 0
+
+
 def test_orientation_only_at_frame_5_and_does_not_shift_tile_odds():
     env = core.environment(WORLD)
     assert all(p["frame"] == 5 and p["orientation"] in {0, 1, 2, 3, 4} for p in env["places"])

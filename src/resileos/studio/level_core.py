@@ -576,10 +576,12 @@ def environment(project: dict[str, Any], *, seed: Any = None) -> dict[str, Any]:
     for i in range(CASCADE_FRAMES[2]):
         for j in range(CASCADE_FRAMES[2]):
             pic[i * cell9:(i + 1) * cell9, j * cell9:(j + 1) * cell9] = SCENE_TILES[t[i][j]]["color"]
-    if detail.get("built") and detail.get("grid"):
-        for i in range(CASCADE_FRAMES[3]):
-            for j in range(CASCADE_FRAMES[3]):
-                pic[i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12] = SCENE_TILES[detail["grid"][i][j]]["color"]
+    if detail.get("built"):
+        # Paint only the kept copies: waist-36 and overlap residual budget.
+        # The solved 12×12 grid is the candidate field, not the overlay.
+        for copy in detail.get("copies") or []:
+            i, j = int(copy["i"]), int(copy["j"])
+            pic[i * cell12:(i + 1) * cell12, j * cell12:(j + 1) * cell12] = SCENE_TILES[copy["kind"]]["color"]
     nest = all(t[i][j] in REGION_TILES[r[i // per][j // per]]["holds"]
                for i in range(CASCADE_FRAMES[2]) for j in range(CASCADE_FRAMES[2]))
     scenes = project.get("scenes") or []
