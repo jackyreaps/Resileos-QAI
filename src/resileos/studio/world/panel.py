@@ -28,7 +28,14 @@ def can_open_in_genie(packet) -> bool:
     return _packet_get(packet, "risk_class") == "allow" and have > 0.0
 
 
-def on_build_world(packet, triples, cascade_address=None, residual_hash=None):
+def on_build_world(
+    packet,
+    triples=None,
+    cascade_address=None,
+    residual_hash=None,
+    project=None,
+    frame=12,
+):
     from resileos.kin.world_engine import render_world
     from resileos.kin.world_verify import verify_render
 
@@ -37,9 +44,17 @@ def on_build_world(packet, triples, cascade_address=None, residual_hash=None):
         triples,
         cascade_address=cascade_address,
         residual_hash=residual_hash,
+        project=project,
+        frame=frame,
     )
     ok, errs = verify_render(
-        packet, graph, result, triple_source=triples, residual_hash=residual_hash
+        packet,
+        graph,
+        result,
+        triple_source=triples,
+        residual_hash=residual_hash,
+        project=project,
+        frame=frame,
     )
     return {"graph": graph, "result": result, "verified": ok, "errors": errs}
 
