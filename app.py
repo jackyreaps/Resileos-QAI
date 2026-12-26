@@ -1405,6 +1405,9 @@ def _mount_surfaces() -> None:
         get_learn_fn=_spectral_learn,
         save=_save_titanos,
     )
+    from resileos.state_routes import register_state_routes
+
+    register_state_routes(app, verify_api_key)
 
 
 _mount_surfaces()

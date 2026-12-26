@@ -87,6 +87,20 @@ Same requirements and environment. Writes
 `artifacts/report_bench_vs_llm.json`. Populates
 `docs/benchmarks/memory-vs-llm.md`.
 
+## bench_unit_economics.py
+
+Measures wall-clock latency, throughput, and memory for Golden Spiral
+rotation, `lals_zrc_mask` / `lals_zrc_unmask`, ChaCha20-Poly1305
+seal/open, and `verify_svm_commitment` at N ∈ {1K, 10K, 100K, 1M}.
+The 2026-12-26 run is in `docs/PRICING_AND_UNIT_ECONOMICS.md` and
+`artifacts/report_unit_economics.json`.
+
+```bash
+PYTHONPATH=src python3 scripts/ops/bench_unit_economics.py
+```
+
+`--smoke` runs N=32 for tests.
+
 ## Note on zero-port deploys
 
 With no published ports, these scripts cannot reach the API from the host.

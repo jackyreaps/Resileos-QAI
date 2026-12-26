@@ -16,6 +16,13 @@ from resileos.security.lals_zrc_adapter import (
     set_lals_zrc_backend,
 )
 from resileos.security.replay_guard import ReplayError, ReplayGuard, default_guard
+from resileos.security.rslz_snapshot import (
+    SnapshotError,
+    SnapshotKeyError,
+    build_snapshot,
+    import_snapshot,
+)
+from resileos.security.state_store import EphemeralStateStore, default_store
 from resileos.security.secure_packet import (
     HEADER_SIZE,
     MAGIC,
@@ -35,14 +42,20 @@ __all__ = [
     "FixedHeader128",
     "OpenedPacket",
     "PacketError",
+    "EphemeralStateStore",
     "ReplayError",
     "ReplayGuard",
+    "SnapshotError",
+    "SnapshotKeyError",
     "SvmKeyError",
     "account_hash",
     "bind_lean_bridge",
+    "build_snapshot",
     "default_guard",
+    "default_store",
     "golden_spiral_index",
     "golden_spiral_point",
+    "import_snapshot",
     "key_id",
     "lals_zrc_mask",
     "lals_zrc_unmask",

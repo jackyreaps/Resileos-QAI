@@ -6,6 +6,16 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Portable `.rslz` state snapshots (`GET /v1/state/export`,
+  `POST /v1/state/import`) with HMAC-SHA3-256 server signing, Golden
+  Spiral `key_id` / `account_hash` / `prev_checkpoint_hash` binding,
+  and Free-tier in-memory eviction on logout or session timeout.
+- State-step and HDRIFT escalation metering against the tier quotas in
+  `src/resileos/config/tiers.py`, with structured telemetry receipts
+  and HTTP 429 when a quota is exhausted.
+- Empirical unit-economics benchmark
+  (`scripts/ops/bench_unit_economics.py`) and measured cost-floor
+  tables in `docs/PRICING_AND_UNIT_ECONOMICS.md`.
 - Spectral sidecar (`src/resileos/spectral/`): read-only Titanos view,
   cascade-frame perception, 1-D crawlers, compaction, and a Zeus commit
   gate. Live writes still go through Eat. See

@@ -1,0 +1,298 @@
+{
+  "environment": {
+    "system": "Linux",
+    "release": "6.12.120+",
+    "machine": "x86_64",
+    "python": "3.12.3",
+    "cpu_count": 4,
+    "cpu_model": "Intel(R) Xeon(R) Processor",
+    "payload_bytes": 64
+  },
+  "payload_bytes": 64,
+  "results": [
+    {
+      "n": 1000,
+      "ops": {
+        "golden_rotation": {
+          "n": 1000,
+          "wall_s": 0.008429707999994207,
+          "ops_per_s": 118628.07110290027,
+          "latency_us": 8.429707999994207,
+          "tracemalloc_peak_bytes": 918,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 40833024,
+          "rss_after_bytes": 40833024,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_mask": {
+          "n": 1000,
+          "wall_s": 0.06357705300001726,
+          "ops_per_s": 15728.94547345138,
+          "latency_us": 63.577053000017266,
+          "tracemalloc_peak_bytes": 2465,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 40833024,
+          "rss_after_bytes": 40833024,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_unmask": {
+          "n": 1000,
+          "wall_s": 0.08224628700008907,
+          "ops_per_s": 12158.603585337743,
+          "latency_us": 82.24628700008907,
+          "tracemalloc_peak_bytes": 2658,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 40833024,
+          "rss_after_bytes": 40833024,
+          "rss_delta_bytes": 0
+        },
+        "aead_seal": {
+          "n": 1000,
+          "wall_s": 0.013287139999874853,
+          "ops_per_s": 75260.74083733736,
+          "latency_us": 13.287139999874853,
+          "tracemalloc_peak_bytes": 43361,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 40833024,
+          "rss_after_bytes": 41095168,
+          "rss_delta_bytes": 262144
+        },
+        "aead_open": {
+          "n": 1000,
+          "wall_s": 0.012486661999901116,
+          "ops_per_s": 80085.4543838793,
+          "latency_us": 12.486661999901116,
+          "tracemalloc_peak_bytes": 53427,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41095168,
+          "rss_after_bytes": 41095168,
+          "rss_delta_bytes": 0
+        },
+        "verify_svm_commitment": {
+          "n": 1000,
+          "wall_s": 0.015610854999977164,
+          "ops_per_s": 64057.99041765892,
+          "latency_us": 15.610854999977164,
+          "tracemalloc_peak_bytes": 1485,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41095168,
+          "rss_after_bytes": 41095168,
+          "rss_delta_bytes": 0
+        }
+      }
+    },
+    {
+      "n": 10000,
+      "ops": {
+        "golden_rotation": {
+          "n": 10000,
+          "wall_s": 0.10169963299995288,
+          "ops_per_s": 98328.77174694065,
+          "latency_us": 10.169963299995288,
+          "tracemalloc_peak_bytes": 918,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41095168,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 131072
+        },
+        "lals_zrc_mask": {
+          "n": 10000,
+          "wall_s": 0.6269370689999505,
+          "ops_per_s": 15950.564250334333,
+          "latency_us": 62.69370689999505,
+          "tracemalloc_peak_bytes": 2465,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_unmask": {
+          "n": 10000,
+          "wall_s": 0.8451037629999973,
+          "ops_per_s": 11832.866492632138,
+          "latency_us": 84.51037629999973,
+          "tracemalloc_peak_bytes": 2658,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "aead_seal": {
+          "n": 10000,
+          "wall_s": 0.1333103449999271,
+          "ops_per_s": 75012.93316738073,
+          "latency_us": 13.331034499992711,
+          "tracemalloc_peak_bytes": 51102,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "aead_open": {
+          "n": 10000,
+          "wall_s": 0.12340674200004287,
+          "ops_per_s": 81032.84989078251,
+          "latency_us": 12.340674200004287,
+          "tracemalloc_peak_bytes": 56718,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "verify_svm_commitment": {
+          "n": 10000,
+          "wall_s": 0.1528049959999862,
+          "ops_per_s": 65442.88643547298,
+          "latency_us": 15.280499599998622,
+          "tracemalloc_peak_bytes": 1485,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        }
+      }
+    },
+    {
+      "n": 100000,
+      "ops": {
+        "golden_rotation": {
+          "n": 100000,
+          "wall_s": 0.7925686739999946,
+          "ops_per_s": 126172.03187619383,
+          "latency_us": 7.9256867399999456,
+          "tracemalloc_peak_bytes": 918,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_mask": {
+          "n": 100000,
+          "wall_s": 6.284010084000101,
+          "ops_per_s": 15913.405399302728,
+          "latency_us": 62.84010084000101,
+          "tracemalloc_peak_bytes": 2465,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_unmask": {
+          "n": 100000,
+          "wall_s": 9.71013046600001,
+          "ops_per_s": 10298.522800507128,
+          "latency_us": 97.1013046600001,
+          "tracemalloc_peak_bytes": 2658,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "aead_seal": {
+          "n": 100000,
+          "wall_s": 1.2897085540000717,
+          "ops_per_s": 77536.8975338241,
+          "latency_us": 12.897085540000717,
+          "tracemalloc_peak_bytes": 56542,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "aead_open": {
+          "n": 100000,
+          "wall_s": 1.2321124270001746,
+          "ops_per_s": 81161.42472766881,
+          "latency_us": 12.321124270001746,
+          "tracemalloc_peak_bytes": 56627,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "verify_svm_commitment": {
+          "n": 100000,
+          "wall_s": 1.5234462380001332,
+          "ops_per_s": 65640.64914510705,
+          "latency_us": 15.234462380001332,
+          "tracemalloc_peak_bytes": 1485,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        }
+      }
+    },
+    {
+      "n": 1000000,
+      "ops": {
+        "golden_rotation": {
+          "n": 1000000,
+          "wall_s": 8.6708197129999,
+          "ops_per_s": 115329.3498307582,
+          "latency_us": 8.6708197129999,
+          "tracemalloc_peak_bytes": 918,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_mask": {
+          "n": 1000000,
+          "wall_s": 78.58287429799998,
+          "ops_per_s": 12725.418978794609,
+          "latency_us": 78.58287429799998,
+          "tracemalloc_peak_bytes": 2465,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "lals_zrc_unmask": {
+          "n": 1000000,
+          "wall_s": 99.86755739,
+          "ops_per_s": 10013.26182530757,
+          "latency_us": 99.86755739,
+          "tracemalloc_peak_bytes": 2658,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "aead_seal": {
+          "n": 1000000,
+          "wall_s": 17.650177617999816,
+          "ops_per_s": 56656.65364070844,
+          "latency_us": 17.650177617999816,
+          "tracemalloc_peak_bytes": 56718,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "aead_open": {
+          "n": 1000000,
+          "wall_s": 13.954615291999971,
+          "ops_per_s": 71660.87914822626,
+          "latency_us": 13.954615291999971,
+          "tracemalloc_peak_bytes": 56627,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        },
+        "verify_svm_commitment": {
+          "n": 1000000,
+          "wall_s": 19.490287964000117,
+          "ops_per_s": 51307.605195319215,
+          "latency_us": 19.490287964000117,
+          "tracemalloc_peak_bytes": 1485,
+          "tracemalloc_sample_n": 256,
+          "rss_before_bytes": 41226240,
+          "rss_after_bytes": 41226240,
+          "rss_delta_bytes": 0
+        }
+      }
+    }
+  ]
+}
