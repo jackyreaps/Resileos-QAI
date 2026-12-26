@@ -345,10 +345,10 @@
         .history-meta { font-size: 0.72rem; color: var(--muted); font-family: var(--mono); }
         #history-note { padding: 0 14px 8px; flex-shrink: 0; }
         .empty {
-            margin: auto;
+            margin: 0 auto;
             width: min(680px, 100%);
             text-align: center;
-            padding: 24px 8px 8px;
+            padding: 16px 8px 20px;
         }
         .empty[hidden] { display: none !important; }
         .empty h2 {
@@ -446,6 +446,38 @@
         .chip.abstained, .chip.no_rows, .chip.unavailable { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
         .chip.conflict, .chip.error, .chip.refused { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
         .chip.memory { color: var(--accent); }
+        .chip.learned { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, var(--border)); text-transform: none; letter-spacing: 0; }
+        .chip.needs-confirm { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); text-transform: none; letter-spacing: 0; }
+        .starter-row, .memory-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+        .starter-chip, .toolbar-btn {
+            border: 1px solid var(--border);
+            background: var(--chip-bg);
+            color: var(--text);
+            border-radius: 999px;
+            padding: 6px 10px;
+            font: inherit;
+            font-size: 0.78rem;
+            cursor: pointer;
+        }
+        .starter-chip:hover, .toolbar-btn:hover { border-color: var(--accent); }
+        .fact-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .fact-actions button { font: inherit; font-size: 0.75rem; cursor: pointer; }
+        .cmdk {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+            display: flex; align-items: flex-start; justify-content: center;
+            padding-top: 12vh; z-index: 40;
+        }
+        .cmdk[hidden] { display: none !important; }
+        .cmdk-panel {
+            width: min(32rem, calc(100% - 24px));
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .cmdk-panel input { width: 100%; margin-bottom: 8px; }
+        .cmdk-item { display: block; width: 100%; text-align: left; padding: 8px; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+        .cmdk-item:hover, .cmdk-item[aria-selected="true"] { background: var(--chip-bg); }
         .bubble a { color: inherit; }
         .raw-fold, .trace-fold { margin-top: 8px; }
         .raw-fold summary, .trace-fold summary { cursor: pointer; color: var(--faint); font-size: 0.75rem; font-family: var(--mono); }
@@ -610,10 +642,13 @@
             .btn-icon { padding: 6px; }
             .status { padding: 4px; }
             .brand { font-size: 1.25rem; }
-            .empty h2 { font-size: 2.5rem; }
+            .empty h2 { font-size: 2.1rem; }
+            .empty { padding-top: 8px; }
             .portal-card { padding: 22px 16px 16px; }
             .composer-hint { font-size: 0.7rem; }
-            textarea.composer { min-height: 68px; }
+            textarea.composer { min-height: 48px; }
+            .suggestions { display: none; }
+            .starter-row { flex-wrap: wrap; overflow: visible; }
             #studio-tools { grid-template-columns: 1fr; }
         }
     </style>
@@ -697,6 +732,14 @@
         <div class="input-box">
             <input type="file" id="file-input" multiple accept="image/*,video/*,.txt,.md,.csv,.json,.py,.lean,text/plain" hidden>
             <div class="attach-row" id="attach-row" hidden aria-label="Attachments"></div>
+            <div class="starter-row" id="starter-chips" aria-label="Try a sample question">
+                <button type="button" class="starter-chip" data-starter="Where is the company Alice works at located?">Where is Alice's company?</button>
+                <button type="button" class="starter-chip" data-starter="What is the capital of France?">Capital of France?</button>
+                <button type="button" class="starter-chip" data-starter="What is the boiling point of unobtainium?">Unknown question</button>
+                <button type="button" class="toolbar-btn" id="btn-export-demo">Export Demo .rslz</button>
+                <button type="button" class="toolbar-btn js-signed-in" id="btn-export-memory" hidden>Export Memory (.rslz)</button>
+                <button type="button" class="toolbar-btn js-signed-in" id="btn-load-memory" hidden>Load Memory</button>
+            </div>
             <div class="composer-bar">
                 <div class="tools-wrap">
                     <button class="composer-action" id="btn-attach" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="attach-menu" title="Attach pictures, clips or files">
@@ -850,6 +893,7 @@
             try { await window.ResileosAuth.logout(csrfToken); } catch (err) { /* the cookie may already be gone */ }
             sessionState = { signed_in: false };
             csrfToken = '';
+            window.csrfToken = '';
             currentConversationId = null;
             chatHistory = [];
             closePanels();
@@ -890,6 +934,7 @@
             return window.ResileosAuth.me().then(data => {
                 sessionState = data && data.signed_in ? data : { signed_in: false };
                 csrfToken = (data && data.csrf) || '';
+                window.csrfToken = csrfToken;
                 if (sessionState.signed_in) window.ResileosAuth.rememberSignedIn(sessionState.email, sessionState.has_password);
                 updateDemoLabel();
             });
@@ -1302,6 +1347,10 @@
             if (status && !accepted) meta.appendChild(chipEl(badgeLabel(status), statusKind(status)));
             if (chip && String(chip).toLowerCase() !== String(status).toLowerCase()) meta.appendChild(chipEl(chip, chip));
             if (d && d.memory_chip) meta.appendChild(chipEl('remembered', 'memory'));
+            const feedback = (d && d.learn_feedback) || (d && d.assist && d.assist.learn_feedback);
+            if (feedback && feedback.pill) {
+                meta.appendChild(chipEl(feedback.pill, feedback.verified ? 'learned' : 'needs-confirm'));
+            }
             const notes = [];
             if (d && d.source) notes.push('source: ' + d.source);
             if (d && typeof d.verified === 'boolean') notes.push('verified: ' + d.verified);
@@ -1313,6 +1362,7 @@
             if (typeof options.ms === 'number') notes.push(Math.round(options.ms) + ' ms');
             if (debugReplies() && notes.length) meta.appendChild(document.createTextNode(notes.join(' · ')));
             if (meta.childNodes.length) bubble.appendChild(meta);
+            if (window.ResileosDemo) window.ResileosDemo.paintLearnControls(bubble, d);
             // Technical notes are for admins: Diagnostics turns them on for this browser.
             if (debugReplies() && notes.length) {
                 const fold = document.createElement('details');
@@ -2142,8 +2192,10 @@
                 prose: true,
                 factors_opt_out: localStorage.getItem('resileos_share_patterns') === 'off',
                 attachments: sent.map(a => window.ResileosMedia.wire(a)),
-                hints: hints
+                hints: hints,
+                demo: Boolean(window.ResileosDemo && window.ResileosDemo.isStarter(text))
             };
+            if (window.ResileosDemo) window.ResileosDemo.optimisticLearn(bubble, text);
             await runTurn(bubble, payload, sent, text, started);
         }
 
@@ -2272,7 +2324,7 @@
                     renderReply(bubble, { status: 'ERROR', value: r ? formatError(r, d) : formatError(null, {}) }, { ms: ms });
                     retryButton(bubble, payload, sent, text);
                 } else if (final) {
-                    const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist };
+                    const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist, learn_feedback: final.assist && final.assist.learn_feedback, chip: final.assist && final.assist.demo ? ((final.status || '') === 'conflict' ? 'conflict' : (final.status || '') === 'abstained' ? 'abstained' : null) : null };
                     finishTurn(bubble, d, sent, text, ms);
                 } else {
                     renderReply(bubble, { status: 'ERROR', value: failed ? "Couldn't finish. Try again." : 'The reply was cut off.' }, { ms: ms });
@@ -2343,6 +2395,28 @@
                 memoryNote('The backend is temporarily unavailable. Try again in a moment.');
             }
         }
+        document.querySelectorAll('.starter-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                input.value = btn.getAttribute('data-starter') || '';
+                growComposer();
+                sendMsg();
+            });
+        });
+        const exportDemoBtn = document.getElementById('btn-export-demo');
+        const exportMemoryBtn = document.getElementById('btn-export-memory');
+        const loadMemoryBtn = document.getElementById('btn-load-memory');
+        if (exportDemoBtn) exportDemoBtn.addEventListener('click', () => {
+            if (window.ResileosDemo) window.ResileosDemo.exportDemo();
+        });
+        if (exportMemoryBtn) exportMemoryBtn.addEventListener('click', saveMemory);
+        if (loadMemoryBtn) loadMemoryBtn.addEventListener('click', () => {
+            closePanels();
+            if (!sessionState.signed_in) {
+                memoryNote('Sign in to restore your .rslz memory.');
+                return;
+            }
+            if (memoryInput) memoryInput.click();
+        });
         const saveMemoryBtn = document.getElementById('btn-save-memory');
         const restoreMemoryBtn = document.getElementById('btn-restore-memory');
         const memoryInput = document.getElementById('memory-input');
@@ -2377,6 +2451,13 @@
         claimPaidKey();
         showApp();
     </script>
+    <div class="cmdk" id="cmdk" hidden>
+        <div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="Command palette">
+            <input id="cmdk-input" type="search" placeholder="Export, load, inspect, or clear…" autocomplete="off">
+            <div id="cmdk-list"></div>
+        </div>
+    </div>
+    <script src="/assets/chat-demo.js"></script>
     <script src="/assets/chat-ui.js"></script>
   <script src="/assets/ui-kit.js"></script>
 </body>

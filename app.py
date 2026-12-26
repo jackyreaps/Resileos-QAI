@@ -573,26 +573,34 @@ async def titanos_chat(payload: ChatRequest):
     from resileos.answer.user_profile import PERSONA_PACKS
 
     persona = payload.persona if payload.persona in PERSONA_PACKS else "honest"
-    try:
-        result = await run_agent_chat(
-            titanos_singleton,
-            text,
-            payload.history,
-            hub_id=payload.hub_id,
-            force_class=payload.force_class,
-            last_tool_empty=payload.last_tool_empty,
-            persona=persona,
-            prose=bool(payload.prose),
-        )
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
-    except Exception as e:
-        raise HTTPException(500, str(e)) from e
+    from resileos.demo_hub import answer_demo, learn_feedback, wants_demo
+
+    if wants_demo(text):
+        result = answer_demo(text)
+    else:
+        try:
+            result = await run_agent_chat(
+                titanos_singleton,
+                text,
+                payload.history,
+                hub_id=payload.hub_id,
+                force_class=payload.force_class,
+                last_tool_empty=payload.last_tool_empty,
+                persona=persona,
+                prose=bool(payload.prose),
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        except Exception as e:
+            raise HTTPException(500, str(e)) from e
     if (result.get("action_taken") or {}).get("wrote"):
         try:
             titanos_singleton.save(STATE_FILE)
         except Exception as exc:
             log.warning("chat learned but state save failed: %s", exc)
+    feedback = learn_feedback(result)
+    if feedback:
+        result["learn_feedback"] = feedback
     return result
 
 @app.post("/api/v1/upload", dependencies=[Depends(verify_api_key)])
@@ -1408,6 +1416,14 @@ def _mount_surfaces() -> None:
     from resileos.state_routes import register_state_routes
 
     register_state_routes(app, verify_api_key)
+    from resileos.demo_routes import register_demo_routes
+
+    register_demo_routes(
+        app,
+        verify_api_key,
+        get_titanos=lambda: titanos_singleton,
+        save=_save_titanos,
+    )
 
 
 _mount_surfaces()

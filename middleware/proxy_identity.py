@@ -63,6 +63,13 @@ PUBLIC_API: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("POST", ("state", "import")),
     ("GET", ("state", "telemetry")),
     ("POST", ("state", "logout")),
+    ("GET", ("demo",)),
+    ("POST", ("demo", "ask")),
+    ("GET", ("demo", "export")),
+    ("GET", ("memory",)),
+    ("POST", ("memory", "confirm")),
+    ("PUT", ("memory",)),
+    ("DELETE", ("memory",)),
 )
 # Open probes that never need an identity.
 OPEN_PATHS = {"/api/v1/ready", "/api/v1/substrate_stats", "/api/v1/lecore/health"}

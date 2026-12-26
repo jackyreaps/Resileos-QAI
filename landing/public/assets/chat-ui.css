@@ -404,7 +404,7 @@ a.menu-item { text-decoration: none; }
 textarea.composer { min-height: 48px; }
 .msg-row { animation: rise .22s cubic-bezier(0.22, 1, 0.36, 1); }
 @media (max-width: 720px) {
-    .suggestions { grid-template-columns: 1fr; }
+    .suggestions { display: none; }
     .chat-column:has(#empty-state:not([hidden])) { justify-content: flex-start; padding-top: 8px; overflow: hidden; }
     .chat-column:has(#empty-state:not([hidden])) #chat { flex: 1 1 auto; overflow-y: auto; padding-bottom: 12px; }
     .chat-column:has(#empty-state:not([hidden])) textarea.composer { min-height: 52px; }
