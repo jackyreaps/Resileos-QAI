@@ -39,9 +39,12 @@ from .hercules import (
     ChiralJEPAPredictor,
     FEPInferenceResult,
     FEPReductionHead,
+    FloatingConsensusCache,
     Hercules,
+    OnlinePDPlanner,
     make_hercules,
     modular_abs_diff,
+    tiered_sptf,
 )
 from .router import demigod_dismiss, demigod_search, demigod_summon, list_demigods
 from .swarm import demigod_attempt, demigod_stop, swarm_surface
@@ -72,9 +75,12 @@ __all__ = [
     "ChiralJEPAPredictor",
     "FEPInferenceResult",
     "FEPReductionHead",
+    "FloatingConsensusCache",
     "Hercules",
+    "OnlinePDPlanner",
     "make_hercules",
     "modular_abs_diff",
+    "tiered_sptf",
     "hephaestus_check",
     "list_demigods",
     "momus_review",

@@ -51,13 +51,22 @@ from .sandbox import (
 from .agency import AgencyChild, AgencyGroup, HandlerFn
 from .constructive import ConstructiveHead
 from .chiral_shtuka import (
+    FEAT_NESTING,
     MERSENNE_31,
+    NESTED_FEAT_FRAMES,
     PHI_64,
     ChiralAnomalyError,
     ChiralStateBundle,
+    HelicalCycleResult,
     chiral_frobenius_twist,
+    conjugate_balance_sum,
+    conjugate_pair,
     derive_frobenius_q,
+    feat_frame_for_cycle,
+    feat_rank_weight,
     graft_at_legs,
+    residual_energy_kept,
+    run_helical_cycle,
 )
 
 __all__ = [
@@ -105,13 +114,22 @@ __all__ = [
     # constructive
     "ConstructiveHead",
     # chiral shtuka
+    "FEAT_NESTING",
     "MERSENNE_31",
+    "NESTED_FEAT_FRAMES",
     "PHI_64",
     "ChiralAnomalyError",
     "ChiralStateBundle",
+    "HelicalCycleResult",
     "chiral_frobenius_twist",
+    "conjugate_balance_sum",
+    "conjugate_pair",
     "derive_frobenius_q",
+    "feat_frame_for_cycle",
+    "feat_rank_weight",
     "graft_at_legs",
+    "residual_energy_kept",
+    "run_helical_cycle",
     # SDM / Hopfield (RES-317)
     "AttractorMemory",
     "HopfieldConfig",

@@ -19,6 +19,7 @@ from resileos.security.rslz_snapshot import (
     import_snapshot,
     max_payload_bytes,
 )
+from resileos.kin.wiring import hercules_telemetry
 from resileos.security.state_store import default_store
 from resileos.telemetry.metering import QuotaExceeded, default_meter
 
@@ -258,11 +259,13 @@ def register_state_routes(
     def state_telemetry(request: Request):
         caller = resolve_caller(request)
         default_store().evict_expired()
-        return default_meter().snapshot(
+        snapshot = default_meter().snapshot(
             caller["account_hash"],
             tier=caller["tier"],
             plan=caller["plan"],
         )
+        snapshot["hercules"] = hercules_telemetry()
+        return snapshot
 
     def state_logout(request: Request):
         caller = resolve_caller(request)

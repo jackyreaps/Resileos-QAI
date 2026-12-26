@@ -20,6 +20,24 @@ from resileos.kin.http_routes import register_kin_routes
 # Process-wide bundle (one per worker)
 _BUNDLE: Optional[KinBundle] = None
 _HERCULES: Any = None
+_HERCULES_EVICTION_BOUND = False
+
+
+def _bind_hercules_session_eviction() -> None:
+    """Release Hercules branch refs when FREE-tier session buffers evict."""
+    global _HERCULES_EVICTION_BOUND
+    if _HERCULES_EVICTION_BOUND:
+        return
+    from resileos.security.state_store import register_session_eviction_listener
+
+    def _on_evict(account_hash: str) -> None:
+        hercules = _HERCULES
+        if hercules is None:
+            return
+        hercules.release_session(str(account_hash), reason="free_tier_eviction")
+
+    register_session_eviction_listener(_on_evict)
+    _HERCULES_EVICTION_BOUND = True
 
 
 def get_kin_bundle() -> KinBundle:
@@ -40,7 +58,13 @@ def get_hercules() -> Any:
         from resileos.kin.demigods.hercules import make_hercules
 
         _HERCULES = make_hercules()
+    _bind_hercules_session_eviction()
     return _HERCULES
+
+
+def hercules_telemetry() -> dict[str, Any]:
+    """Read-only Hercules feat / consensus / planner summary."""
+    return dict(get_hercules().telemetry())
 
 
 def wire_kin(

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from typing import Any, Mapping
 
@@ -21,6 +22,22 @@ from resileos.security.rslz_snapshot import (
 )
 
 DEFAULT_FREE_TTL_S = 3600
+
+# Optional listeners fire after a FREE-tier TTL eviction or logout so
+# floating-consensus branch refs can drop without touching shared truths.
+_SESSION_EVICTION_LISTENERS: list[Callable[[str], None]] = []
+
+
+def register_session_eviction_listener(listener: Callable[[str], None]) -> None:
+    """Register a callback invoked with each evicted ``account_hash``."""
+    if listener not in _SESSION_EVICTION_LISTENERS:
+        _SESSION_EVICTION_LISTENERS.append(listener)
+
+
+def _notify_session_evicted(keys: list[str]) -> None:
+    for key in keys:
+        for listener in list(_SESSION_EVICTION_LISTENERS):
+            listener(key)
 
 
 def free_ttl_seconds(environ: Mapping[str, str] | None = None) -> int:
@@ -69,7 +86,9 @@ class EphemeralStateStore:
 
     def evict_expired(self) -> list[str]:
         with self._lock:
-            return self._evict_expired_locked(self._now())
+            gone = self._evict_expired_locked(self._now())
+        _notify_session_evicted(gone)
+        return gone
 
     def _fresh_record(self, account_hash: str, tier: str, plan: str, now: float) -> dict[str, Any]:
         payload = default_payload()
@@ -93,7 +112,7 @@ class EphemeralStateStore:
     ) -> dict[str, Any]:
         now = self._now()
         with self._lock:
-            self._evict_expired_locked(now)
+            gone = self._evict_expired_locked(now)
             record = self._buffers.get(account_hash)
             if record is None:
                 record = self._fresh_record(account_hash, tier, plan, now)
@@ -102,7 +121,9 @@ class EphemeralStateStore:
                 record["last_seen"] = now
                 record["tier"] = normalize_tier(tier, plan)
                 record["plan"] = plan
-            return deepcopy(record)
+            snapshot = deepcopy(record)
+        _notify_session_evicted(gone)
+        return snapshot
 
     def put_payload(
         self,
@@ -116,7 +137,7 @@ class EphemeralStateStore:
         clean = validate_payload(payload)
         now = self._now()
         with self._lock:
-            self._evict_expired_locked(now)
+            gone = self._evict_expired_locked(now)
             record = self._buffers.get(account_hash) or self._fresh_record(
                 account_hash, tier, plan, now
             )
@@ -131,7 +152,9 @@ class EphemeralStateStore:
             record["plan"] = plan
             record["last_seen"] = now
             self._buffers[account_hash] = record
-            return deepcopy(record)
+            snapshot = deepcopy(record)
+        _notify_session_evicted(gone)
+        return snapshot
 
     def logout(self, account_hash: str, *, tier: str = "FREE", plan: str = "free") -> bool:
         """Evict the FREE-tier buffer. Paid tiers drop the ephemeral copy too."""
@@ -142,20 +165,25 @@ class EphemeralStateStore:
                 return False
             if canonical == "FREE" or normalize_tier(record.get("tier"), record.get("plan")) == "FREE":
                 self._buffers.pop(account_hash, None)
-                return True
-            self._buffers.pop(account_hash, None)
-            return True
+            else:
+                self._buffers.pop(account_hash, None)
+        _notify_session_evicted([account_hash])
+        return True
 
     def contains(self, account_hash: str) -> bool:
         with self._lock:
-            self._evict_expired_locked(self._now())
-            return account_hash in self._buffers
+            gone = self._evict_expired_locked(self._now())
+            present = account_hash in self._buffers
+        _notify_session_evicted(gone)
+        return present
 
     def peek(self, account_hash: str) -> dict[str, Any] | None:
         with self._lock:
-            self._evict_expired_locked(self._now())
+            gone = self._evict_expired_locked(self._now())
             record = self._buffers.get(account_hash)
-            return None if record is None else deepcopy(record)
+            snapshot = None if record is None else deepcopy(record)
+        _notify_session_evicted(gone)
+        return snapshot
 
 
 _STORE = EphemeralStateStore()
@@ -170,4 +198,5 @@ __all__ = [
     "EphemeralStateStore",
     "default_store",
     "free_ttl_seconds",
+    "register_session_eviction_listener",
 ]
