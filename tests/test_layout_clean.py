@@ -44,8 +44,8 @@ def test_every_page_has_the_same_short_nav(rel):
     menu = re.search(r'<div class="nav-links" id="nav-menu">(.*?)</div>', html, re.S)
     assert menu, rel
     links = re.findall(r'<a[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', menu.group(1))
-    assert [href for href, _ in links] == ["/chat", "/studio", "/pricing", "/login"], rel
-    assert [text.strip() for _, text in links] == ["Chat", "Studio", "Pricing", "Sign in"], rel
+    assert [href for href, _ in links] == ["/chat", "/how-it-works", "/pricing", "/login"], rel
+    assert [text.strip() for _, text in links] == ["Try Chat", "How It Works", "Pricing", "Sign In"], rel
     assert "/assets/nav.js" in html, rel
     assert 'href="/admin' not in menu.group(1), rel
 
@@ -61,9 +61,9 @@ def test_nav_script_adds_admin_only_from_the_session():
     assert "/api/session/me" in js
     assert "me.admin" in js
     assert '["/admin", "Admin"]' in js
-    for label in ('"Chat"', '"Studio"', '"Pricing"', '"Account"', '"Sign in"'):
+    for label in ('"Try Chat"', '"How It Works"', '"Pricing"', '"Account"', '"Sign In"'):
         assert label in js
-    for gone in ("How it works", "Kin", "Home"):
+    for gone in ("Kin", "Home", "Studio"):
         assert f'"{gone}"' not in js
 
 

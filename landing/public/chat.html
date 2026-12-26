@@ -730,7 +730,7 @@
 
     <div class="input-wrap">
         <div class="input-box">
-            <input type="file" id="file-input" multiple accept="image/*,video/*,.txt,.md,.csv,.json,.py,.lean,text/plain" hidden>
+            <input type="file" id="file-input" multiple accept="image/*,video/*,.txt,.md,.csv,.json,.py,.lean,.pdf,.js,.ts,.tsx,.jsx,.css,.html,.rs,.go,.java,.c,.cpp,.h,.rb,.php,.sh,.sql,.rslz,text/plain,application/pdf,application/json" hidden>
             <div class="attach-row" id="attach-row" hidden aria-label="Attachments"></div>
             <div class="starter-row" id="starter-chips" aria-label="Try a sample question">
                 <button type="button" class="starter-chip" data-starter="Where is the company Alice works at located?">Where is Alice's company?</button>
@@ -748,7 +748,7 @@
                     </button>
                     <div id="attach-menu" class="more-menu tools-menu" role="menu" hidden aria-label="Attach">
                         <button class="menu-item" id="btn-file" type="button" role="menuitem">
-                            <span class="menu-copy"><span class="menu-label">Upload from this device</span><span class="menu-desc">Pictures, short videos, text or Lean files. Pick as many as you like.</span></span>
+                            <span class="menu-copy"><span class="menu-label">Upload from this device</span><span class="menu-desc">Pictures, short videos, text, code, PDF, or Lean files. Pick as many as you like.</span></span>
                         </button>
                         <button class="menu-item" id="btn-myfiles" type="button" role="menuitem" hidden>
                             <span class="menu-copy"><span class="menu-label">Choose from my Files</span><span class="menu-desc">Reuse something you saved before.</span></span>
@@ -799,7 +799,7 @@
                 </button>
             </div>
         </div>
-        <p class="composer-hint" id="composer-hint">Attach pictures, clips, text or Lean files, or drop them here. I look at them, search, check proofs, or make something, as needed.</p>
+        <p class="composer-hint" id="composer-hint">Drop pictures, clips, text, code, PDF, or a .rslz memory file here. Signed-out drops stay a local preview. Sign in to save files or load .rslz memory.</p>
     </div>
     </div>
     </div>
@@ -1053,15 +1053,26 @@
             });
         }
         async function addFiles(fileList) {
-            const files = Array.from(fileList || []).slice(0, 6 - attachments.length);
+            const incoming = Array.from(fileList || []);
+            const snapshots = incoming.filter(file => /\.rslz$/i.test(file.name || ''));
+            const files = incoming.filter(file => !/\.rslz$/i.test(file.name || '')).slice(0, 6 - attachments.length);
+            if (snapshots.length) {
+                if (!sessionState.signed_in) {
+                    setHistoryNote('Sign in to load a .rslz memory file. Demo Chat stays read-only. You can still export the demo snapshot.');
+                } else {
+                    await restoreMemory(snapshots[0]);
+                }
+            }
             for (const file of files) {
                 const slot = { name: file.name, kind: window.ResileosMedia.kindOf(file), pending: true, file: file };
                 attachments.push(slot);
                 renderAttachments();
                 try {
                     Object.assign(slot, await window.ResileosMedia.prepare(file));
+                    if (slot.truncated) setHistoryNote(file.name + ' was long, so only the first part was kept.');
                 } catch (err) {
                     slot.error = (err && err.message) || ('Couldn\'t read ' + file.name);
+                    setHistoryNote(slot.error);
                 }
                 slot.pending = false;
                 renderAttachments();
@@ -1073,12 +1084,31 @@
         }
         document.getElementById('btn-file').addEventListener('click', () => document.getElementById('file-input').click());
         document.getElementById('file-input').addEventListener('change', handleFileUpload);
-        // Drop or paste pictures and files straight into the composer.
+        // Drop or paste pictures and files onto the Chat area or composer.
         (function () {
             const box = document.querySelector('.input-box');
-            box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('dropping'); });
-            box.addEventListener('dragleave', () => box.classList.remove('dropping'));
-            box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('dropping'); if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+            const area = document.querySelector('.chat-column') || box;
+            function mark(on) {
+                if (box) box.classList.toggle('dropping', on);
+                if (area && area !== box) area.classList.toggle('dropping', on);
+            }
+            function hasFiles(event) {
+                return event.dataTransfer && Array.from(event.dataTransfer.types || []).indexOf('Files') !== -1;
+            }
+            function bindDrop(el) {
+                if (!el) return;
+                el.addEventListener('dragover', (e) => { if (!hasFiles(e) && !(e.dataTransfer && e.dataTransfer.files)) return; e.preventDefault(); e.stopPropagation(); mark(true); });
+                el.addEventListener('dragleave', (e) => { if (el.contains(e.relatedTarget)) return; mark(false); });
+                el.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    mark(false);
+                    if (e.dataTransfer) addFiles(e.dataTransfer.files);
+                });
+            }
+            bindDrop(box);
+            if (area !== box) bindDrop(area);
+            document.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
             input.addEventListener('paste', (e) => {
                 const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
                 if (files.length) { e.preventDefault(); addFiles(files); }

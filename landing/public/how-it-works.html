@@ -20,10 +20,10 @@
         <span></span><span></span><span></span>
       </button>
       <div class="nav-links" id="nav-menu">
-        <a class="nav-cta" href="/chat">Chat</a>
-        <a href="/studio">Studio</a>
+        <a class="nav-cta" href="/chat">Try Chat</a>
+        <a href="/how-it-works">How It Works</a>
         <a href="/pricing">Pricing</a>
-        <a href="/login">Sign in</a>
+        <a href="/login">Sign In</a>
       </div>
     </div>
   </nav>
@@ -32,14 +32,18 @@
     <header class="page-hero">
       <p class="eyebrow">Engine</p>
       <h1>Learn a fact. Ask it back. Leave the rest empty.</h1>
-      <p class="lede">Titanos sits over a deterministic residual core. <code>ask</code>, <code>ask_list</code>, and <code>chain</code> return <strong>ACCEPTED</strong>, <strong>ABSTAINED</strong>, or <strong>CONFLICT</strong>. The patron map is on <a href="/kin">Kin</a>.</p>
+      <p class="lede">Titanos sits over a deterministic residual core. <code>ask</code>, <code>ask_list</code>, and <code>chain</code> return <strong>ACCEPTED</strong>, <strong>ABSTAINED</strong>, or <strong>CONFLICT</strong>. The patron map — Kin, Demi-gods, Moirai, Legions, and Forge — is on <a href="/kin">Kin</a>.</p>
     </header>
     <nav class="page-jump" aria-label="On this page">
       <a href="#titanos">Engine</a>
+      <a href="#trace">Trace</a>
       <a href="#capable">What ran</a>
       <a href="#time">Time</a>
       <a href="#senses">Senses</a>
       <a href="#bench">Proof</a>
+      <a href="#rslz">.rslz</a>
+      <a href="#security">Packets</a>
+      <a href="#economics">Cost floor</a>
       <a href="#roadmap">Not shipped</a>
       <a href="#quickstart">API</a>
       <a href="#faq">FAQ</a>
@@ -74,6 +78,21 @@
           <p>When two facts with explicit, overlapping date ranges disagree on the same date, <code>ask()</code> returns <strong>CONFLICT</strong> instead of picking one.</p>
         </article>
       </div>
+      <aside class="panel" id="trace" aria-label="Illustrative Titanos trace">
+        <div class="tag">ILLUSTRATIVE TRACE · TITANOS</div>
+        <div class="row m"># Store</div>
+        <div class="row">learn Zeus domain sky</div>
+        <div class="row k">→ ACCEPTED · sky</div>
+        <br />
+        <div class="row m"># Derive</div>
+        <div class="row">chain Zeus → parent_of → domain</div>
+        <div class="row k">→ ACCEPTED · wisdom · path</div>
+        <br />
+        <div class="row m"># Abstain</div>
+        <div class="row">Zeus ssn</div>
+        <div class="row c">→ ABSTAINED · empty</div>
+      </aside>
+      <p class="micro">This trace is an illustration of store, derive, and abstain. It is not a live query against the hosted store.</p>
     </section>
 
     <section class="alt" id="capable">
@@ -119,8 +138,8 @@
           </article>
           <article class="card">
             <span class="badge badge-ok">VERIFIED</span>
-            <h3>Free key</h3>
-            <p>The form on <a href="/pricing#start">Pricing</a> calls the billing free-key API. <code>scripts/issue_free_key.py</code> mints a free-tier key and hash. No Stripe on that path.</p>
+            <h3>Chat without a pasted key</h3>
+            <p>Signed-in Chat uses the account session. FREE and PLUS stay on that browser session and can download <code>.rslz</code> memory. Programmatic <code>X-API-Key</code> access is for PRO_API and ENTERPRISE. <code>scripts/issue_free_key.py</code> still mints a key for a self-hosted file.</p>
           </article>
           <article class="card">
             <span class="badge badge-ok">VERIFIED</span>
@@ -308,6 +327,76 @@
       </div>
     </section>
 
+    <section class="alt" id="rslz">
+      <div class="inner">
+        <div class="meander" aria-hidden="true"></div>
+        <h2>Portable .rslz snapshots</h2>
+        <p class="sub">A <code>.rslz</code> file is canonical JSON plus a server-only HMAC-SHA3-256 signature. Metadata binds the payload to a Golden Spiral <code>key_id</code>, the exporting <code>account_hash</code>, and <code>prev_checkpoint_hash</code>. Chat exports with <code>GET /api/v1/state/export</code> and loads with <code>POST /api/v1/state/import</code>. The public demo snapshot is marked portable so a visitor can download it without signing in.</p>
+        <div class="grid">
+          <article class="card">
+            <span class="badge badge-ok">FORMAT</span>
+            <h3>What the file carries</h3>
+            <p>Format name <code>rslz</code>, magic <code>RSLZ</code>, version 1. Default maximum body size is 1,048,576 bytes. Default maximum dimension is 256.</p>
+          </article>
+          <article class="card">
+            <span class="badge badge-ok">IMPORT</span>
+            <h3>Fail-closed load</h3>
+            <p>Import rejects oversize bodies, non-finite numbers, out-of-bound norms, non-PSD matrices, dimension mismatches, bad signatures, and cross-account imports unless the snapshot is marked portable and public.</p>
+          </article>
+          <article class="card">
+            <span class="badge badge-ok">CHAT</span>
+            <h3>Who can export and load</h3>
+            <p>Anyone can export the demo snapshot. Signed-in accounts can export and restore their own memory. A signed-out drop of a <code>.rslz</code> file asks the visitor to sign in and does not write the shared store.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="security">
+      <div class="meander" aria-hidden="true"></div>
+      <h2>Golden Spiral and LALS/ZRC packets</h2>
+      <p class="sub">Packet helpers live in <code>src/resileos/security/</code>. Golden Spiral rotation derives a deterministic <code>key_id</code>. LALS applies a per-byte odd affine map over GF(256). ZRC then permutes bytes. These notes describe the shipped helpers. They are not a claim that every Chat turn uses every primitive.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Golden Spiral</h3>
+          <p><code>golden_rotation.py</code> provides φ-based key rotation, account hashing, and checkpoint hashing used by <code>.rslz</code> metadata.</p>
+        </article>
+        <article class="card">
+          <h3>LALS / ZRC</h3>
+          <p><code>lals_zrc_adapter.py</code> masks and unmasks bytes with the stdlib affine scramble and golden permutation. Mask then unmask is invertible in the unit tests.</p>
+        </article>
+        <article class="card">
+          <h3>Seal and verify</h3>
+          <p>Snapshots are signed with HMAC-SHA3-256. Packet seal/open uses ChaCha20-Poly1305 when the measured bench ran. Production signing needs <code>RESILEOS_SNAPSHOT_SIGNING_SECRET</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="alt" id="economics">
+      <div class="inner">
+        <div class="meander" aria-hidden="true"></div>
+        <h2>Measured unit-economics floor</h2>
+        <p class="sub">One run on 2026-12-26, Linux x86_64, Python 3.12.3, 4 CPUs, 64-byte payloads. Command: <code>PYTHONPATH=src python3 scripts/ops/bench_unit_economics.py</code>. Raw output is in <code>artifacts/report_unit_economics.json</code>. This is a hardware cost floor for the measured primitives, not a hosted-API quote and not a change to <a href="/pricing">Pricing</a>.</p>
+        <div class="grid">
+          <article class="card">
+            <span class="badge badge-ok">N = 1,000,000</span>
+            <h3>Wall time</h3>
+            <p>Golden Spiral <code>rotate_key</code> 8.670820 s. <code>lals_zrc_mask</code> 78.582874 s. <code>lals_zrc_unmask</code> 99.867557 s. ChaCha20-Poly1305 seal 17.650178 s, open 13.954615 s. <code>verify_svm_commitment</code> 19.490288 s.</p>
+          </article>
+          <article class="card">
+            <span class="badge badge-ok">LABELED PRICE</span>
+            <h3>Dollar floor</h3>
+            <p>Using the labeled public list price of $0.17/hour for AWS <code>c6i.xlarge</code>, summing all six primitives is $0.01124910 per million operations. A serial mask + seal + SVM verify path is $0.00546471 per million. These floors omit storage, egress, and support.</p>
+          </article>
+          <article class="card">
+            <span class="badge">MEMORY</span>
+            <h3>Process RSS</h3>
+            <p>At N = 1,000,000 the process RSS settled at 41,226,240 bytes. Pure-Python LALS/ZRC mask and unmask dominated wall time. Golden Spiral rotation was the cheapest primitive in that run.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="alt" id="roadmap">
       <div class="inner">
         <div class="meander" aria-hidden="true"></div>
@@ -349,7 +438,7 @@
     <section id="quickstart">
       <div class="meander" aria-hidden="true"></div>
       <h2>API quickstart</h2>
-      <p class="sub">Same store chat uses. Header: <code>X-API-Key</code>. Examples below use a placeholder key.</p>
+      <p class="sub">Same store Chat uses. Programmatic calls send <code>X-API-Key</code> on PRO_API and ENTERPRISE. Examples below use a placeholder key. FREE and PLUS use the signed-in Chat session instead.</p>
       <div class="tabs" role="tablist" aria-label="API examples">
         <button class="tab active" data-tab="learn" type="button">1 · Learn</button>
         <button class="tab" data-tab="query" type="button">2 · Query</button>
@@ -400,8 +489,8 @@ curl -sS -X POST "$BASE/learn" \
         <p>No. Open <a href="/chat">/chat</a>. Signed-out use is a short per-network daily trial. Sign in with your email to save conversations. Docker is for developers self-hosting.</p>
       </details>
       <details>
-        <summary>How do free keys work?</summary>
-        <p>Sign in, then create one free key from <a href="/account">Account</a>. The key stays on the server. Developers can reveal it once after an email confirmation. <code>scripts/issue_free_key.py</code> still prints a key for a self-hosted file.</p>
+        <summary>Do I need an API key to use Chat?</summary>
+        <p>No. Sign in and use Chat in the browser. FREE and PLUS stay on that session and can download <code>.rslz</code> memory. Programmatic <code>X-API-Key</code> access is for PRO_API and ENTERPRISE. <code>scripts/issue_free_key.py</code> still prints a key for a self-hosted file.</p>
       </details>
     </section>
   </main>

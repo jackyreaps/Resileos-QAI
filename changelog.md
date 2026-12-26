@@ -6,6 +6,9 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Homepage split for `resileosai.fun`: short product landing, engine and
+  packet notes on `/how-it-works`, patron map on `/kin`, and Chat
+  drag-and-drop for text, code, PDF, and signed-in `.rslz` load.
 - Pre-seeded read-only `world:` demo hub for first-time chat visitors:
   multi-hop sample answers, conflict surfacing, clean abstention, and a
   portable public demo `.rslz` export. Guest demo queries never write.

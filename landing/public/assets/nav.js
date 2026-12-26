@@ -1,18 +1,18 @@
-/* One short nav for every page: Chat, Studio, Pricing, Account (or Sign in),
- * and Admin only when /api/session/me says this account is an admin.
- * Marketing pages fill their existing #nav-menu. App pages (chat, studio)
- * get a slim strip. The admin link is a convenience only: every admin
- * page and API call is checked on the server. */
+/* One short nav for every page: Try Chat, How It Works, Pricing,
+ * Account (or Sign In), and Admin only when /api/session/me says this
+ * account is an admin. Marketing pages fill their existing #nav-menu.
+ * App pages (chat, studio) get a slim strip. The admin link is a
+ * convenience only: every admin page and API call is checked on the server. */
 (function () {
   "use strict";
   var path = (location.pathname || "/").replace(/\.html$/, "").replace(/\/+$/, "") || "/";
 
   function links(me) {
     var out = [
-      ["/chat", "Chat"],
-      ["/studio", "Studio"],
+      ["/chat", "Try Chat"],
+      ["/how-it-works", "How It Works"],
       ["/pricing", "Pricing"],
-      me && me.signed_in ? ["/account", "Account"] : ["/login", "Sign in"],
+      me && me.signed_in ? ["/account", "Account"] : ["/login", "Sign In"],
     ];
     if (me && me.admin) out.push(["/admin", "Admin"]);
     return out;

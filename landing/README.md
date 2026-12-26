@@ -2,9 +2,12 @@
 
 Theme: **Own the record. Control the story.**
 
-Exact-memory product site. Titanos (`ask` / `ask_list` / `chain`), the god
-hierarchy, the Studio loop, hubs (`user:` / `world:` / `org:`), float32
-default, a free key, and Stripe Checkout for Builder and Team. Self-hosted
+Exact-memory product site. The homepage is the short product page.
+Engine notes live on `/how-it-works`. The patron map lives on `/kin`.
+Titanos (`ask` / `ask_list` / `chain`), hubs (`user:` / `world:` / `org:`),
+portable `.rslz` memory, and Stripe Checkout stay documented on those
+pages. FREE and PLUS use the signed-in Chat session; programmatic
+`X-API-Key` access is for PRO_API and ENTERPRISE. Self-hosted
 OFL fonts: Instrument Serif, Inter, and JetBrains Mono. Portraits are in
 `public/assets/gods/` (`CREDITS.md`). Lenis is vendored at
 `public/assets/vendor/`. Product behavior and benches are in the repo root
@@ -13,9 +16,9 @@ OFL fonts: Instrument Serif, Inter, and JetBrains Mono. Portraits are in
 ```
 public/                     static site (Cloudflare Pages output)
 public/index.html           home
-public/how-it-works.html    engine, proof, dated facts  → /how-it-works
+public/how-it-works.html    engine, proof, .rslz, packets → /how-it-works
 public/kin.html             patrons, Kin, Demi-gods     → /kin
-public/pricing.html         plans and the free-key form → /pricing
+public/pricing.html         plans                       → /pricing
 public/credits.html         portrait credits            → /credits
 public/chat.html            product chat                → /chat
 public/assets/gods/         expanded portraits (bronze, marble, crystal)

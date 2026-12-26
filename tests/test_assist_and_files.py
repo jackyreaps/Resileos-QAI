@@ -228,6 +228,20 @@ def test_files_limits_and_types(client, monkeypatch, files_dir):
     assert client.post("/api/v1/files", headers=ada, files={"file": ("b.txt", io.BytesIO(b"hi"), "text/plain")}).status_code == 413
 
 
+def test_files_accept_code_and_pdf(client, monkeypatch, files_dir):
+    _keys(monkeypatch)
+    ada = {"X-API-Key": "ada-key"}
+    code = client.post("/api/v1/files", headers=ada, files={"file": ("app.js", io.BytesIO(b"console.log(1)\n"), "text/javascript")})
+    assert code.status_code == 200, code.text
+    assert code.json()["kind"] == "text"
+    pdf = b"%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    stored = client.post("/api/v1/files", headers=ada, files={"file": ("note.pdf", io.BytesIO(pdf), "application/pdf")})
+    assert stored.status_code == 200, stored.text
+    assert stored.json()["kind"] == "pdf"
+    fake_pdf = client.post("/api/v1/files", headers=ada, files={"file": ("note.pdf", io.BytesIO(b"not-a-pdf"), "application/pdf")})
+    assert fake_pdf.status_code == 415
+
+
 def test_files_need_an_account_not_a_trial(client, monkeypatch, files_dir):
     from resileos.chat import files as F
 

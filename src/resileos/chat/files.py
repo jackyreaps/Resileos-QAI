@@ -43,6 +43,29 @@ TYPES: dict[str, tuple[str, str]] = {
     ".json": ("text", "text/plain; charset=utf-8"),
     ".py": ("text", "text/plain; charset=utf-8"),
     ".lean": ("lean", "text/plain; charset=utf-8"),
+    ".js": ("text", "text/plain; charset=utf-8"),
+    ".mjs": ("text", "text/plain; charset=utf-8"),
+    ".cjs": ("text", "text/plain; charset=utf-8"),
+    ".ts": ("text", "text/plain; charset=utf-8"),
+    ".tsx": ("text", "text/plain; charset=utf-8"),
+    ".jsx": ("text", "text/plain; charset=utf-8"),
+    ".css": ("text", "text/css; charset=utf-8"),
+    ".html": ("text", "text/html; charset=utf-8"),
+    ".htm": ("text", "text/html; charset=utf-8"),
+    ".xml": ("text", "text/plain; charset=utf-8"),
+    ".rs": ("text", "text/plain; charset=utf-8"),
+    ".go": ("text", "text/plain; charset=utf-8"),
+    ".java": ("text", "text/plain; charset=utf-8"),
+    ".c": ("text", "text/plain; charset=utf-8"),
+    ".cc": ("text", "text/plain; charset=utf-8"),
+    ".cpp": ("text", "text/plain; charset=utf-8"),
+    ".h": ("text", "text/plain; charset=utf-8"),
+    ".hpp": ("text", "text/plain; charset=utf-8"),
+    ".rb": ("text", "text/plain; charset=utf-8"),
+    ".php": ("text", "text/plain; charset=utf-8"),
+    ".sh": ("text", "text/plain; charset=utf-8"),
+    ".sql": ("text", "text/plain; charset=utf-8"),
+    ".pdf": ("pdf", "application/pdf"),
 }
 _MAGIC = {
     ".png": [b"\x89PNG\r\n\x1a\n"],
@@ -51,6 +74,7 @@ _MAGIC = {
     ".gif": [b"GIF87a", b"GIF89a"],
     ".webp": [b"RIFF"],
     ".webm": [b"\x1a\x45\xdf\xa3"],
+    ".pdf": [b"%PDF"],
 }
 
 
@@ -106,7 +130,7 @@ def _clean_name(name: str) -> str:
 def check_type(name: str, content: bytes) -> tuple[str, str, str]:
     ext = os.path.splitext(name)[1].lower()
     if ext not in TYPES:
-        raise HTTPException(415, "That file type isn't supported. Use a picture, a short video, or a text, CSV, JSON, Python or Lean file.")
+        raise HTTPException(415, "That file type isn't supported. Use a picture, a short video, a PDF, or a text, CSV, JSON, code, Python or Lean file.")
     kind, served = TYPES[ext]
     magics = _MAGIC.get(ext)
     if magics and not any(content.startswith(m) for m in magics):

@@ -118,6 +118,19 @@ test("chat page wires starter chips, demo export, and command palette", () => {
   assert.match(js, /\+ Learned \(Verified\)/);
 });
 
+test("chat drop reads text and PDF locally and asks signed-out visitors to sign in for .rslz", () => {
+  const html = readFileSync(new URL("chat.html", PUBLIC), "utf8");
+  const media = readFileSync(new URL("assets/media.js", PUBLIC), "utf8");
+  assert.match(html, /chat-column/);
+  assert.match(html, /addFiles\(e\.dataTransfer\.files\)/);
+  assert.match(html, /Sign in to load a \.rslz memory file/);
+  assert.match(html, /if \(!sessionState\.signed_in\)/);
+  assert.match(media, /extractPdfText/);
+  assert.match(media, /\.pdf/);
+  assert.match(media, /larger than 10 MB/);
+  assert.doesNotMatch(html, /learn\(/);
+});
+
 test("signed-in memory confirm stays on the session proxy", async () => {
   const kv = memoryKv();
   const env = baseEnv(kv);
