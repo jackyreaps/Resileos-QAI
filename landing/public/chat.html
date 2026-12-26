@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat — Resileos</title>
+    <title>Chat — Resileos AI</title>
     <link rel="icon" href="/assets/gods/hermes.webp" />
     <script>
         (function () {
@@ -27,52 +27,52 @@
     <style>
         :root {
             color-scheme: dark;
-            --bg: #07060d;
-            --bg-elev: #100c18;
-            --panel: rgba(16, 12, 26, 0.88);
-            --text: #f7f3ff;
-            --muted: #b7adc9;
-            --faint: #7e748f;
-            --accent: #c4b5fd;
-            --accent-2: #7c5cff;
-            --accent-hover: #ddd6fe;
-            --accent-glow: rgba(167, 139, 250, 0.45);
-            --border: rgba(196, 181, 253, 0.18);
-            --user-a: #7c5cff;
-            --user-b: #c084fc;
-            --user-text: #fff;
-            --bot-bg: rgba(24, 18, 38, 0.92);
-            --danger: #ff6b8a;
-            --success: #3dd68c;
-            --warn: #f0b429;
-            --chip-bg: rgba(124, 92, 255, 0.14);
-            --shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+            --bg: #09090b;
+            --bg-elev: #111113;
+            --panel: rgba(24, 24, 27, 0.92);
+            --text: #fafafa;
+            --muted: #a1a1aa;
+            --faint: #71717a;
+            --accent: #93c5fd;
+            --accent-2: #fafafa;
+            --accent-hover: #dbeafe;
+            --accent-glow: rgba(147, 197, 253, 0.18);
+            --border: rgba(255, 255, 255, 0.1);
+            --user-a: #27272a;
+            --user-b: #3f3f46;
+            --user-text: #fafafa;
+            --bot-bg: rgba(24, 24, 27, 0.96);
+            --danger: #fb7185;
+            --success: #4ade80;
+            --warn: #fbbf24;
+            --chip-bg: rgba(255, 255, 255, 0.06);
+            --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
             --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
             --display: "Instrument Serif", "Iowan Old Style", Palatino, Georgia, serif;
             --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         }
         [data-theme="light"] {
             color-scheme: light;
-            --bg: #f6f3fb;
-            --bg-elev: #fffafc;
-            --panel: rgba(255, 252, 255, 0.92);
-            --text: #1b1430;
-            --muted: #5c546e;
-            --faint: #857c96;
-            --accent: #6d4aff;
-            --accent-2: #9b6dff;
-            --accent-hover: #5336d6;
-            --accent-glow: rgba(109, 74, 255, 0.28);
-            --border: rgba(76, 48, 140, 0.16);
-            --user-a: #6d4aff;
-            --user-b: #b794f6;
-            --user-text: #fff;
-            --bot-bg: rgba(255, 255, 255, 0.94);
-            --danger: #c4234a;
-            --success: #0d9463;
-            --warn: #9a6408;
-            --chip-bg: rgba(109, 74, 255, 0.08);
-            --shadow: 0 18px 50px rgba(70, 40, 120, 0.12);
+            --bg: #fafafa;
+            --bg-elev: #ffffff;
+            --panel: rgba(255, 255, 255, 0.94);
+            --text: #18181b;
+            --muted: #52525b;
+            --faint: #71717a;
+            --accent: #2563eb;
+            --accent-2: #18181b;
+            --accent-hover: #1d4ed8;
+            --accent-glow: rgba(37, 99, 235, 0.16);
+            --border: rgba(24, 24, 27, 0.1);
+            --user-a: #18181b;
+            --user-b: #27272a;
+            --user-text: #fafafa;
+            --bot-bg: rgba(255, 255, 255, 0.96);
+            --danger: #e11d48;
+            --success: #15803d;
+            --warn: #a16207;
+            --chip-bg: rgba(24, 24, 27, 0.05);
+            --shadow: 0 16px 40px rgba(24, 24, 27, 0.08);
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body { height: 100%; }
@@ -90,20 +90,10 @@
             pointer-events: none;
             z-index: 0;
             background:
-                radial-gradient(900px 520px at 12% -10%, rgba(124, 92, 255, 0.28), transparent 58%),
-                radial-gradient(720px 420px at 100% 0%, rgba(192, 132, 252, 0.16), transparent 52%),
-                radial-gradient(640px 380px at 50% 110%, rgba(61, 214, 140, 0.06), transparent 46%);
+                radial-gradient(900px 420px at 50% -16%, rgba(255, 255, 255, 0.05), transparent 58%),
+                radial-gradient(640px 360px at 100% 0%, rgba(96, 165, 250, 0.06), transparent 52%);
         }
-        body::after {
-            content: "";
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 0;
-            opacity: 0.14;
-            background-image: url(/assets/grain.png);
-            mix-blend-mode: overlay;
-        }
+        body::after { content: none; }
         html:not(.app-open) body { overflow: auto; }
         html.app-open body { height: 100dvh; overflow: hidden; }
         a { color: var(--accent); }
@@ -183,9 +173,16 @@
         .portal-go, .history-new, .history-save, .action-card .run, button.send {
             border: 0;
             cursor: pointer;
-            color: #fff;
+            color: #09090b;
             background: var(--accent-2);
             box-shadow: none;
+        }
+        [data-theme="light"] .portal-go,
+        [data-theme="light"] .history-new,
+        [data-theme="light"] .history-save,
+        [data-theme="light"] .action-card .run,
+        [data-theme="light"] button.send {
+            color: #fafafa;
         }
         .portal-go {
             border-radius: 12px;
@@ -383,12 +380,13 @@
             display: flex; align-items: center; justify-content: center; flex-shrink: 0;
         }
         .avatar.bot {
-            background: linear-gradient(135deg, var(--accent-2), var(--user-b));
-            color: #fff;
-            box-shadow: 0 0 16px var(--accent-glow);
+            background: #27272a;
+            color: #fafafa;
+            border: 1px solid var(--border);
         }
-        .avatar.user { background: #2a2438; color: #fff; }
-        [data-theme="light"] .avatar.user { background: #241b3a; color: #fff; }
+        .avatar.user { background: #3f3f46; color: #fff; }
+        [data-theme="light"] .avatar.bot { background: #f4f4f5; color: #18181b; }
+        [data-theme="light"] .avatar.user { background: #18181b; color: #fff; }
         .bubble {
             padding: 12px 14px;
             border-radius: 16px;
@@ -399,10 +397,10 @@
             word-break: break-word;
         }
         .bubble.user {
-            background: linear-gradient(135deg, var(--user-a), var(--user-b));
+            background: var(--user-a);
             color: var(--user-text);
-            border-bottom-right-radius: 5px;
-            box-shadow: 0 10px 28px var(--accent-glow);
+            border-bottom-right-radius: 6px;
+            border: 1px solid var(--border);
         }
         .bubble.bot {
             background: var(--bot-bg);
@@ -625,7 +623,7 @@
     <div class="app-shell">
     <div class="header">
         <div class="header-title">
-            <a class="brand" href="/chat">Chat</a>
+            <a class="brand" href="/">Resileos AI <span>Chat</span></a>
             <div class="status"><div class="dot connecting" id="status"></div><span id="status-label">Connecting</span></div>
             <span class="user-pill" id="user-pill" hidden></span>
         </div>
@@ -672,7 +670,7 @@
         <div class="empty" id="empty-state">
             <p class="eyebrow">Stores · Derives · Abstains</p>
             <h2>Remembers exactly</h2>
-            <p class="lede">Sign in to keep your conversations on your account. Ask a question, or tell me something to remember. I answer from what you've saved and say so when I don't know.</p>
+            <p class="lede">What do you want to remember or ask? I answer from what you've saved and say so when I don't know. Sign in to keep conversations on your account.</p>
             <p class="companion-line" id="returning-companion" hidden></p>
             <div class="suggestions" id="suggestions">
                 <button type="button" class="suggestion" data-fill="Remember that Alice works at Acme.">

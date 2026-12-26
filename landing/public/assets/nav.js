@@ -43,7 +43,7 @@
     var logo = document.createElement("a");
     logo.className = "site-strip-logo";
     logo.href = "/";
-    logo.textContent = "Resileos";
+    logo.textContent = "Resileos AI";
     var toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "site-strip-toggle";

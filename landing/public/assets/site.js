@@ -249,33 +249,6 @@
       document.documentElement.classList.add("lenis");
     }
 
-    const revealIo = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add("is-in");
-          revealIo.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
-    );
-    const revealables = document.querySelectorAll(
-      "#titanos, #structure, #pantheon, #kin, .hierarchy, .titanos-figure, .pantheon-card, .patron, section .card, .demi-card, .price-card"
-    );
-    revealables.forEach((el, i) => {
-      el.classList.add("reveal");
-      el.style.transitionDelay = ((i % 10) * 0.045).toFixed(3) + "s";
-      revealIo.observe(el);
-    });
-
-    document.querySelectorAll(".card, .pantheon-card, .price-card").forEach((card) => {
-      card.addEventListener("pointermove", (e) => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty("--mx", e.clientX - r.left + "px");
-        card.style.setProperty("--my", e.clientY - r.top + "px");
-      });
-    });
-
     const titanImg = document.querySelector(".titanos-figure img");
     const titanFrame = document.querySelector(".titanos-figure");
     if (titanImg && titanFrame) {
