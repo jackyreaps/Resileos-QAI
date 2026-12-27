@@ -5,11 +5,15 @@ import { createSession, handleFreeKey, handleProxy, handleReveal, handleRotate, 
 import { onRequestPost as freeKeyPost } from "./api/free-key.js";
 import { onRequestPost as sessionFreeKeyPost } from "./api/session/free-key.js";
 import {
+  CREDIT_PACK,
   DEFAULT_TIERS,
   UPGRADE_PAYLOAD,
   apiAccessAllowed,
+  checkoutPlan,
+  loadCreditPack,
   loadTiers,
   normalizeTier,
+  stripePriceEnv,
 } from "./_tiers.js";
 
 const NOW = 1_700_000_000_000;
@@ -75,6 +79,24 @@ test("JS env overrides replace prices and quotas", () => {
   assert.equal(tiers.FREE.state_steps, 42);
   assert.equal(tiers.PLUS.price_usd, 25);
   assert.equal(tiers.ENTERPRISE.hdrift_escalations, 8000);
+});
+
+test("credit pack is $5 / 10,000 steps / 250 hdrift and never unlocks API keys", () => {
+  const pack = loadCreditPack();
+  assert.equal(CREDIT_PACK.plan, "topup_5");
+  assert.equal(pack.price_usd, 5);
+  assert.equal(pack.state_steps, 10000);
+  assert.equal(pack.hdrift_escalations, 250);
+  assert.equal(pack.stripe_price_env, "STRIPE_PRICE_TOPUP_5");
+  assert.equal(pack.unlocks_api_key, false);
+  assert.equal(pack.unlocks_hosted_session, true);
+  assert.equal(checkoutPlan("topup_5"), "topup_5");
+  assert.equal(checkoutPlan("topup_10"), "topup_5");
+  assert.equal(stripePriceEnv("topup_5"), "STRIPE_PRICE_TOPUP_5");
+  assert.equal(apiAccessAllowed("FREE"), false);
+  assert.equal(apiAccessAllowed("PLUS"), false);
+  assert.equal(apiAccessAllowed("PRO_API"), true);
+  assert.equal(apiAccessAllowed("ENTERPRISE"), true);
 });
 
 test("legacy labels normalize and only PRO_API/ENTERPRISE are API-enabled", () => {

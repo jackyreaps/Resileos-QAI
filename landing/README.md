@@ -75,7 +75,7 @@ Export these before starting the server:
 - `STRIPE_WEBHOOK_SECRET` — signing secret for the local webhook forwarder
 - `STRIPE_PRICE_PLUS`
 - `STRIPE_PRICE_PRO_API`
-- `STRIPE_PRICE_TOPUP_10`
+- `STRIPE_PRICE_TOPUP_5`
 - `STRIPE_PRICE_PRO_OVERAGE` — optional metered overage price
 - `STRIPE_SUCCESS_URL` — optional, defaults from `RESILEOS_SITE_URL`
 - `STRIPE_CANCEL_URL` — optional, defaults from `RESILEOS_SITE_URL`
@@ -83,7 +83,7 @@ Export these before starting the server:
 - `STRIPE_PAYMENT_LINK_TEAM` — optional Payment Link fallback
 
 `scripts/stripe_setup.py` reads `STRIPE_SECRET_KEY` and prints
-`STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO_API`, `STRIPE_PRICE_TOPUP_10`,
+`STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO_API`, `STRIPE_PRICE_TOPUP_5`,
 and optional `STRIPE_PRICE_PRO_OVERAGE`. It does not write an env file. Run it only with a
 test-mode key when you are working locally.
 

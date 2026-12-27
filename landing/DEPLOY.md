@@ -38,7 +38,7 @@ either value into git.
 3. Products → Add product:
    - **Plus** — recurring monthly **$20** → copy Price ID → `STRIPE_PRICE_PLUS`
    - **Pro API** — recurring monthly **$79** → `STRIPE_PRICE_PRO_API`
-   - **Credit pack** — one-time **$10** → `STRIPE_PRICE_TOPUP_10`
+   - **Credit pack** — one-time **$5** → `STRIPE_PRICE_TOPUP_5`
    - **Pro API overage** — optional metered **$5 / 50,000 state_steps** → `STRIPE_PRICE_PRO_OVERAGE`
 4. Developers → API keys → Secret key → `STRIPE_SECRET_KEY` (test mode for local runs).
 5. Developers → Webhooks → Add endpoint:
@@ -47,7 +47,7 @@ either value into git.
    - Signing secret → `STRIPE_WEBHOOK_SECRET`
 
 Prices come from `src/resileos/config/tiers.py` (Free $0, Plus $20,
-Pro API $79, $10 credit pack, Enterprise custom).
+Pro API $79, $5 credit pack, Enterprise custom).
 
 ## 2. Environment
 
@@ -65,7 +65,7 @@ Required for payments:
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_PLUS`
 - `STRIPE_PRICE_PRO_API`
-- `STRIPE_PRICE_TOPUP_10`
+- `STRIPE_PRICE_TOPUP_5`
 - `STRIPE_PRICE_PRO_OVERAGE` — optional; enables PRO_API metered overage
 - `RESILEOS_API_BASE_URL` — the real Resileos `/api/v1` base shown to users
 - `API_KEYS_PATH` — JSON file shared with (or synced to) the Resileos API host

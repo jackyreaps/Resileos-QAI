@@ -1,5 +1,5 @@
 // Central tier entitlements mirrored from src/resileos/config/tiers.py.
-// A $10 credit pack is an add-on balance, not a fifth canonical tier.
+// A $5 credit pack is an add-on balance, not a fifth canonical tier.
 
 export const CANONICAL_TIERS = ["FREE", "PLUS", "PRO_API", "ENTERPRISE"];
 export const API_ENABLED_TIERS = new Set(["PRO_API", "ENTERPRISE"]);
@@ -25,7 +25,8 @@ export const LEGACY_TIER_MAP = {
 export const CHECKOUT_PLANS = {
   plus: "PLUS",
   pro_api: "PRO_API",
-  topup_10: "TOPUP_10",
+  topup_5: "TOPUP_5",
+  topup_10: "TOPUP_5",
   builder: "PRO_API",
   founding_builder: "PRO_API",
   team: "PRO_API",
@@ -34,7 +35,7 @@ export const CHECKOUT_PLANS = {
 export const STRIPE_PRICE_ENV = {
   plus: "STRIPE_PRICE_PLUS",
   pro_api: "STRIPE_PRICE_PRO_API",
-  topup_10: "STRIPE_PRICE_TOPUP_10",
+  topup_5: "STRIPE_PRICE_TOPUP_5",
   pro_overage: "STRIPE_PRICE_PRO_OVERAGE",
   builder: "STRIPE_PRICE_BUILDER",
   founding_builder: "STRIPE_PRICE_FOUNDING_BUILDER",
@@ -111,16 +112,16 @@ export const DEFAULT_TIERS = {
 };
 
 export const CREDIT_PACK = {
-  id: "TOPUP_10",
-  plan: "topup_10",
-  price_usd: 10,
+  id: "TOPUP_5",
+  plan: "topup_5",
+  price_usd: 5,
   price_period: "one_time",
-  state_steps: 25000,
-  hdrift_escalations: 500,
+  state_steps: 10000,
+  hdrift_escalations: 250,
   expires: false,
   unlocks_hosted_session: true,
   unlocks_api_key: false,
-  stripe_price_env: "STRIPE_PRICE_TOPUP_10",
+  stripe_price_env: "STRIPE_PRICE_TOPUP_5",
 };
 
 const ENV_FIELDS = [
@@ -186,7 +187,8 @@ export function overageBillingEnabled(env = {}) {
 }
 
 export function checkoutPlan(value) {
-  const raw = String(value || "").trim().toLowerCase().replace(/-/g, "_");
+  let raw = String(value || "").trim().toLowerCase().replace(/-/g, "_");
+  if (raw === "topup_10") raw = "topup_5";
   return Object.hasOwn(CHECKOUT_PLANS, raw) ? raw : null;
 }
 

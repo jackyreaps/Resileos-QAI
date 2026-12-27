@@ -46,15 +46,15 @@ def test_credit_pack_is_consumed_before_429(monkeypatch):
     meter = QuotaMeter()
     granted = meter.grant_credit_pack("acct", event_id="evt_1", session_id="cs_test_1")
     assert granted["granted"] is True
-    assert granted["credits"]["state_steps"] == 25000
+    assert granted["credits"]["state_steps"] == 10000
     meter.consume("acct", "state_steps", tier="FREE", plan="free")
     receipt = meter.consume("acct", "state_steps", tier="FREE", plan="free")
     assert receipt["remaining_quota"]["state_steps"] == 0
-    assert receipt["credits"]["state_steps"] == 24999
+    assert receipt["credits"]["state_steps"] == 9999
     assert receipt["hosted_session"] is True
     duplicate = meter.grant_credit_pack("acct", event_id="evt_1", session_id="cs_test_1")
     assert duplicate["duplicate"] is True
-    assert duplicate["credits"]["state_steps"] == 24999
+    assert duplicate["credits"]["state_steps"] == 9999
 
 
 def test_pro_api_records_metered_overage_when_enabled(monkeypatch):
@@ -74,5 +74,5 @@ def test_pro_api_overage_uses_credits_before_metered_overage(monkeypatch):
     meter.grant_credit_pack("pro", event_id="evt_pack")
     meter.consume("pro", "state_steps", tier="PRO_API", plan="pro_api")
     receipt = meter.consume("pro", "state_steps", tier="PRO_API", plan="pro_api")
-    assert receipt["credits"]["state_steps"] == 24999
+    assert receipt["credits"]["state_steps"] == 9999
     assert receipt["overage"]["state_steps"] == 0
