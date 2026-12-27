@@ -36,20 +36,18 @@ either value into git.
 1. Create a [Stripe](https://dashboard.stripe.com) account.
 2. Switch to **Test mode**.
 3. Products → Add product:
-   - **Builder** — recurring monthly **$29** → copy Price ID → `STRIPE_PRICE_BUILDER`
-   - **Founding Builder** — recurring monthly **$19** → `STRIPE_PRICE_FOUNDING_BUILDER` (optional; cap sales yourself)
-   - **Team** — recurring monthly **$99** → `STRIPE_PRICE_TEAM`
+   - **Plus** — recurring monthly **$20** → copy Price ID → `STRIPE_PRICE_PLUS`
+   - **Pro API** — recurring monthly **$79** → `STRIPE_PRICE_PRO_API`
+   - **Credit pack** — one-time **$10** → `STRIPE_PRICE_TOPUP_10`
+   - **Pro API overage** — optional metered **$5 / 50,000 state_steps** → `STRIPE_PRICE_PRO_OVERAGE`
 4. Developers → API keys → Secret key → `STRIPE_SECRET_KEY` (test mode for local runs).
 5. Developers → Webhooks → Add endpoint:
    - URL: `https://<billing-host>/api/stripe/webhook`
-   - Events: `checkout.session.completed`, `customer.subscription.deleted`
+   - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
    - Signing secret → `STRIPE_WEBHOOK_SECRET`
-6. (Fallback) Payment Links for Builder / Team → set
-   `STRIPE_PAYMENT_LINK_BUILDER` / `STRIPE_PAYMENT_LINK_TEAM`. The site uses
-   these if Checkout session creation fails.
 
-Prices come from `docs/marketing/pricing.md` in the main repo (Free $0,
-Builder $29, Team $99, Org custom, Founding Builder $19).
+Prices come from `src/resileos/config/tiers.py` (Free $0, Plus $20,
+Pro API $79, $10 credit pack, Enterprise custom).
 
 ## 2. Environment
 
@@ -65,7 +63,10 @@ Required for payments:
 
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `STRIPE_PRICE_BUILDER` (and Team / Founding as needed)
+- `STRIPE_PRICE_PLUS`
+- `STRIPE_PRICE_PRO_API`
+- `STRIPE_PRICE_TOPUP_10`
+- `STRIPE_PRICE_PRO_OVERAGE` — optional; enables PRO_API metered overage
 - `RESILEOS_API_BASE_URL` — the real Resileos `/api/v1` base shown to users
 - `API_KEYS_PATH` — JSON file shared with (or synced to) the Resileos API host
 

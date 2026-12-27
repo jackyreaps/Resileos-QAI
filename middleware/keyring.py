@@ -36,6 +36,7 @@ from resileos.config.tiers import (
     UPGRADE_PAYLOAD,
     api_access_allowed,
     is_unlimited_tier,
+    normalize_tier,
     plan_request_quota,
     tier_config,
 )
@@ -63,13 +64,28 @@ class KvUnavailable(Exception):
 
 
 class Decision:
-    def __init__(self, kind: str, key_id: str, tier: str, quota: int, count: int, plan: str):
+    def __init__(
+        self,
+        kind: str,
+        key_id: str,
+        tier: str,
+        quota: int,
+        count: int,
+        plan: str,
+        *,
+        credit_state_steps: int = 0,
+        credit_hdrift: int = 0,
+        overage_enabled: bool = False,
+    ):
         self.kind = kind
         self.key_id = key_id
         self.tier = tier
         self.quota = quota
         self.count = count
         self.plan = plan
+        self.credit_state_steps = int(credit_state_steps or 0)
+        self.credit_hdrift = int(credit_hdrift or 0)
+        self.overage_enabled = bool(overage_enabled)
 
 
 def sha256_hex(value: str) -> str:
@@ -520,14 +536,20 @@ def _authenticate_key(
     return Decision("key", digest, tier, quota, count, plan)
 
 
+def _session_entitlement(assertion: dict) -> tuple[str, str, int]:
+    canonical = normalize_tier(assertion.get("tier"), assertion.get("plan"))
+    plan = str(assertion.get("plan") or canonical.lower())
+    cfg = tier_config(canonical, plan)
+    _, quota = plan_request_quota(plan)
+    if cfg.get("request_quota") is not None:
+        quota = int(cfg["request_quota"])
+    return canonical, plan, quota
+
+
 def _describe_session_usage(assertion: dict, now: float | None = None) -> dict:
     """Usage snapshot for a signed Pages session. Does not increment."""
     moment = time.time() if now is None else now
-    canonical = "FREE"
-    cfg = tier_config(canonical)
-    _, quota = plan_request_quota("free")
-    if cfg.get("request_quota") is not None:
-        quota = int(cfg["request_quota"])
+    canonical, plan, quota = _session_entitlement(assertion)
     key_id = "session:" + str(assertion["id"])
     month = time.strftime("%Y-%m", time.localtime(moment))
     with _USAGE_LOCK:
@@ -536,9 +558,9 @@ def _describe_session_usage(assertion: dict, now: float | None = None) -> dict:
     return {
         "count": count,
         "quota": quota,
-        "unlimited": False,
+        "unlimited": is_unlimited_tier(canonical, plan),
         "tier": canonical,
-        "plan": "free",
+        "plan": plan,
         "month": month,
         "prefix": "",
         "revoked": False,
@@ -547,11 +569,7 @@ def _describe_session_usage(assertion: dict, now: float | None = None) -> dict:
 
 def _authenticate_session(assertion: dict, *, increment: bool, now: float) -> Decision:
     """Signed-in UI traffic from the Pages proxy. No programmatic key required."""
-    canonical = "FREE"
-    cfg = tier_config(canonical)
-    _, quota = plan_request_quota("free")
-    if cfg.get("request_quota") is not None:
-        quota = int(cfg["request_quota"])
+    canonical, plan, quota = _session_entitlement(assertion)
     key_id = "session:" + str(assertion["id"])
     month = time.strftime("%Y-%m", time.localtime(now))
     with _USAGE_LOCK:
@@ -572,7 +590,17 @@ def _authenticate_session(assertion: dict, *, increment: bool, now: float) -> De
             bucket["count"] = count + 1
             _save_usage(usage)
             count = bucket["count"]
-    return Decision("session", key_id, canonical, quota, count, "free")
+    return Decision(
+        "session",
+        key_id,
+        canonical,
+        quota,
+        count,
+        plan,
+        credit_state_steps=int(assertion.get("credit_state_steps") or 0),
+        credit_hdrift=int(assertion.get("credit_hdrift") or 0),
+        overage_enabled=bool(assertion.get("overage_enabled")),
+    )
 
 
 def _authenticate_trial(ip: str, *, increment: bool, now: float) -> Decision:

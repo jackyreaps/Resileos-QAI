@@ -6,6 +6,11 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Phase 4 pricing: Free / Plus $20 / Pro API $79 / Enterprise, a $10
+  one-time credit pack, PRO_API metered overage, and Stripe Checkout
+  wired through `STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO_API`, and
+  `STRIPE_PRICE_TOPUP_10` with preview fallback when those env vars
+  are unset.
 - Homepage split for `resileosai.fun`: short product landing, engine and
   packet notes on `/how-it-works`, patron map on `/kin`, and Chat
   drag-and-drop for text, code, PDF, and signed-in `.rslz` load.

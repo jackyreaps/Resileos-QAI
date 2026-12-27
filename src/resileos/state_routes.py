@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
 
 import numpy as np
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -60,11 +60,23 @@ def resolve_caller(request: Request) -> dict[str, str]:
     account = ""
     tier = "FREE"
     plan = "free"
+    credit_state_steps = 0
+    credit_hdrift = 0
+    overage_enabled = False
     if assertion is not None:
         account = str(assertion.get("id") or "")
         if decision is not None:
             tier = str(getattr(decision, "tier", "") or "FREE")
             plan = str(getattr(decision, "plan", "") or "free")
+            credit_state_steps = int(getattr(decision, "credit_state_steps", 0) or 0)
+            credit_hdrift = int(getattr(decision, "credit_hdrift", 0) or 0)
+            overage_enabled = bool(getattr(decision, "overage_enabled", False))
+        else:
+            tier = str(assertion.get("tier") or "FREE")
+            plan = str(assertion.get("plan") or "free")
+            credit_state_steps = int(assertion.get("credit_state_steps") or 0)
+            credit_hdrift = int(assertion.get("credit_hdrift") or 0)
+            overage_enabled = bool(assertion.get("overage_enabled"))
     elif decision is not None:
         kind = str(getattr(decision, "kind", "") or "")
         account = str(getattr(decision, "key_id", "") or "")
@@ -77,15 +89,41 @@ def resolve_caller(request: Request) -> dict[str, str]:
         account = _header(request, "x-resileos-account") or raw or "auth-bypass"
         tier = _header(request, "x-resileos-tier") or "ENTERPRISE"
         plan = _header(request, "x-resileos-plan") or "org"
+        credit_state_steps = int(_header(request, "x-resileos-credit-steps") or 0)
+        credit_hdrift = int(_header(request, "x-resileos-credit-hdrift") or 0)
+        overage_enabled = _header(request, "x-resileos-overage") in {"1", "true", "yes", "on"}
     else:
         raise HTTPException(status_code=401, detail="missing account identity")
     if not account:
         raise HTTPException(status_code=401, detail="missing account identity")
+    account_hash = hash_account(account)
+    credits_supplied = bool(
+        _header(request, "x-resileos-credit-steps")
+        or _header(request, "x-resileos-credit-hdrift")
+        or (assertion is not None and assertion.get("entitlement_signed"))
+    )
+    if credits_supplied:
+        default_meter().set_credits(
+            account_hash,
+            state_steps=credit_state_steps,
+            hdrift_escalations=credit_hdrift,
+        )
     return {
         "account": account,
-        "account_hash": hash_account(account),
+        "account_hash": account_hash,
         "tier": normalize_tier(tier, plan),
         "plan": plan or "free",
+        "credit_state_steps": credit_state_steps,
+        "credit_hdrift": credit_hdrift,
+        "overage_enabled": overage_enabled,
+    }
+
+
+def _store_credits(caller: Mapping[str, Any]) -> dict[str, int]:
+    credits = default_meter().credits(caller["account_hash"])
+    return {
+        "credit_state_steps": int(credits.get("state_steps") or 0),
+        "credit_hdrift": int(credits.get("hdrift_escalations") or 0),
     }
 
 
@@ -124,6 +162,7 @@ def register_state_routes(
             caller["account_hash"],
             tier=caller["tier"],
             plan=caller["plan"],
+            **_store_credits(caller),
         )
         try:
             snapshot = build_snapshot(
@@ -170,6 +209,7 @@ def register_state_routes(
             tier=caller["tier"],
             plan=caller["plan"],
             checkpoint_hash=imported["prev_checkpoint_hash"],
+            **_store_credits(caller),
         )
         receipt = default_meter().snapshot(
             caller["account_hash"],
@@ -194,6 +234,7 @@ def register_state_routes(
                 1,
                 tier=caller["tier"],
                 plan=caller["plan"],
+                overage_enabled=caller.get("overage_enabled") or None,
             )
         except QuotaExceeded as exc:
             return _quota_response(exc)
@@ -202,6 +243,7 @@ def register_state_routes(
             caller["account_hash"],
             tier=caller["tier"],
             plan=caller["plan"],
+            **_store_credits(caller),
         )
         payload = dict(record["payload"])
         vector = np.asarray(payload["vector"], dtype=np.float64)
@@ -214,6 +256,7 @@ def register_state_routes(
             payload,
             tier=caller["tier"],
             plan=caller["plan"],
+            **_store_credits(caller),
         )
         return {"status": "stepped", "payload": payload, "receipt": receipt}
 
@@ -234,6 +277,7 @@ def register_state_routes(
             caller["account_hash"],
             tier=caller["tier"],
             plan=caller["plan"],
+            **_store_credits(caller),
         )
         payload = dict(record["payload"])
         vector = np.asarray(payload["vector"], dtype=np.float64)
@@ -248,6 +292,7 @@ def register_state_routes(
             payload,
             tier=caller["tier"],
             plan=caller["plan"],
+            **_store_credits(caller),
         )
         return {
             "status": "escalated",
@@ -296,6 +341,7 @@ def register_state_routes(
                 payload,
                 tier=caller["tier"],
                 plan=caller["plan"],
+                **_store_credits(caller),
             )
         except SnapshotError as exc:
             return _error_response(exc)

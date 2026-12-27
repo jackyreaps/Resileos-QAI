@@ -72,8 +72,8 @@ def test_placeholder_defaults_match_the_locked_pr1_table():
     assert tiers["FREE"]["hdrift_escalations"] == 15
     assert tiers["PLUS"]["access_mode"] == "UI_ONLY"
     assert tiers["PLUS"]["price_usd"] == 20
-    assert tiers["PLUS"]["state_steps"] == 15000
-    assert tiers["PLUS"]["hdrift_escalations"] == 500
+    assert tiers["PLUS"]["state_steps"] == 20000
+    assert tiers["PLUS"]["hdrift_escalations"] == 600
     assert tiers["PRO_API"]["access_mode"] == "API_ENABLED"
     assert tiers["PRO_API"]["price_usd"] == 79
     assert tiers["PRO_API"]["metered_overage"] is True
@@ -129,6 +129,13 @@ def test_python_and_js_default_tables_stay_in_parity():
     raw = subprocess.check_output(["node", "--input-type=module", "-e", script], cwd=ROOT, text=True)
     payload = json.loads(raw)
     assert payload["defaults"] == json.loads(json.dumps(default_snapshot()))
+    pack_script = (
+        "import { CREDIT_PACK } from './landing/functions/_tiers.js';"
+        "console.log(JSON.stringify(CREDIT_PACK));"
+    )
+    pack_raw = subprocess.check_output(["node", "--input-type=module", "-e", pack_script], cwd=ROOT, text=True)
+    from resileos.config.tiers import credit_pack_snapshot
+    assert json.loads(pack_raw) == json.loads(json.dumps(credit_pack_snapshot()))
     py = load_tiers({
         "RESILEOS_TIER_FREE_STATE_STEPS": "42",
         "RESILEOS_TIER_PRO_API_PRICE_USD": "99",

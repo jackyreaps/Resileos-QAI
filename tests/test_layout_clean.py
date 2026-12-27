@@ -170,5 +170,6 @@ def test_admin_is_enforced_on_the_server():
 def test_site_js_fetches_config_only_where_it_is_used():
     js = read("assets/site.js")
     assert "const needsConfig = document.querySelector(" in js
+    assert "[data-checkout]" in js
     assert "(needsConfig ? api(\"/api/config\") : Promise.resolve(null))" in js
     assert (ROOT / "landing" / "functions" / "api" / "config.js").exists()

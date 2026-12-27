@@ -202,6 +202,7 @@ test("wiring: every Pages route the pages call has a function file", () => {
     "/api/session/reports/approve": "api/session/reports/approve.js",
     "/api/session/reports/reject": "api/session/reports/reject.js",
     "/api/create-checkout-session": "api/create-checkout-session.js",
+    "/api/stripe/webhook": "api/stripe/webhook.js",
     "/api/config": "api/config.js",
     "/api/claim/": "api/claim/[session_id].js",
     "/api/session/v1/": "api/session/v1/[[path]].js",

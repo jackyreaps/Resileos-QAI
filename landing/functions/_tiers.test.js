@@ -57,7 +57,8 @@ test("JS tier defaults match the locked PR 1 placeholder table", () => {
   assert.equal(DEFAULT_TIERS.FREE.state_steps_period, "day");
   assert.equal(DEFAULT_TIERS.FREE.hdrift_escalations, 15);
   assert.equal(DEFAULT_TIERS.PLUS.price_usd, 20);
-  assert.equal(DEFAULT_TIERS.PLUS.state_steps, 15000);
+  assert.equal(DEFAULT_TIERS.PLUS.state_steps, 20000);
+  assert.equal(DEFAULT_TIERS.PLUS.hdrift_escalations, 600);
   assert.equal(DEFAULT_TIERS.PRO_API.price_usd, 79);
   assert.equal(DEFAULT_TIERS.PRO_API.metered_overage, true);
   assert.equal(DEFAULT_TIERS.PRO_API.state_steps, 100000);

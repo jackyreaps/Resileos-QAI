@@ -3,7 +3,7 @@
 Endpoints (public, CORS open to RESILEOS_LANDING_ORIGIN):
   GET  /healthz
   POST /api/free-key                 issue a free-tier key (no card)
-  POST /api/create-checkout-session  Stripe Checkout for Builder / Team
+  POST /api/create-checkout-session  Stripe Checkout for Plus / Pro API / top-up
   POST /api/stripe/webhook           Stripe webhooks
   GET  /api/config                   public price/link config (no secrets)
 
@@ -14,9 +14,14 @@ same file (or sync it).
 from __future__ import annotations
 
 import os
+import sys
 import time
 from collections import defaultdict
 from pathlib import Path
+
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
 import stripe
 from fastapi import FastAPI, HTTPException, Request
@@ -31,6 +36,12 @@ from keys import (
     mint_key,
     upgrade_by_customer,
 )
+from resileos.config.tiers import (
+    checkout_plan,
+    load_credit_pack,
+    stripe_price_env,
+)
+from resileos.telemetry.metering import default_meter
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
@@ -73,7 +84,7 @@ class FreeKeyRequest(BaseModel):
 
 
 class CheckoutRequest(BaseModel):
-    plan: str  # builder | founding_builder | team
+    plan: str  # plus | pro_api | topup_10
     email: str | None = None
 
     @field_validator("email")
@@ -117,22 +128,27 @@ def public_config() -> dict:
         ),
         "checkout_enabled": bool(os.getenv("STRIPE_SECRET_KEY")),
         "plans": {
-            "free": {"price_display": "$0", "quota": 5000},
-            "builder": {
-                "price_display": "$29/mo",
+            "free": {"price_display": "$0", "quota": 5000, "access_mode": "UI_ONLY"},
+            "plus": {
+                "price_display": "$20/mo",
+                "quota": 20000,
+                "access_mode": "UI_ONLY",
+                "checkout": bool(os.getenv("STRIPE_SECRET_KEY") and os.getenv("STRIPE_PRICE_PLUS")),
+            },
+            "pro_api": {
+                "price_display": "$79/mo",
                 "quota": 100_000,
-                "payment_link": os.getenv("STRIPE_PAYMENT_LINK_BUILDER") or None,
+                "access_mode": "API_ENABLED",
+                "checkout": bool(os.getenv("STRIPE_SECRET_KEY") and os.getenv("STRIPE_PRICE_PRO_API")),
+                "overage": "$5 per +50,000 state_steps",
             },
-            "founding_builder": {
-                "price_display": "$19/mo (12 months, cap 50)",
-                "quota": 100_000,
+            "topup_10": {
+                "price_display": "$10 one-time",
+                "state_steps": 25000,
+                "hdrift_escalations": 500,
+                "checkout": bool(os.getenv("STRIPE_SECRET_KEY") and os.getenv("STRIPE_PRICE_TOPUP_10")),
             },
-            "team": {
-                "price_display": "$99/mo",
-                "quota": 500_000,
-                "payment_link": os.getenv("STRIPE_PAYMENT_LINK_TEAM") or None,
-            },
-            "org": {"price_display": "Custom", "quota": 0},
+            "enterprise": {"price_display": "Custom", "quota": 0, "access_mode": "API_ENABLED"},
         },
         "demo_namespace": {
             "status": "coming_soon",
@@ -155,26 +171,20 @@ def issue_free_key(body: FreeKeyRequest, request: Request):
 
 @app.post("/api/create-checkout-session")
 def create_checkout(body: CheckoutRequest) -> dict:
+    plan = checkout_plan(body.plan)
+    price_env = stripe_price_env(plan) if plan else None
+    if not plan or not price_env:
+        raise HTTPException(400, detail="plan must be plus, pro_api, or topup_10")
     if not stripe.api_key:
         raise HTTPException(
             503,
-            detail=(
-                "Stripe is not configured. Set STRIPE_SECRET_KEY, "
-                "or use a Payment Link from /api/config."
-            ),
+            detail="Stripe is not configured in this preview. Set STRIPE_SECRET_KEY to enable checkout.",
         )
-    price_env = {
-        "builder": "STRIPE_PRICE_BUILDER",
-        "founding_builder": "STRIPE_PRICE_FOUNDING_BUILDER",
-        "team": "STRIPE_PRICE_TEAM",
-    }.get(body.plan)
-    if not price_env:
-        raise HTTPException(400, detail="plan must be builder, founding_builder, or team")
     price_id = os.getenv(price_env, "")
     if not price_id:
         raise HTTPException(
             503,
-            detail=f"Missing {price_env}. Create the Stripe Price and set the env var.",
+            detail=f"Checkout is not configured in this preview. Missing {price_env}.",
         )
     success = os.getenv("STRIPE_SUCCESS_URL", "").strip()
     site = os.getenv("RESILEOS_SITE_URL", "http://127.0.0.1:8787").rstrip("/")
@@ -190,12 +200,12 @@ def create_checkout(body: CheckoutRequest) -> dict:
     )
     try:
         session = stripe.checkout.Session.create(
-            mode="subscription",
+            mode="payment" if plan == "topup_10" else "subscription",
             line_items=[{"price": price_id, "quantity": 1}],
             success_url=success + joiner + "session_id={CHECKOUT_SESSION_ID}",
             cancel_url=cancel,
             customer_email=str(body.email) if body.email else None,
-            metadata={"plan": body.plan},
+            metadata={"plan": plan},
             allow_promotion_codes=True,
         )
     except Exception as e:
@@ -215,45 +225,69 @@ async def stripe_webhook(request: Request) -> dict:
     except Exception as e:
         raise HTTPException(400, detail=f"Webhook signature error: {e}") from e
 
+    if hasattr(event, "to_dict"):
+        event = event.to_dict()
     etype = event["type"]
     data = event["data"]["object"]
+    if hasattr(data, "to_dict"):
+        data = data.to_dict()
 
     if etype == "checkout.session.completed":
-        plan = (data.get("metadata") or {}).get("plan") or "builder"
+        plan = checkout_plan((data.get("metadata") or {}).get("plan") or "plus") or "plus"
         email = data.get("customer_details", {}).get("email") or data.get(
             "customer_email"
         )
         customer_id = data.get("customer")
-        # Prefer upgrading an existing free key tied later; for now mint paid key.
-        # Operator emails the key from Stripe dashboard metadata or a follow-up mailer.
-        plaintext, record = mint_key(
-            plan=plan if plan in ("builder", "founding_builder", "team", "org") else "builder",
-            name=f"stripe:{plan}",
-            email=email,
-            stripe_customer_id=customer_id,
-        )
-        # Stash plaintext only in server logs is unsafe; return nothing.
-        # Persist a one-time claim file the success page can redeem by session id.
+        sid = data.get("id")
+        event_id = event.get("id")
         claim_dir = Path(os.getenv("CLAIM_DIR", str(ROOT / "data" / "claims")))
         claim_dir.mkdir(parents=True, exist_ok=True)
-        sid = data.get("id")
+        seen_path = claim_dir / f"seen-{(event_id or sid or 'unknown')}.json"
+        if seen_path.exists() or (sid and (claim_dir / f"seen-{sid}.json").exists()):
+            return {"received": True, "duplicate": True}
+        payload = {
+            "plan": plan,
+            "email": email,
+            "attached": False,
+            "api_access": plan in {"pro_api", "builder", "founding_builder", "team"},
+            "base_url": os.getenv(
+                "RESILEOS_API_BASE_URL",
+                "https://api.yourdomain.dev/api/v1",
+            ),
+        }
+        if plan == "topup_10":
+            pack = load_credit_pack()
+            account_key = str(email or customer_id or sid or "anonymous")
+            granted = default_meter().grant_credit_pack(
+                account_key, event_id=event_id, session_id=sid
+            )
+            payload.update(
+                {
+                    "tier": "FREE",
+                    "credits": granted["credits"],
+                    "duplicate": granted["duplicate"],
+                    "state_steps": pack["state_steps"],
+                    "hdrift_escalations": pack["hdrift_escalations"],
+                    "header": None,
+                }
+            )
+        elif plan == "plus":
+            if customer_id:
+                upgrade_by_customer(customer_id, plan="plus", email=email)
+            payload.update({"tier": "PLUS", "quota": 20000, "header": None})
+        else:
+            mapped = plan if plan in ("builder", "founding_builder", "team", "pro_api") else "pro_api"
+            if customer_id:
+                upgrade_by_customer(customer_id, plan=mapped, email=email)
+            payload.update({"tier": "PRO_API", "quota": 100000, "header": "X-API-Key"})
         if sid:
             (claim_dir / f"{sid}.json").write_text(
-                __import__("json").dumps(
-                    {
-                        "api_key": plaintext,
-                        "tier": record["tier"],
-                        "quota": record["quota"],
-                        "plan": record["plan"],
-                        "base_url": os.getenv(
-                            "RESILEOS_API_BASE_URL",
-                            "https://api.yourdomain.dev/api/v1",
-                        ),
-                        "header": "X-API-Key",
-                    }
-                ),
+                __import__("json").dumps(payload),
                 encoding="utf-8",
             )
+        seen_path.write_text(__import__("json").dumps({"plan": plan}), encoding="utf-8")
+        if sid:
+            (claim_dir / f"seen-{sid}.json").write_text("{}", encoding="utf-8")
 
     elif etype == "customer.subscription.deleted":
         customer_id = data.get("customer")
@@ -261,8 +295,14 @@ async def stripe_webhook(request: Request) -> dict:
             downgrade_customer_to_free(customer_id)
 
     elif etype in ("customer.subscription.updated",):
-        # Optional: map price id → plan on upgrades. Left as operator hook.
-        pass
+        customer_id = data.get("customer")
+        items = ((data.get("items") or {}).get("data") or [])
+        price_id = ((items[0] or {}).get("price") or {}).get("id") if items else None
+        if customer_id and price_id:
+            if price_id == os.getenv("STRIPE_PRICE_PLUS"):
+                upgrade_by_customer(customer_id, plan="plus")
+            elif price_id == os.getenv("STRIPE_PRICE_PRO_API"):
+                upgrade_by_customer(customer_id, plan="pro_api")
 
     return {"received": True}
 

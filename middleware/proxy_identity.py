@@ -123,8 +123,44 @@ def is_public(method: str, path: str) -> bool:
     return False
 
 
+def _entitlement_from_headers(headers: Mapping[str, str], secret: str, acct: str, ts: str) -> dict:
+    """Optional signed plan/credit snapshot. Invalid proofs fall back to FREE."""
+    fallback = {
+        "tier": "FREE",
+        "plan": "free",
+        "credit_state_steps": 0,
+        "credit_hdrift": 0,
+        "overage_enabled": False,
+        "entitlement_signed": False,
+    }
+    proof = _header(headers, "x-resileos-entitlement-proof").lower()
+    if not proof:
+        return fallback
+    tier = _header(headers, "x-resileos-tier") or "FREE"
+    plan = _header(headers, "x-resileos-plan") or "free"
+    steps = _header(headers, "x-resileos-credit-steps") or "0"
+    hdrift = _header(headers, "x-resileos-credit-hdrift") or "0"
+    overage = _header(headers, "x-resileos-overage") or "0"
+    message = f"entitlement\n{acct}\n{ts}\n{tier}\n{plan}\n{steps}\n{hdrift}\n{overage}"
+    if not hmac.compare_digest(_mac(secret, message), proof):
+        return fallback
+    try:
+        credit_steps = max(int(steps), 0)
+        credit_hdrift = max(int(hdrift), 0)
+    except ValueError:
+        return fallback
+    return {
+        "tier": tier,
+        "plan": plan,
+        "credit_state_steps": credit_steps,
+        "credit_hdrift": credit_hdrift,
+        "overage_enabled": overage in {"1", "true", "yes", "on"},
+        "entitlement_signed": True,
+    }
+
+
 def account_assertion(headers: Mapping[str, str], now: float | None = None) -> dict | None:
-    """{'id', 'legacy': [digests]} when the proxy's account proof is valid."""
+    """{'id', 'legacy': [digests], plus optional signed entitlements}."""
     secret = _secret()
     if len(secret) < 16:
         return None
@@ -139,7 +175,8 @@ def account_assertion(headers: Mapping[str, str], now: float | None = None) -> d
     if not hmac.compare_digest(_mac(secret, f"account\n{acct}\n{ts}\n{legacy}"), proof):
         return None
     digests = [d for d in legacy.split(",") if _HEX64.match(d)][:10]
-    return {"id": acct, "legacy": digests}
+    entitlement = _entitlement_from_headers(headers, secret, acct, ts)
+    return {"id": acct, "legacy": digests, **entitlement}
 
 
 def admin_assertion(headers: Mapping[str, str], method: str, path: str, now: float | None = None) -> str | None:

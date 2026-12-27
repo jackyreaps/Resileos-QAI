@@ -1,9 +1,9 @@
 # Pricing and unit economics
 
 Empirical hardware cost floor for the packet and snapshot primitives
-that sit under `.rslz` portable state. The public `/pricing` page and
-Stripe checkout price IDs are unchanged. Placeholder list prices and
-state-step / HDRIFT quotas still live in `src/resileos/config/tiers.py`.
+that sit under `.rslz` portable state. List prices and state-step / HDRIFT quotas live in
+`src/resileos/config/tiers.py`. The public `/pricing` page reads those
+same figures. Stripe Price IDs come from environment variables.
 
 This document records one measured run. It is not a hosted-API sample
 and not a quote for another machine.
@@ -131,7 +131,8 @@ human-readable message and a telemetry receipt.
 | Tier | State steps | Period | HDRIFT escalations | Period |
 |---|---:|---|---:|---|
 | FREE | 500 | day | 15 | day |
-| PLUS | 15000 | month | 500 | month |
+| PLUS | 20000 | month | 600 | month |
+| TOPUP_10 credit pack | 25000 | non-expiring | 500 | non-expiring |
 | PRO_API | 100000 | month | 2500 | month |
 | ENTERPRISE | unlimited | reserved | unlimited | sla |
 
