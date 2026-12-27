@@ -132,7 +132,7 @@ human-readable message and a telemetry receipt.
 |---|---:|---|---:|---|
 | FREE | 500 | day | 15 | day |
 | PLUS | 20000 | month | 600 | month |
-| TOPUP_10 credit pack | 25000 | non-expiring | 500 | non-expiring |
+| TOPUP_5 credit pack | 10000 | non-expiring | 250 | non-expiring |
 | PRO_API | 100000 | month | 2500 | month |
 | ENTERPRISE | unlimited | reserved | unlimited | sla |
 

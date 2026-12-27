@@ -24,8 +24,8 @@ export async function onRequestGet({ env }) {
         state_steps: DEFAULT_TIERS.PRO_API.state_steps,
         hdrift_escalations: DEFAULT_TIERS.PRO_API.hdrift_escalations,
       },
-      topup_10: {
-        ...billing.plans.topup_10,
+      topup_5: {
+        ...billing.plans.topup_5,
         state_steps: CREDIT_PACK.state_steps,
         hdrift_escalations: CREDIT_PACK.hdrift_escalations,
       },

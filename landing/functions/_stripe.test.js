@@ -6,7 +6,7 @@ import { createSession, handleFreeKey, memoryKv } from "./_auth.js";
 import { onRequestPost as checkoutPost } from "./api/create-checkout-session.js";
 import { onRequestGet as configGet } from "./api/config.js";
 import { onRequestPost as webhookPost } from "./api/stripe/webhook.js";
-import { CREDIT_PACK, apiAccessAllowed } from "./_tiers.js";
+import { CREDIT_PACK, apiAccessAllowed, checkoutPlan } from "./_tiers.js";
 import { applyCheckoutEntitlement, verifyStripeSignature } from "./_stripe.js";
 
 const NOW = 1_700_000_000_000;
@@ -30,12 +30,12 @@ test("checkout preview fallback does not 500 when Stripe env is unset", async ()
   assert.match(String(secretBody.detail), /preview/i);
 
   const missingPrice = await checkoutPost({
-    request: request("/api/create-checkout-session", { body: { plan: "topup_10" } }),
+    request: request("/api/create-checkout-session", { body: { plan: "topup_5" } }),
     env: { STRIPE_SECRET_KEY: "sk_test_preview" },
   });
   assert.equal(missingPrice.status, 503);
   const priceBody = await missingPrice.json();
-  assert.match(String(priceBody.detail), /STRIPE_PRICE_TOPUP_10/);
+  assert.match(String(priceBody.detail), /STRIPE_PRICE_TOPUP_5/);
 });
 
 test("config reports checkout disabled in preview", async () => {
@@ -45,7 +45,10 @@ test("config reports checkout disabled in preview", async () => {
   assert.equal(body.checkout_enabled, false);
   assert.equal(body.plans.plus.checkout, false);
   assert.equal(body.plans.pro_api.price_display, "$79/mo");
-  assert.equal(body.plans.topup_10.state_steps, 25000);
+  assert.equal(body.plans.topup_5.state_steps, 10000);
+  assert.equal(body.plans.topup_5.hdrift_escalations, 250);
+  assert.equal(body.plans.topup_5.price_display, "$5 one-time");
+  assert.equal(body.plans.topup_5.price_env, "STRIPE_PRICE_TOPUP_5");
 });
 
 test("webhook credits a top-up once and leaves FREE API access closed", async () => {
@@ -64,7 +67,7 @@ test("webhook credits a top-up once and leaves FREE API access closed", async ()
         id: "cs_test_abc",
         customer: "cus_1",
         customer_email: "free@example.com",
-        metadata: { plan: "topup_10", account_email: "free@example.com" },
+        metadata: { plan: "topup_5", account_email: "free@example.com" },
       },
     },
   });
@@ -106,6 +109,24 @@ test("webhook credits a top-up once and leaves FREE API access closed", async ()
     now: () => NOW,
   });
   assert.equal(denied.status, 403);
+});
+
+test("legacy topup_10 checkout metadata still credits the $5 pack", async () => {
+  assert.equal(checkoutPlan("topup_10"), "topup_5");
+  const kv = memoryKv();
+  const applied = await applyCheckoutEntitlement({
+    kv,
+    email: "legacy@example.com",
+    plan: "topup_10",
+    eventId: "evt_legacy",
+    sessionId: "cs_test_legacy",
+    customerId: "cus_legacy",
+    now: NOW,
+  });
+  assert.equal(applied.account.tier, "FREE");
+  assert.equal(applied.account.credits.state_steps, 10000);
+  assert.equal(applied.account.credits.hdrift_escalations, 250);
+  assert.equal(apiAccessAllowed(applied.account.tier, applied.account.plan), false);
 });
 
 test("PLUS checkout entitlement stays UI_ONLY", async () => {

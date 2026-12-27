@@ -5,7 +5,7 @@ compatibility_date = "2026-11-10"
 [vars]
 RESILEOS_SITE_URL = "https://resileosai.fun"
 RESILEOS_API_BASE_URL = "https://api.resileosai.fun/api/v1"
-# Set STRIPE_PRICE_PLUS, STRIPE_PRICE_PRO_API, and STRIPE_PRICE_TOPUP_10
+# Set STRIPE_PRICE_PLUS, STRIPE_PRICE_PRO_API, and STRIPE_PRICE_TOPUP_5
 # in the Pages dashboard. Leave them unset in preview so checkout
 # degrades to a configuration message instead of a 500.
 STRIPE_SUCCESS_URL = "https://resileosai.fun/chat?checkout=success"
