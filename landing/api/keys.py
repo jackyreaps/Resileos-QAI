@@ -32,7 +32,7 @@ _LOCK = threading.Lock()
 
 TIER_QUOTA = {
     plan: plan_request_quota(plan)
-    for plan in ("free", "plus", "builder", "founding_builder", "team", "pro_api", "org")
+    for plan in ("free", "plus", "builder", "founding_builder", "team", "pro_api", "org", "enterprise")
 }
 
 

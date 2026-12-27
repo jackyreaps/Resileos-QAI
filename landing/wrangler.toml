@@ -5,11 +5,11 @@ compatibility_date = "2026-11-10"
 [vars]
 RESILEOS_SITE_URL = "https://resileosai.fun"
 RESILEOS_API_BASE_URL = "https://api.resileosai.fun/api/v1"
-STRIPE_PRICE_BUILDER = "price_1UZeKQCMvavgRUK45arwnfuN"
-STRIPE_PRICE_FOUNDING_BUILDER = "price_1UZeKQCMvavgRUK4byZxp5Vw"
-STRIPE_PRICE_TEAM = "price_1UZeKRCMvavgRUK4WOU9PT9u"
+# Set STRIPE_PRICE_PLUS, STRIPE_PRICE_PRO_API, and STRIPE_PRICE_TOPUP_10
+# in the Pages dashboard. Leave them unset in preview so checkout
+# degrades to a configuration message instead of a 500.
 STRIPE_SUCCESS_URL = "https://resileosai.fun/chat?checkout=success"
-STRIPE_CANCEL_URL = "https://resileosai.fun/#pricing"
+STRIPE_CANCEL_URL = "https://resileosai.fun/pricing"
 FREE_KEY_RATE_PER_HOUR = "5"
 MAGIC_LINK_TTL_SECONDS = "900"
 SESSION_TTL_SECONDS = "1209600"

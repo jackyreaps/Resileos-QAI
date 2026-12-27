@@ -1,12 +1,10 @@
 """Central tier entitlements for Resileos-QAI.
 
-Canonical tiers are FREE, PLUS, PRO_API, and ENTERPRISE. Prices and
-state-step / HDRIFT quotas are placeholder defaults for development and
-unit tests. Environment variables override every numeric field. Lock the
-hardware cost floor in PR 4 before treating these numbers as list prices.
+Canonical tiers are FREE, PLUS, PRO_API, and ENTERPRISE. A separate
+one-time Pay-As-You-Go credit pack is not a fifth tier: it adds a
+non-expiring credit balance and never unlocks X-API-Key access.
 
-Legacy account labels (``free``, ``pro``, ``builder``, ``enterprise``, …)
-normalize onto the canonical names so existing key records keep working.
+Environment variables override every numeric field.
 """
 from __future__ import annotations
 
@@ -37,11 +35,31 @@ LEGACY_TIER_MAP = {
     "org": "ENTERPRISE",
 }
 
+# Checkout plan labels accepted by Stripe routes.
+CHECKOUT_PLANS = {
+    "plus": "PLUS",
+    "pro_api": "PRO_API",
+    "topup_10": "TOPUP_10",
+    "builder": "PRO_API",
+    "founding_builder": "PRO_API",
+    "team": "PRO_API",
+}
+
+STRIPE_PRICE_ENV = {
+    "plus": "STRIPE_PRICE_PLUS",
+    "pro_api": "STRIPE_PRICE_PRO_API",
+    "topup_10": "STRIPE_PRICE_TOPUP_10",
+    "pro_overage": "STRIPE_PRICE_PRO_OVERAGE",
+    "builder": "STRIPE_PRICE_BUILDER",
+    "founding_builder": "STRIPE_PRICE_FOUNDING_BUILDER",
+    "team": "STRIPE_PRICE_TEAM",
+}
+
 # Monthly request quotas already enforced by the API-key directory.
-# Distinct from state_steps / hdrift_escalations, which PR 3 will meter.
+# Distinct from state_steps / hdrift_escalations, which metering tracks.
 _PLAN_REQUEST_QUOTA = {
     "free": 5000,
-    "plus": 15000,
+    "plus": 20000,
     "builder": 100000,
     "founding_builder": 100000,
     "team": 500000,
@@ -63,6 +81,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "hdrift_escalations": 15,
         "hdrift_escalations_period": "day",
         "request_quota": 5000,
+        "memory_model": "ephemeral_session_rslz",
     },
     "PLUS": {
         "tier": "PLUS",
@@ -70,11 +89,12 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "price_usd": 20.0,
         "price_period": "month",
         "metered_overage": False,
-        "state_steps": 15000,
+        "state_steps": 20000,
         "state_steps_period": "month",
-        "hdrift_escalations": 500,
+        "hdrift_escalations": 600,
         "hdrift_escalations_period": "month",
-        "request_quota": 15000,
+        "request_quota": 20000,
+        "memory_model": "hosted_multi_hub_rslz",
     },
     "PRO_API": {
         "tier": "PRO_API",
@@ -82,11 +102,14 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "price_usd": 79.0,
         "price_period": "month",
         "metered_overage": True,
+        "overage_usd": 5.0,
+        "overage_state_steps": 50000,
         "state_steps": 100000,
         "state_steps_period": "month",
         "hdrift_escalations": 2500,
         "hdrift_escalations_period": "month",
         "request_quota": 100000,
+        "memory_model": "server_persistent_rslz_api",
     },
     "ENTERPRISE": {
         "tier": "ENTERPRISE",
@@ -99,7 +122,21 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "hdrift_escalations": None,
         "hdrift_escalations_period": "sla",
         "request_quota": 0,
+        "memory_model": "isolated_vault_zero_port",
     },
+}
+
+CREDIT_PACK: dict[str, Any] = {
+    "id": "TOPUP_10",
+    "plan": "topup_10",
+    "price_usd": 10.0,
+    "price_period": "one_time",
+    "state_steps": 25000,
+    "hdrift_escalations": 500,
+    "expires": False,
+    "unlocks_hosted_session": True,
+    "unlocks_api_key": False,
+    "stripe_price_env": "STRIPE_PRICE_TOPUP_10",
 }
 
 _ENV_FIELDS = (
@@ -110,6 +147,8 @@ _ENV_FIELDS = (
     ("HDRIFT_ESCALATIONS_PERIOD", "hdrift_escalations_period", "str"),
     ("REQUEST_QUOTA", "request_quota", "optional_int"),
     ("ACCESS_MODE", "access_mode", "str"),
+    ("OVERAGE_USD", "overage_usd", "float"),
+    ("OVERAGE_STATE_STEPS", "overage_state_steps", "optional_int"),
 )
 
 
@@ -166,6 +205,41 @@ def is_unlimited_tier(tier: str | None, plan: str | None = None) -> bool:
     return normalize_tier(tier, plan) == "ENTERPRISE"
 
 
+def hosted_session_unlocked(
+    tier: str | None,
+    plan: str | None = None,
+    *,
+    credit_state_steps: int = 0,
+    credit_hdrift: int = 0,
+) -> bool:
+    """Paid tiers and an active credit-pack balance keep hosted session state."""
+    canonical = normalize_tier(tier, plan)
+    if canonical != "FREE":
+        return True
+    return int(credit_state_steps or 0) > 0 or int(credit_hdrift or 0) > 0
+
+
+def overage_billing_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    env = _env_map(environ)
+    if str(env.get("RESILEOS_PRO_OVERAGE_ENABLED", "")).strip().lower() in {"1", "true", "yes", "on"}:
+        return True
+    return bool(str(env.get("STRIPE_PRICE_PRO_OVERAGE", "")).strip())
+
+
+def checkout_plan(value: str | None) -> str | None:
+    raw = str(value or "").strip().lower().replace("-", "_")
+    if raw in CHECKOUT_PLANS:
+        return raw
+    return None
+
+
+def stripe_price_env(plan: str | None) -> str | None:
+    mapped = checkout_plan(plan)
+    if mapped is None:
+        return None
+    return STRIPE_PRICE_ENV.get(mapped)
+
+
 def load_tiers(environ: Mapping[str, str] | None = None) -> dict[str, dict[str, Any]]:
     """Return canonical tier records with environment overrides applied."""
     env = _env_map(environ)
@@ -190,6 +264,27 @@ def load_tiers(environ: Mapping[str, str] | None = None) -> dict[str, dict[str, 
                     record[key] = text
         out[name] = record
     return out
+
+
+def load_credit_pack(environ: Mapping[str, str] | None = None) -> dict[str, Any]:
+    env = _env_map(environ)
+    pack = deepcopy(CREDIT_PACK)
+    price = env.get("RESILEOS_CREDIT_PACK_PRICE_USD")
+    steps = env.get("RESILEOS_CREDIT_PACK_STATE_STEPS")
+    hdrift = env.get("RESILEOS_CREDIT_PACK_HDRIFT_ESCALATIONS")
+    if price is not None:
+        parsed = _parse_float(str(price).strip())
+        if parsed is not None:
+            pack["price_usd"] = parsed
+    if steps is not None:
+        parsed = _parse_optional_int(str(steps))
+        if parsed is not _SENTINEL and parsed is not None:
+            pack["state_steps"] = int(parsed)
+    if hdrift is not None:
+        parsed = _parse_optional_int(str(hdrift))
+        if parsed is not _SENTINEL and parsed is not None:
+            pack["hdrift_escalations"] = int(parsed)
+    return pack
 
 
 def tier_config(
@@ -221,3 +316,7 @@ def plan_request_quota(plan: str | None, environ: Mapping[str, str] | None = Non
 def default_snapshot() -> dict[str, dict[str, Any]]:
     """Placeholder defaults with no environment overrides. Used for JS parity."""
     return deepcopy(_DEFAULTS)
+
+
+def credit_pack_snapshot() -> dict[str, Any]:
+    return deepcopy(CREDIT_PACK)

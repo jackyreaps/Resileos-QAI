@@ -1,5 +1,5 @@
 // Central tier entitlements mirrored from src/resileos/config/tiers.py.
-// Placeholder prices and quotas for development; env vars override them.
+// A $10 credit pack is an add-on balance, not a fifth canonical tier.
 
 export const CANONICAL_TIERS = ["FREE", "PLUS", "PRO_API", "ENTERPRISE"];
 export const API_ENABLED_TIERS = new Set(["PRO_API", "ENTERPRISE"]);
@@ -22,9 +22,28 @@ export const LEGACY_TIER_MAP = {
   org: "ENTERPRISE",
 };
 
+export const CHECKOUT_PLANS = {
+  plus: "PLUS",
+  pro_api: "PRO_API",
+  topup_10: "TOPUP_10",
+  builder: "PRO_API",
+  founding_builder: "PRO_API",
+  team: "PRO_API",
+};
+
+export const STRIPE_PRICE_ENV = {
+  plus: "STRIPE_PRICE_PLUS",
+  pro_api: "STRIPE_PRICE_PRO_API",
+  topup_10: "STRIPE_PRICE_TOPUP_10",
+  pro_overage: "STRIPE_PRICE_PRO_OVERAGE",
+  builder: "STRIPE_PRICE_BUILDER",
+  founding_builder: "STRIPE_PRICE_FOUNDING_BUILDER",
+  team: "STRIPE_PRICE_TEAM",
+};
+
 const PLAN_REQUEST_QUOTA = {
   free: 5000,
-  plus: 15000,
+  plus: 20000,
   builder: 100000,
   founding_builder: 100000,
   team: 500000,
@@ -46,6 +65,7 @@ export const DEFAULT_TIERS = {
     hdrift_escalations: 15,
     hdrift_escalations_period: "day",
     request_quota: 5000,
+    memory_model: "ephemeral_session_rslz",
   },
   PLUS: {
     tier: "PLUS",
@@ -53,11 +73,12 @@ export const DEFAULT_TIERS = {
     price_usd: 20,
     price_period: "month",
     metered_overage: false,
-    state_steps: 15000,
+    state_steps: 20000,
     state_steps_period: "month",
-    hdrift_escalations: 500,
+    hdrift_escalations: 600,
     hdrift_escalations_period: "month",
-    request_quota: 15000,
+    request_quota: 20000,
+    memory_model: "hosted_multi_hub_rslz",
   },
   PRO_API: {
     tier: "PRO_API",
@@ -65,11 +86,14 @@ export const DEFAULT_TIERS = {
     price_usd: 79,
     price_period: "month",
     metered_overage: true,
+    overage_usd: 5,
+    overage_state_steps: 50000,
     state_steps: 100000,
     state_steps_period: "month",
     hdrift_escalations: 2500,
     hdrift_escalations_period: "month",
     request_quota: 100000,
+    memory_model: "server_persistent_rslz_api",
   },
   ENTERPRISE: {
     tier: "ENTERPRISE",
@@ -82,7 +106,21 @@ export const DEFAULT_TIERS = {
     hdrift_escalations: null,
     hdrift_escalations_period: "sla",
     request_quota: 0,
+    memory_model: "isolated_vault_zero_port",
   },
+};
+
+export const CREDIT_PACK = {
+  id: "TOPUP_10",
+  plan: "topup_10",
+  price_usd: 10,
+  price_period: "one_time",
+  state_steps: 25000,
+  hdrift_escalations: 500,
+  expires: false,
+  unlocks_hosted_session: true,
+  unlocks_api_key: false,
+  stripe_price_env: "STRIPE_PRICE_TOPUP_10",
 };
 
 const ENV_FIELDS = [
@@ -93,6 +131,8 @@ const ENV_FIELDS = [
   ["HDRIFT_ESCALATIONS_PERIOD", "hdrift_escalations_period", "str"],
   ["REQUEST_QUOTA", "request_quota", "optional_int"],
   ["ACCESS_MODE", "access_mode", "str"],
+  ["OVERAGE_USD", "overage_usd", "float"],
+  ["OVERAGE_STATE_STEPS", "overage_state_steps", "optional_int"],
 ];
 
 export function envName(tier, field) {
@@ -133,6 +173,28 @@ export function apiAccessAllowed(tier, plan) {
   return API_ENABLED_TIERS.has(normalizeTier(tier, plan));
 }
 
+export function hostedSessionUnlocked(tier, plan, credits = {}) {
+  const canonical = normalizeTier(tier, plan);
+  if (canonical !== "FREE") return true;
+  return Number(credits.state_steps || 0) > 0 || Number(credits.hdrift_escalations || 0) > 0;
+}
+
+export function overageBillingEnabled(env = {}) {
+  const flag = String((env && env.RESILEOS_PRO_OVERAGE_ENABLED) || "").trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(flag)) return true;
+  return Boolean(String((env && env.STRIPE_PRICE_PRO_OVERAGE) || "").trim());
+}
+
+export function checkoutPlan(value) {
+  const raw = String(value || "").trim().toLowerCase().replace(/-/g, "_");
+  return Object.hasOwn(CHECKOUT_PLANS, raw) ? raw : null;
+}
+
+export function stripePriceEnv(plan) {
+  const mapped = checkoutPlan(plan);
+  return mapped ? STRIPE_PRICE_ENV[mapped] : null;
+}
+
 export function loadTiers(env = {}) {
   const out = {};
   for (const name of CANONICAL_TIERS) {
@@ -154,6 +216,23 @@ export function loadTiers(env = {}) {
     out[name] = record;
   }
   return out;
+}
+
+export function loadCreditPack(env = {}) {
+  const pack = clone(CREDIT_PACK);
+  if (env && env.RESILEOS_CREDIT_PACK_PRICE_USD) {
+    const parsed = parseFloatField(env.RESILEOS_CREDIT_PACK_PRICE_USD);
+    if (parsed != null) pack.price_usd = parsed;
+  }
+  if (env && env.RESILEOS_CREDIT_PACK_STATE_STEPS) {
+    const parsed = parseOptionalInt(env.RESILEOS_CREDIT_PACK_STATE_STEPS);
+    if (parsed.ok && parsed.value != null) pack.state_steps = parsed.value;
+  }
+  if (env && env.RESILEOS_CREDIT_PACK_HDRIFT_ESCALATIONS) {
+    const parsed = parseOptionalInt(env.RESILEOS_CREDIT_PACK_HDRIFT_ESCALATIONS);
+    if (parsed.ok && parsed.value != null) pack.hdrift_escalations = parsed.value;
+  }
+  return pack;
 }
 
 export function tierConfig(tier, plan, env = {}) {

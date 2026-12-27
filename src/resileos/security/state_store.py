@@ -12,7 +12,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import Any, Mapping
 
-from resileos.config.tiers import normalize_tier
+from resileos.config.tiers import hosted_session_unlocked, normalize_tier
 from resileos.security.golden_rotation import prev_checkpoint_hash as hash_checkpoint
 from resileos.security.rslz_snapshot import (
     canonical_bytes,
@@ -68,7 +68,12 @@ class EphemeralStateStore:
         return float(self._clock())
 
     def _expired_locked(self, record: Mapping[str, Any], now: float) -> bool:
-        if normalize_tier(record.get("tier"), record.get("plan")) != "FREE":
+        if hosted_session_unlocked(
+            record.get("tier"),
+            record.get("plan"),
+            credit_state_steps=int(record.get("credit_state_steps") or 0),
+            credit_hdrift=int(record.get("credit_hdrift") or 0),
+        ):
             return False
         ttl = free_ttl_seconds()
         last = float(record.get("last_seen") or 0.0)
@@ -90,7 +95,16 @@ class EphemeralStateStore:
         _notify_session_evicted(gone)
         return gone
 
-    def _fresh_record(self, account_hash: str, tier: str, plan: str, now: float) -> dict[str, Any]:
+    def _fresh_record(
+        self,
+        account_hash: str,
+        tier: str,
+        plan: str,
+        now: float,
+        *,
+        credit_state_steps: int = 0,
+        credit_hdrift: int = 0,
+    ) -> dict[str, Any]:
         payload = default_payload()
         return {
             "account_hash": account_hash,
@@ -100,6 +114,8 @@ class EphemeralStateStore:
             "prev_checkpoint_hash": genesis_checkpoint_hash(),
             "last_seen": now,
             "created_at": now,
+            "credit_state_steps": int(credit_state_steps or 0),
+            "credit_hdrift": int(credit_hdrift or 0),
         }
 
     def get(
@@ -109,18 +125,29 @@ class EphemeralStateStore:
         tier: str = "FREE",
         plan: str = "free",
         touch: bool = True,
+        credit_state_steps: int = 0,
+        credit_hdrift: int = 0,
     ) -> dict[str, Any]:
         now = self._now()
         with self._lock:
             gone = self._evict_expired_locked(now)
             record = self._buffers.get(account_hash)
             if record is None:
-                record = self._fresh_record(account_hash, tier, plan, now)
+                record = self._fresh_record(
+                    account_hash,
+                    tier,
+                    plan,
+                    now,
+                    credit_state_steps=credit_state_steps,
+                    credit_hdrift=credit_hdrift,
+                )
                 self._buffers[account_hash] = record
             elif touch:
                 record["last_seen"] = now
                 record["tier"] = normalize_tier(tier, plan)
                 record["plan"] = plan
+                record["credit_state_steps"] = int(credit_state_steps or 0)
+                record["credit_hdrift"] = int(credit_hdrift or 0)
             snapshot = deepcopy(record)
         _notify_session_evicted(gone)
         return snapshot
@@ -133,13 +160,20 @@ class EphemeralStateStore:
         tier: str = "FREE",
         plan: str = "free",
         checkpoint_hash: str | None = None,
+        credit_state_steps: int = 0,
+        credit_hdrift: int = 0,
     ) -> dict[str, Any]:
         clean = validate_payload(payload)
         now = self._now()
         with self._lock:
             gone = self._evict_expired_locked(now)
             record = self._buffers.get(account_hash) or self._fresh_record(
-                account_hash, tier, plan, now
+                account_hash,
+                tier,
+                plan,
+                now,
+                credit_state_steps=credit_state_steps,
+                credit_hdrift=credit_hdrift,
             )
             previous = record.get("payload") or default_payload()
             record["payload"] = clean
@@ -150,6 +184,8 @@ class EphemeralStateStore:
             )
             record["tier"] = normalize_tier(tier, plan)
             record["plan"] = plan
+            record["credit_state_steps"] = int(credit_state_steps or 0)
+            record["credit_hdrift"] = int(credit_hdrift or 0)
             record["last_seen"] = now
             self._buffers[account_hash] = record
             snapshot = deepcopy(record)

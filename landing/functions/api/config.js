@@ -1,30 +1,38 @@
 import { json, apiBase } from "../_lib.js";
+import { publicCheckoutConfig } from "../_stripe.js";
+import { DEFAULT_TIERS, CREDIT_PACK } from "../_tiers.js";
 
 export async function onRequestGet({ env }) {
+  const billing = publicCheckoutConfig(env);
   return json({
     api_base_url: apiBase(env),
-    checkout_enabled: Boolean(env.STRIPE_SECRET_KEY),
+    checkout_enabled: billing.checkout_enabled,
     plans: {
-      free: { price_display: "$0", quota: 5000 },
-      builder: {
-        price_display: "$29/mo",
-        quota: 100000,
-        payment_link: env.STRIPE_PAYMENT_LINK_BUILDER || null,
+      ...billing.plans,
+      free: {
+        ...billing.plans.free,
+        state_steps: DEFAULT_TIERS.FREE.state_steps,
+        hdrift_escalations: DEFAULT_TIERS.FREE.hdrift_escalations,
       },
-      founding_builder: {
-        price_display: "$19/mo (12 months, cap 50)",
-        quota: 100000,
+      plus: {
+        ...billing.plans.plus,
+        state_steps: DEFAULT_TIERS.PLUS.state_steps,
+        hdrift_escalations: DEFAULT_TIERS.PLUS.hdrift_escalations,
       },
-      team: {
-        price_display: "$99/mo",
-        quota: 500000,
-        payment_link: env.STRIPE_PAYMENT_LINK_TEAM || null,
+      pro_api: {
+        ...billing.plans.pro_api,
+        state_steps: DEFAULT_TIERS.PRO_API.state_steps,
+        hdrift_escalations: DEFAULT_TIERS.PRO_API.hdrift_escalations,
       },
-      org: { price_display: "Custom", quota: 0 },
+      topup_10: {
+        ...billing.plans.topup_10,
+        state_steps: CREDIT_PACK.state_steps,
+        hdrift_escalations: CREDIT_PACK.hdrift_escalations,
+      },
     },
     demo_namespace: {
-      status: "coming_soon",
-      note: "A shared pre-seeded demo namespace is planned. It is not mounted on the API today.",
+      status: "live",
+      note: "Chat opens with a pre-seeded read-only demo hub.",
     },
     mouth_default: "off",
   });

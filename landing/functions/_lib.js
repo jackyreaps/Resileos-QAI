@@ -1,4 +1,4 @@
-import { planQuota } from "./_tiers.js";
+import { planQuota, stripePriceEnv } from "./_tiers.js";
 
 export const TIER_QUOTA = {
   free: planQuota("free"),
@@ -56,9 +56,5 @@ export function apiBase(env) {
 }
 
 export function priceEnvName(plan) {
-  return {
-    builder: "STRIPE_PRICE_BUILDER",
-    founding_builder: "STRIPE_PRICE_FOUNDING_BUILDER",
-    team: "STRIPE_PRICE_TEAM",
-  }[plan];
+  return stripePriceEnv(plan);
 }

@@ -38,7 +38,7 @@
 
   // Load public config (payment links, API base in code samples) only on
   // pages that show them, so other pages make no extra request.
-  const needsConfig = document.querySelector("#link-builder, #link-team, #code-learn, #code-query, #code-chain");
+  const needsConfig = document.querySelector("#link-builder, #link-team, #code-learn, #code-query, #code-chain, [data-checkout]");
   (needsConfig ? api("/api/config") : Promise.resolve(null))
     .then((r) => (r.ok ? r.json() : null))
     .then((cfg) => {
@@ -103,7 +103,7 @@
           checkoutMsg.textContent =
             typeof data.detail === "string"
               ? data.detail
-              : "Stripe not configured yet. See DEPLOY.md.";
+              : "Checkout is not configured in this preview.";
           checkoutMsg.className = "msg err";
           return;
         }

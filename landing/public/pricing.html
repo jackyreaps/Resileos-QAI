@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Pricing — Resileos AI</title>
-  <meta name="description" content="Free start, Builder $29/mo, Founding Builder $19/mo, Team $99/mo." />
+  <meta name="description" content="Free $0, Plus $20/mo, Pro API $79/mo, a $10 credit pack, and custom Enterprise. FREE and PLUS stay on the signed-in Chat session with downloadable .rslz memory." />
   <meta name="theme-color" content="#09090b" />
   <link rel="icon" href="/assets/gods/hermes.webp" />
   <link rel="stylesheet" href="/assets/fonts/fonts.css" />
@@ -30,12 +30,14 @@
 
   <main id="main">
     <header class="page-hero">
-      <p class="eyebrow">Hermes · Dispatch</p>
-      <h1>Start free. Pay for quota when the hub is yours.</h1>
-      <p class="lede">Prices from the packaging notes. Free is the funnel. Stripe checkout is for Builder and Team. A signed-in checkout attaches the plan to that account.</p>
+      <p class="eyebrow">Plans</p>
+      <h1>Start free in Chat. Pay when you want hosted memory or an API key.</h1>
+      <p class="lede">FREE and PLUS use the signed-in Chat session and downloadable <code>.rslz</code> memory. Programmatic <code>X-API-Key</code> access is for PRO_API and ENTERPRISE. A $10 credit pack adds quota and hosted session time. It does not unlock an API key.</p>
     </header>
     <nav class="page-jump" aria-label="On this page">
       <a href="#pricing">Plans</a>
+      <a href="#topup">Credit pack</a>
+      <a href="#economics">Cost floor</a>
       <a href="#start">Start free</a>
       <a href="#faq">Questions</a>
     </nav>
@@ -49,68 +51,103 @@
         <div>
           <p class="patron-kicker"><strong>Hermes</strong>, Paths and dispatch</p>
           <h2>Pricing</h2>
-          <p class="sub">Free to open <a href="/chat">chat</a>. Builder and Team use Stripe. Founding Builder is $19/mo for 12 months, cap 50, on the Builder seat limits.</p>
+          <p class="sub">Four core plans, plus a one-time credit pack. Checkout uses Stripe when the price IDs are set. Preview deploys keep the prices visible and show a clear message if checkout is not configured.</p>
         </div>
       </div>
       <div class="price-grid">
         <div class="price-card">
-          <span class="badge badge-ok">FUNNEL</span>
+          <span class="badge badge-ok">FREE · UI_ONLY</span>
           <h3>Free</h3>
           <div class="price">$0 <span>/ start</span></div>
           <ul>
-            <li>1 API key · 5,000 req/mo</li>
-            <li>Personal + world: hubs</li>
-            <li>Structured mouth only</li>
-            <li>Chat at /chat + API</li>
+            <li>Signed-in Chat session</li>
+            <li>Ephemeral session + downloadable <code>.rslz</code></li>
+            <li>500 state_steps / day</li>
+            <li>15 hdrift_escalations / day</li>
+            <li>No programmatic <code>X-API-Key</code></li>
           </ul>
           <a class="btn btn-primary btn-block" href="/chat">Open chat</a>
-          <a class="btn btn-ghost btn-block" href="/login?next=/account">Sign in for a free key</a>
+          <a class="btn btn-ghost btn-block" href="/login?next=/account">Sign in</a>
         </div>
         <div class="price-card featured">
-          <span class="badge">BUILDER · PRO TIER</span>
-          <h3>Builder</h3>
-          <div class="price">$29 <span>/ mo</span></div>
+          <span class="badge">PLUS · UI_ONLY</span>
+          <h3>Plus</h3>
+          <div class="price">$20 <span>/ mo</span></div>
           <ul>
-            <li>3 keys · 100,000 req/mo</li>
-            <li>Overage $0.50 / 10k</li>
-            <li>Shared worlds · durable volume</li>
-            <li>+ small RAG mouth budget</li>
+            <li>Signed-in Chat session</li>
+            <li>Multi-hub hosted memory + <code>.rslz</code> snapshots</li>
+            <li>20,000 state_steps / mo</li>
+            <li>600 hdrift_escalations / mo</li>
+            <li>No programmatic <code>X-API-Key</code></li>
           </ul>
-          <p class="soon-note">Founding Builder: $19/mo · 12 months · cap 50</p>
-          <button class="btn btn-primary btn-block" type="button" data-checkout="builder">Checkout with Stripe</button>
-          <a class="micro link-fallback" id="link-builder" href="#" hidden>Or open Payment Link</a>
+          <button class="btn btn-primary btn-block" type="button" data-checkout="plus">Checkout with Stripe</button>
         </div>
         <div class="price-card">
-          <span class="badge">TEAM</span>
-          <h3>Team</h3>
-          <div class="price">$99 <span>/ mo</span></div>
+          <span class="badge">PRO_API</span>
+          <h3>Pro API</h3>
+          <div class="price">$79 <span>/ mo</span></div>
           <ul>
-            <li>10 keys · 500,000 req/mo</li>
-            <li>Overage $0.40 / 10k</li>
-            <li>Multi-guild seats*</li>
-            <li>Priority email · 99.5% target†</li>
+            <li>Chat plus <code>X-API-Key</code></li>
+            <li>Server-side persistent state + programmatic <code>.rslz</code> API</li>
+            <li>PacketSecurityMiddleware binary packets</li>
+            <li>100,000 state_steps / mo</li>
+            <li>2,500 hdrift_escalations / mo</li>
+            <li>$5 per +50,000 state_steps overage</li>
           </ul>
-          <button class="btn btn-ghost btn-block" type="button" data-checkout="team">Checkout with Stripe</button>
-          <a class="micro link-fallback" id="link-team" href="#" hidden>Or open Payment Link</a>
+          <button class="btn btn-primary btn-block" type="button" data-checkout="pro_api">Checkout with Stripe</button>
         </div>
         <div class="price-card">
           <span class="badge badge-muted">ENTERPRISE</span>
-          <h3>Org</h3>
+          <h3>Enterprise</h3>
           <div class="price">Custom</div>
           <ul>
-            <li>Custom keys &amp; quota</li>
-            <li>Dedicated / multi-region</li>
-            <li>BYO mouth key</li>
-            <li>Slack / contract</li>
+            <li>API + private tunnel</li>
+            <li>Isolated state vaults</li>
+            <li>Zero-port deployment</li>
+            <li>Custom reserved capacity + SLA</li>
           </ul>
-          <a class="btn btn-ghost btn-block" href="mailto:hello@resileos.dev?subject=Resileos%20Org">Contact sales</a>
+          <a class="btn btn-ghost btn-block" href="mailto:hello@resileos.dev?subject=Resileos%20Enterprise">Contact sales</a>
+        </div>
+      </div>
+      <div class="price-grid price-grid-pack" id="topup">
+        <div class="price-card">
+          <span class="badge">PAY AS YOU GO</span>
+          <h3>$10 credit pack</h3>
+          <div class="price">$10 <span>/ one-time</span></div>
+          <ul>
+            <li>25,000 state_steps + 500 hdrift_escalations</li>
+            <li>Non-expiring credit balance</li>
+            <li>Unlocks hosted session while credit remains</li>
+            <li>UI or PRO_API add-on</li>
+            <li>Does not unlock <code>X-API-Key</code> on FREE or PLUS</li>
+          </ul>
+          <button class="btn btn-ghost btn-block" type="button" data-checkout="topup_10">Buy credit pack</button>
         </div>
       </div>
       <p class="micro note">
-        * Guild/world routes not mounted on hosted API yet. † Internal target, not an SLA.
-        Key map: Free→<code>free</code>/5000 · Builder/Team→<code>pro</code> · Org→<code>enterprise</code>.
+        FREE and PLUS stay on the browser session. PRO_API and ENTERPRISE can mint a programmatic key.
+        Included quotas are enforced in process. Exhausted quota uses an active credit pack first, then PRO_API overage when that price is configured, otherwise HTTP 429.
       </p>
       <div class="msg note" id="checkout-msg" aria-live="polite"></div>
+    </section>
+
+    <section class="alt" id="economics">
+      <div class="inner">
+        <h2>Measured unit-economics floor</h2>
+        <p class="sub">One run on 2026-12-26, Linux x86_64, Python 3.12.3, 4 CPUs, 64-byte payloads. This is a hardware cost floor for the measured primitives, not a hosted-API quote. Full tables live on <a href="/how-it-works#economics">How It Works</a>.</p>
+        <div class="grid">
+          <article class="card">
+            <span class="badge badge-ok">N = 1,000,000</span>
+            <h3>Memory and time</h3>
+            <p>Process RSS settled at 41,226,240 bytes. Summing the six measured primitive latencies is about 0.24 ms per serial pass of Golden Spiral rotation, LALS/ZRC mask and unmask, ChaCha20-Poly1305 seal and open, and <code>verify_svm_commitment</code>.</p>
+          </article>
+          <article class="card">
+            <span class="badge badge-ok">LABELED PRICE</span>
+            <h3>Dollar floor</h3>
+            <p>Using the labeled public list price of $0.17/hour for AWS <code>c6i.xlarge</code>, summing all six primitives is $0.01124910 per million operations. These floors omit storage, egress, and support.</p>
+          </article>
+        </div>
+      </div>
     </section>
 
     <section class="alt" id="start">
@@ -119,16 +156,16 @@
           <div>
             <h2 class="start-title">Three steps — free</h2>
             <div class="steps">
-              <div class="step"><div><h3>Sign in</h3><p>Email link. The free key stays on the account. Chat sends it for you.</p></div></div>
-              <div class="step"><div><h3>Learn into your hub</h3><p>Chat, or <code>POST /learn</code>. Prefix <code>user:</code> / <code>world:</code> for owned memory.</p></div></div>
+              <div class="step"><div><h3>Sign in</h3><p>Email link. Chat uses the signed-in session. FREE and PLUS do not need an API key.</p></div></div>
+              <div class="step"><div><h3>Learn into your hub</h3><p>Chat, or download a <code>.rslz</code> snapshot and load it back after sign-in.</p></div></div>
               <div class="step"><div><h3>Ask · derive · abstain</h3><p>Known → the object. Chain → path. Unknown → empty.</p></div></div>
             </div>
           </div>
           <div class="card">
             <span class="badge badge-ok">FREE · NO CARD</span>
-            <h3>Create a free key</h3>
-            <p>One free key per account. It is not shown here. Chat uses it after you sign in.</p>
-            <a class="btn btn-primary btn-block" href="/login?next=/account">Sign in</a>
+            <h3>Open Chat</h3>
+            <p>Start on the free session. Sign in to save conversations and download your own <code>.rslz</code> memory.</p>
+            <a class="btn btn-primary btn-block" href="/login?next=/chat">Sign in</a>
             <p class="micro note">Self-hosting can still run <code>python scripts/issue_free_key.py</code> and put the hash in the API key file.</p>
           </div>
         </div>
@@ -142,12 +179,16 @@
         <p>No. Open <a href="/chat">/chat</a>. Signed-out use is a short per-network daily trial. Sign in with your email to save conversations.</p>
       </details>
       <details>
-        <summary>How do free keys work?</summary>
-        <p>Sign in and create the free key on Account. Direct API use can reveal that key once after another email confirmation. <code>scripts/issue_free_key.py</code> is the self-hosted path.</p>
+        <summary>Who can use an API key?</summary>
+        <p>PRO_API and ENTERPRISE. FREE and PLUS stay on the signed-in Chat session, including after a $10 credit pack. Direct API use still sends <code>X-API-Key</code> only on those paid API plans.</p>
       </details>
       <details>
-        <summary>What is Founding Builder?</summary>
-        <p>$19/mo, locked for 12 months, capped at 50. Same Builder seat shape: 3 keys and 100,000 requests a month. It does not auto-renew at the founding rate.</p>
+        <summary>What does the $10 credit pack do?</summary>
+        <p>It adds 25,000 state_steps and 500 hdrift_escalations to a non-expiring balance. While credit remains, a FREE account can keep a hosted session. The pack does not change the account into PRO_API and does not mint an API key.</p>
+      </details>
+      <details>
+        <summary>What happens when PRO_API quota runs out?</summary>
+        <p>Active credit-pack balance is used first. If PRO_API overage billing is configured, extra state_steps are metered at $5 per +50,000. Otherwise the API returns HTTP 429 until the month resets.</p>
       </details>
     </section>
   </main>

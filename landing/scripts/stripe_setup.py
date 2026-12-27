@@ -3,12 +3,10 @@
 
 Reads STRIPE_SECRET_KEY from the environment. Use a test-mode secret for local
 runs. Creates:
-  Builder           $29/mo   → STRIPE_PRICE_BUILDER
-  Founding Builder  $19/mo   → STRIPE_PRICE_FOUNDING_BUILDER
-  Team              $99/mo   → STRIPE_PRICE_TEAM
-
-Prices match docs/marketing/pricing.md. Idempotent via metadata lookup
-(resileos_plan = builder|founding_builder|team).
+  Plus            $20/mo              → STRIPE_PRICE_PLUS
+  Pro API         $79/mo              → STRIPE_PRICE_PRO_API
+  Credit pack     $10 one-time        → STRIPE_PRICE_TOPUP_10
+  Pro overage     $5 / 50k steps      → STRIPE_PRICE_PRO_OVERAGE (optional)
 
 Usage:
   export STRIPE_SECRET_KEY
@@ -23,28 +21,40 @@ import sys
 
 PLANS = [
     {
-        "plan": "builder",
-        "name": "Resileos Builder",
-        "description": "Builder tier — 100k requests/mo, 3 API keys (pricing.md)",
-        "unit_amount": 2900,
-        "env": "STRIPE_PRICE_BUILDER",
-        "product_meta": {"resileos_product": "builder_monthly"},
+        "plan": "plus",
+        "name": "Resileos Plus",
+        "description": "Plus UI_ONLY — hosted memory, 20,000 state_steps/mo",
+        "unit_amount": 2000,
+        "env": "STRIPE_PRICE_PLUS",
+        "recurring": {"interval": "month"},
+        "product_meta": {"resileos_product": "plus_monthly"},
     },
     {
-        "plan": "founding_builder",
-        "name": "Resileos Founding Builder",
-        "description": "Founding Builder — $19/mo locked 12 months, cap 50 (pricing.md §4)",
-        "unit_amount": 1900,
-        "env": "STRIPE_PRICE_FOUNDING_BUILDER",
-        "product_meta": {"resileos_product": "founding_builder_monthly"},
+        "plan": "pro_api",
+        "name": "Resileos Pro API",
+        "description": "Pro API — X-API-Key, 100,000 state_steps/mo",
+        "unit_amount": 7900,
+        "env": "STRIPE_PRICE_PRO_API",
+        "recurring": {"interval": "month"},
+        "product_meta": {"resileos_product": "pro_api_monthly"},
     },
     {
-        "plan": "team",
-        "name": "Resileos Team",
-        "description": "Team tier — 500k requests/mo, 10 API keys (pricing.md)",
-        "unit_amount": 9900,
-        "env": "STRIPE_PRICE_TEAM",
-        "product_meta": {"resileos_product": "team_monthly"},
+        "plan": "topup_10",
+        "name": "Resileos $10 credit pack",
+        "description": "One-time pack — 25,000 state_steps + 500 hdrift_escalations",
+        "unit_amount": 1000,
+        "env": "STRIPE_PRICE_TOPUP_10",
+        "recurring": None,
+        "product_meta": {"resileos_product": "topup_10"},
+    },
+    {
+        "plan": "pro_overage",
+        "name": "Resileos Pro API overage",
+        "description": "Metered $5 per 50,000 extra state_steps",
+        "unit_amount": 500,
+        "env": "STRIPE_PRICE_PRO_OVERAGE",
+        "recurring": {"interval": "month", "usage_type": "metered"},
+        "product_meta": {"resileos_product": "pro_overage"},
     },
 ]
 
@@ -61,12 +71,10 @@ def main() -> int:
         return 1
 
     stripe.api_key = key
-    # Test-mode secret keys carry a "test" marker in the prefix. Live keys do not.
     mode = "TEST" if "test" in key[:12] else "LIVE"
     print(f"# Stripe mode: {mode}")
     print("# Paste into .env:\n")
 
-    # Index existing products by metadata
     existing_products: dict[str, str] = {}
     for prod in stripe.Product.list(limit=100).auto_paging_iter():
         meta = prod.get("metadata") or {}
@@ -80,7 +88,7 @@ def main() -> int:
     for price in stripe.Price.list(limit=100, active=True).auto_paging_iter():
         meta = price.get("metadata") or {}
         plan = meta.get("resileos_plan")
-        if plan and price.get("recurring", {}).get("interval") == "month":
+        if plan:
             existing_prices[plan] = price["id"]
 
     lines = []
@@ -92,7 +100,8 @@ def main() -> int:
         else:
             product_id = existing_products.get(plan)
             if not product_id:
-                product = stripe.Product.create(tax_code="txcd_10103001", 
+                product = stripe.Product.create(
+                    tax_code="txcd_10103001",
                     name=spec["name"],
                     description=spec["description"],
                     metadata={
@@ -104,13 +113,15 @@ def main() -> int:
                 print(f"# created product {plan}: {product_id}")
             else:
                 print(f"# reused product {plan}: {product_id}")
-            price = stripe.Price.create(
-                product=product_id,
-                unit_amount=spec["unit_amount"],
-                currency="usd",
-                recurring={"interval": "month"},
-                metadata={"resileos_plan": plan},
-            )
+            kwargs = {
+                "product": product_id,
+                "unit_amount": spec["unit_amount"],
+                "currency": "usd",
+                "metadata": {"resileos_plan": plan},
+            }
+            if spec["recurring"]:
+                kwargs["recurring"] = spec["recurring"]
+            price = stripe.Price.create(**kwargs)
             price_id = price["id"]
             print(f"# created price {plan}: {price_id}")
         lines.append(f"{spec['env']}={price_id}")

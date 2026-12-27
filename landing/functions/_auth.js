@@ -13,6 +13,7 @@ import {
   accountApiAllowed,
   apiAccessAllowed,
   normalizeTier,
+  overageBillingEnabled,
   planQuota,
   upgradeResponse,
 } from "./_tiers.js";
@@ -323,7 +324,7 @@ export async function loadAccount(kv, email) {
   }
 }
 
-async function saveAccount(kv, account) {
+export async function saveAccount(kv, account) {
   await kv.put(accountStorageKey(account.email), JSON.stringify(account));
 }
 
@@ -705,14 +706,30 @@ export async function accountId(email) {
  * - account: id + the key digests it has used (for the one-time move of
  *   key-hash records), and
  * - admin: only for ADMIN_EMAILS sessions, bound to method + path. */
-export async function accountHeaders(secret, { email, digests, admin, method, path, ts }) {
+export async function accountHeaders(secret, { email, digests, admin, method, path, ts, account, env }) {
   const id = await accountId(email);
   const legacy = [...new Set((digests || []).filter((d) => /^[a-f0-9]{64}$/.test(String(d))))].slice(0, 10).join(",");
+  const rec = account || {};
+  const tier = normalizeTier(rec.tier, rec.plan);
+  const plan = String(rec.plan || "free");
+  const credits = rec.credits || {};
+  const steps = String(Math.max(Number(credits.state_steps || rec.credit_state_steps || 0), 0));
+  const hdrift = String(Math.max(Number(credits.hdrift_escalations || rec.credit_hdrift || 0), 0));
+  const overage = overageBillingEnabled(env || {}) && tier === "PRO_API" ? "1" : "0";
   const out = {
     "X-Resileos-Account": id,
     "X-Resileos-Account-Ts": String(ts),
     "X-Resileos-Account-Legacy": legacy,
     "X-Resileos-Account-Proof": await hmacHex(secret, `account\n${id}\n${ts}\n${legacy}`),
+    "X-Resileos-Tier": tier,
+    "X-Resileos-Plan": plan,
+    "X-Resileos-Credit-Steps": steps,
+    "X-Resileos-Credit-Hdrift": hdrift,
+    "X-Resileos-Overage": overage,
+    "X-Resileos-Entitlement-Proof": await hmacHex(
+      secret,
+      `entitlement\n${id}\n${ts}\n${tier}\n${plan}\n${steps}\n${hdrift}\n${overage}`
+    ),
   };
   if (admin) {
     out["X-Resileos-Admin"] = id;
@@ -900,6 +917,8 @@ async function evictSessionState({ env, session, now, fetchImpl }) {
       method: "POST",
       path: "/state/logout",
       ts: Math.floor(now / 1000),
+      account: session.account,
+      env,
     });
     Object.assign(headers, stamped);
     await fetchImpl(`${apiBase(env).replace(/\/$/, "")}/state/logout`, { method: "POST", headers });
@@ -938,6 +957,8 @@ export function publicAccount(session, now) {
     reveal_ready: (session.record.reveal_until || 0) > now,
     reset_ready: (session.record.reset_until || 0) > now,
     api_access: accountApiAllowed(account),
+    credits: account.credits || { state_steps: 0, hdrift_escalations: 0 },
+    hosted_session: Boolean(account.hosted_session) || normalizeTier(account.tier, account.plan) !== "FREE",
   };
 }
 
@@ -966,6 +987,8 @@ export async function handleMe({ request, env, now, fetchImpl }) {
           method: "GET",
           path: "/usage",
           ts: Math.floor(clock / 1000),
+          account: session.account,
+          env,
         });
         Object.assign(usageHeaders, stamped);
       }
@@ -1160,6 +1183,8 @@ export async function handleProxy({ request, env, params, fetchImpl, now }) {
         method,
         path: "/" + parts.join("/"),
         ts: Math.floor(clock / 1000),
+        account: session.account,
+        env,
       });
       for (const [name, value] of Object.entries(stamped)) headers.set(name, value);
     }

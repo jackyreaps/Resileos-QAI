@@ -1,5 +1,7 @@
 import { detail, json, priceEnvName, siteUrl } from "../_lib.js";
 import { readSession } from "../_auth.js";
+import { checkoutMode, checkoutUnavailable } from "../_stripe.js";
+import { checkoutPlan } from "../_tiers.js";
 
 function requestOrigin(request, env) {
   const fallback = siteUrl(env).replace(/\/$/, "") || "https://resileosai.fun";
@@ -44,28 +46,26 @@ function successTarget(request, env) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env.STRIPE_SECRET_KEY) {
-    return detail(
-      "Stripe is not configured. Set STRIPE_SECRET_KEY, or use a Payment Link from /api/config.",
-      503
-    );
-  }
   let body = {};
   try {
     body = await request.json();
   } catch {
     return detail("Invalid JSON body", 400);
   }
-  const plan = body.plan;
+  const plan = checkoutPlan(body.plan);
+  const unavailable = checkoutUnavailable(env, body.plan);
+  if (unavailable) {
+    const status = plan ? 503 : 400;
+    return detail(unavailable, status);
+  }
   const priceKey = priceEnvName(plan);
-  if (!priceKey) return detail("plan must be builder, founding_builder, or team", 400);
   const priceId = env[priceKey];
-  if (!priceId) return detail(`Missing ${priceKey}. Create the Stripe Price and set the env var.`, 503);
+  const mode = checkoutMode(plan);
 
   const success = successTarget(request, env);
-  const cancel = env.STRIPE_CANCEL_URL || `${requestOrigin(request, env)}/#pricing`;
+  const cancel = env.STRIPE_CANCEL_URL || `${requestOrigin(request, env)}/pricing`;
   const params = new URLSearchParams();
-  params.set("mode", "subscription");
+  params.set("mode", mode);
   params.set("line_items[0][price]", priceId);
   params.set("line_items[0][quantity]", "1");
   params.set("success_url", `${success}${success.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`);
@@ -79,17 +79,21 @@ export async function onRequestPost({ request, env }) {
   if (customerEmail) params.set("customer_email", customerEmail);
   if (accountEmail) params.set("metadata[account_email]", accountEmail);
 
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: params,
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    return detail(typeof data.error?.message === "string" ? data.error.message : "Stripe error", 502);
+  try {
+    const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return detail(typeof data.error?.message === "string" ? data.error.message : "Stripe error", 502);
+    }
+    return json({ id: data.id, url: data.url });
+  } catch {
+    return detail("Could not reach Stripe Checkout.", 503);
   }
-  return json({ id: data.id, url: data.url });
 }

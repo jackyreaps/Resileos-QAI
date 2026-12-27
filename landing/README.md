@@ -73,17 +73,18 @@ Export these before starting the server:
 - `FREE_KEY_RATE_PER_HOUR` — optional, default 5
 - `STRIPE_SECRET_KEY` — test-mode secret from the Stripe dashboard
 - `STRIPE_WEBHOOK_SECRET` — signing secret for the local webhook forwarder
-- `STRIPE_PRICE_BUILDER`
-- `STRIPE_PRICE_FOUNDING_BUILDER`
-- `STRIPE_PRICE_TEAM`
+- `STRIPE_PRICE_PLUS`
+- `STRIPE_PRICE_PRO_API`
+- `STRIPE_PRICE_TOPUP_10`
+- `STRIPE_PRICE_PRO_OVERAGE` — optional metered overage price
 - `STRIPE_SUCCESS_URL` — optional, defaults from `RESILEOS_SITE_URL`
 - `STRIPE_CANCEL_URL` — optional, defaults from `RESILEOS_SITE_URL`
 - `STRIPE_PAYMENT_LINK_BUILDER` — optional Payment Link fallback
 - `STRIPE_PAYMENT_LINK_TEAM` — optional Payment Link fallback
 
 `scripts/stripe_setup.py` reads `STRIPE_SECRET_KEY` and prints
-`STRIPE_PRICE_BUILDER`, `STRIPE_PRICE_FOUNDING_BUILDER`, and
-`STRIPE_PRICE_TEAM`. It does not write an env file. Run it only with a
+`STRIPE_PRICE_PLUS`, `STRIPE_PRICE_PRO_API`, `STRIPE_PRICE_TOPUP_10`,
+and optional `STRIPE_PRICE_PRO_OVERAGE`. It does not write an env file. Run it only with a
 test-mode key when you are working locally.
 
 ```bash
