@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Pricing — Resileos AI</title>
   <meta name="description" content="Free $0, Plus $20/mo, Pro API $79/mo, a $5 credit pack, and custom Enterprise. FREE and PLUS stay on the signed-in Chat session with downloadable .rslz memory." />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#090B10" />
   <link rel="icon" href="/assets/gods/hermes.webp" />
   <link rel="stylesheet" href="/assets/fonts/fonts.css" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/theme.css" />
   <link rel="stylesheet" href="/assets/ui-kit.css" />
 </head>
 <body>
@@ -70,6 +71,7 @@
           <a class="btn btn-ghost btn-block" href="/login?next=/account">Sign in</a>
         </div>
         <div class="price-card featured">
+          <span class="popular-badge">Most Popular</span>
           <span class="badge">PLUS · UI_ONLY</span>
           <h3>Plus</h3>
           <div class="price">$20 <span>/ mo</span></div>
@@ -109,19 +111,14 @@
           <a class="btn btn-ghost btn-block" href="mailto:hello@resileos.dev?subject=Resileos%20Enterprise">Contact sales</a>
         </div>
       </div>
-      <div class="price-grid price-grid-pack" id="topup">
-        <div class="price-card">
-          <span class="badge">PAY AS YOU GO</span>
-          <h3>$5 credit pack</h3>
-          <div class="price">$5 <span>/ one-time</span></div>
-          <ul>
-            <li>10,000 state_steps + 250 hdrift_escalations</li>
-            <li>Non-expiring credit balance</li>
-            <li>Unlocks hosted session while credit remains</li>
-            <li>UI or PRO_API add-on</li>
-            <li>Does not unlock <code>X-API-Key</code> on FREE or PLUS</li>
-          </ul>
-          <button class="btn btn-ghost btn-block" type="button" data-checkout="topup_5">Buy credit pack</button>
+      <div class="price-grid-pack" id="topup">
+        <div class="topup-bar">
+          <div>
+            <span class="topup-kicker">Quick Top-Up</span>
+            <h3>$5 credit pack</h3>
+            <p>$5 / one-time · 10,000 state_steps + 250 hdrift_escalations. Non-expiring credit balance. Does not unlock <code>X-API-Key</code> on FREE or PLUS.</p>
+          </div>
+          <button class="btn btn-primary" type="button" data-checkout="topup_5">Buy credit pack</button>
         </div>
       </div>
       <p class="micro note">

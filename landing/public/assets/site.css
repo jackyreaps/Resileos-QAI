@@ -3,26 +3,31 @@
    spacing and showcase cards. Chat and Studio inherit these tokens. */
 
 :root {
-  --bg: #09090b;
-  --bg-elev: #111113;
-  --surface: #161618;
-  --card: #18181b;
-  --card-hover: #1f1f23;
+  --bg: #090B10;
+  --bg-elev: #10141c;
+  --surface: #141922;
+  --card: rgba(255, 255, 255, 0.03);
+  --card-hover: rgba(255, 255, 255, 0.055);
   --border: rgba(255, 255, 255, 0.08);
   --border-soft: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #fafafa;
-  --muted: #a1a1aa;
-  --faint: #71717a;
-  --accent: #fafafa;
-  --accent-fg: #09090b;
-  --brand: #93c5fd;
-  --brand-strong: #60a5fa;
-  --accent-2: #a5b4fc;
-  --accent-glow: rgba(147, 197, 253, 0.22);
-  --ok: #4ade80;
-  --warn: #fbbf24;
+  --text: #f4f1ea;
+  --muted: #a8b0bd;
+  --faint: #7b8494;
+  --accent: #f4f1ea;
+  --accent-fg: #090B10;
+  --brand: #D4A359;
+  --brand-strong: #e0b56e;
+  --accent-2: #2DD4BF;
+  --accent-glow: rgba(212, 163, 89, 0.22);
+  --ok: #34d399;
+  --warn: #f5b942;
   --danger: #fb7185;
+  --bronze: #D4A359;
+  --cyan: #2DD4BF;
+  --obsidian: #090B10;
+  --glass: rgba(255, 255, 255, 0.03);
+  --specular: rgba(255, 255, 255, 0.14);
   --radius: 12px;
   --radius-lg: 18px;
   --font-display: "Instrument Serif", "Iowan Old Style", Palatino, Georgia, serif;
@@ -52,8 +57,9 @@ body::before {
   content: "";
   position: fixed; inset: 0; pointer-events: none; z-index: -1;
   background:
-    radial-gradient(900px 420px at 50% -12%, rgba(255, 255, 255, 0.05), transparent 58%),
-    radial-gradient(700px 380px at 100% 0%, rgba(96, 165, 250, 0.06), transparent 52%);
+    radial-gradient(920px 460px at 18% -8%, rgba(212, 163, 89, 0.16), transparent 58%),
+    radial-gradient(760px 420px at 92% 4%, rgba(45, 212, 191, 0.12), transparent 54%),
+    radial-gradient(640px 380px at 50% 100%, rgba(212, 163, 89, 0.05), transparent 60%);
 }
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
