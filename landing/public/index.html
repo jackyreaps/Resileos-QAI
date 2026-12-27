@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Resileos AI — Remembers exactly. Grows with your hub.</title>
-  <meta name="description" content="Resileos AI remembers exactly, grows with your hub, and does not make things up. Titanos stores facts, derives from those facts, and abstains when it does not know." />
+  <title>Resileos AI — Stores, derives, abstains</title>
+  <meta name="description" content="Resileos AI stores the facts you save, derives from those facts, and abstains when it does not know. Try the live demo in Chat, then keep portable .rslz memory." />
   <meta name="theme-color" content="#09090b" />
   <link rel="icon" href="/assets/gods/hermes.webp" />
   <link rel="stylesheet" href="/assets/fonts/fonts.css" />
@@ -27,8 +27,12 @@
         kin: "/kin#kin",
         studio: "/kin#studio",
         pantheon: "/kin#pantheon",
+        patrons: "/kin",
         quickstart: "/how-it-works#quickstart",
-        faq: "/how-it-works#faq"
+        faq: "/how-it-works#faq",
+        rslz: "/how-it-works#rslz",
+        security: "/how-it-works#security",
+        economics: "/how-it-works#economics"
       };
       var id = (location.hash || "").slice(1);
       if (routes[id]) location.replace(routes[id]);
@@ -44,232 +48,154 @@
         <span></span><span></span><span></span>
       </button>
       <div class="nav-links" id="nav-menu">
-        <a class="nav-cta" href="/chat">Chat</a>
-        <a href="/studio">Studio</a>
+        <a class="nav-cta" href="/chat">Try Chat</a>
+        <a href="/how-it-works">How It Works</a>
         <a href="/pricing">Pricing</a>
-        <a href="/login">Sign in</a>
+        <a href="/login">Sign In</a>
       </div>
     </div>
   </nav>
 
   <main id="main">
-    <header class="hero" id="top">
+    <header class="hero hero-product" id="top">
       <div class="hero-copy">
         <div class="eyebrow">Resileos AI · Stores · Derives · Abstains</div>
-        <h1>Remembers exactly.<br><span class="line2">Grows with your hub.</span></h1>
+        <h1>Ask from saved facts.<br><span class="line2">Leave the unknown empty.</span></h1>
         <p class="lede">
-          Resileos AI keeps the facts you store, derives only from those facts, and abstains when it does not know.
-          <strong>It does not make things up.</strong> Titanos is the engine over the deterministic residual core: it stores a fact, follows a stored path, or leaves an unknown empty.
+          Resileos keeps the facts you store, derives only from those facts, and abstains when it does not know.
+          <strong>It does not make things up.</strong> Open Chat to try a pre-seeded demo hub with starter prompts, then keep portable <code>.rslz</code> memory.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="/chat">Open chat</a>
-          <a class="btn btn-ghost" href="/how-it-works">How it works</a>
-          <a class="btn btn-ghost" href="/studio">Open Studio</a>
+          <a class="btn btn-primary" href="/chat">Try Live Demo</a>
         </div>
-        <p class="micro">Signed-out chat is a short per-network daily trial. Sign in with your email to save conversations to your account.</p>
-        <aside class="panel" aria-label="Illustrative trace">
-          <div class="tag">ILLUSTRATIVE TRACE · TITANOS</div>
-          <div class="row m"># Store</div>
-          <div class="row">learn Zeus domain sky</div>
-          <div class="row k">→ ACCEPTED · sky</div>
-          <br />
-          <div class="row m"># Derive</div>
-          <div class="row">chain Zeus → parent_of → domain</div>
-          <div class="row k">→ ACCEPTED · wisdom · path</div>
-          <br />
-          <div class="row m"># Abstain</div>
-          <div class="row">Zeus ssn</div>
-          <div class="row c">→ ABSTAINED · empty</div>
-        </aside>
+        <p class="micro">Signed-out Chat is a short per-network daily trial. The sample questions read a read-only demo hub. Sign in to save conversations and download your own <code>.rslz</code> memory.</p>
       </div>
-      <figure class="hero-figure img-hover">
-        <!-- video-hook: the loop is a light sweep on the still, site craft only.
-             When a real short clip exists, set data-video-src on this figure.
-             site.js mounts a video only if that URL returns video/*. Do not ship a placeholder. -->
-        <img src="/assets/gods/zeus.webp" width="864" height="1152" alt="AI-generated portrait of Zeus Ammon, from a Metropolitan Museum sculpture reference" fetchpriority="high" />
-        <img class="hero-motion" data-src="/assets/motion/zeus-light.webp" alt="" aria-hidden="true" />
-      </figure>
+      <div class="hero-diagrams" aria-label="How Resileos handles a fact and a memory snapshot">
+        <figure class="flow-card">
+          <figcaption>Store → Derive → Abstain</figcaption>
+          <svg class="flow-svg" viewBox="0 0 420 168" role="img" aria-labelledby="flow-title flow-desc">
+            <title id="flow-title">Store, derive, then abstain</title>
+            <desc id="flow-desc">A fact is stored, a stored path is followed, and an unknown stays empty.</desc>
+            <rect x="8" y="28" width="118" height="112" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
+            <text x="67" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">1 · Store</text>
+            <text x="67" y="88" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Save a fact</text>
+            <text x="67" y="110" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Same fact out</text>
+            <path d="M132 84 H156" stroke="#93c5fd" stroke-width="2" marker-end="url(#arrow)"/>
+            <rect x="160" y="28" width="118" height="112" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
+            <text x="219" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">2 · Derive</text>
+            <text x="219" y="88" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Follow a path</text>
+            <text x="219" y="110" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">From stored facts</text>
+            <path d="M284 84 H308" stroke="#93c5fd" stroke-width="2"/>
+            <rect x="312" y="28" width="100" height="112" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
+            <text x="362" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">3 · Abstain</text>
+            <text x="362" y="88" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Unknown</text>
+            <text x="362" y="110" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Stays empty</text>
+          </svg>
+        </figure>
+        <figure class="flow-card">
+          <figcaption>Portable .rslz memory</figcaption>
+          <svg class="flow-svg" viewBox="0 0 420 148" role="img" aria-labelledby="rslz-title rslz-desc">
+            <title id="rslz-title">Export and load a .rslz snapshot</title>
+            <desc id="rslz-desc">Chat can export a signed .rslz snapshot and load it back after sign-in.</desc>
+            <rect x="16" y="28" width="150" height="92" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
+            <text x="91" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">Export</text>
+            <text x="91" y="86" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Download .rslz</text>
+            <text x="91" y="106" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Demo or account</text>
+            <path d="M176 74 H244" stroke="#93c5fd" stroke-width="2"/>
+            <polygon points="244,74 234,68 234,80" fill="#93c5fd"/>
+            <rect x="254" y="28" width="150" height="92" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
+            <text x="329" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">Load</text>
+            <text x="329" y="86" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Drop .rslz in Chat</text>
+            <text x="329" y="106" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Sign in to restore</text>
+          </svg>
+        </figure>
+      </div>
     </header>
 
-    <div class="stats">
-      <div class="stats-nums" aria-label="Measured results from 2026-11-10">
-        <div>
-          <strong class="ok-num">1.0</strong>
-          <span>Exact recall on 3 known facts</span>
-        </div>
-        <div>
-          <strong class="ok-num">0.0</strong>
-          <span>Invent rate on 12 unknown pairs</span>
-        </div>
-        <div>
-          <strong>3/3</strong>
-          <span>Composition via /chain</span>
-        </div>
-        <div>
-          <strong>0/141</strong>
-          <span>False conflicts, temporal probe</span>
-        </div>
-        <div>
-          <strong>~35 ms</strong>
-          <span>Median latency</span>
-        </div>
-      </div>
-      <div class="strip-inner">
-        <div><strong>Remembers exactly</strong> — learned fact in, same fact out</div>
-        <div><strong>Refuses to invent</strong> — unknowns stay empty</div>
-        <div><strong>Grows with hubs</strong> — user: · world: · org:</div>
-        <div><a href="/how-it-works#bench">Read the proof</a></div>
-      </div>
-    </div>
-
-    <section id="pages">
-      <h2>Start with a surface that already ships</h2>
-      <p class="sub">Chat, Studio, and the rest of this site are live. Each card says what that surface actually does.</p>
+    <section id="demo">
+      <h2>Try the sample questions first</h2>
+      <p class="sub">Chat opens with a pre-seeded demo hub and three starter prompts: a stored path, a conflict, and a clean abstention. Those sample questions never write to the shared store.</p>
       <div class="showcase">
         <article class="card">
-          <span class="badge badge-ok">CHAT</span>
-          <h3><a href="/chat">Ask from stored facts</a></h3>
-          <p>Ask from stored facts, attach pictures, clips, text, or Lean files, and search the hub first. Signed-out use is a short trial. Sign in to save conversations.</p>
-          <a class="card-link" href="/chat">Open chat →</a>
+          <span class="badge badge-ok">DEMO</span>
+          <h3><a href="/chat">Starter prompts</a></h3>
+          <p>Ask where Alice's company is, whether France has one capital in the sample facts, or a question the demo does not know. Chat answers from the sample hub or says it does not know.</p>
+          <a class="card-link" href="/chat">Try Live Demo →</a>
         </article>
         <article class="card">
-          <span class="badge badge-ok">STUDIO</span>
-          <h3><a href="/studio">Worlds, clips, pictures</a></h3>
-          <p>Build a world, make clips, and create pictures from your own photos. Made work is marked not checked. Text-to-video stays unavailable when no provider is set.</p>
-          <a class="card-link" href="/studio">Open Studio →</a>
+          <span class="badge badge-ok">CHAT</span>
+          <h3><a href="/chat">Ask, attach, export</a></h3>
+          <p>Ask from stored facts, drop text, code, or PDF files onto Chat, and export a demo <code>.rslz</code> snapshot. Sign in to save conversations and restore your own memory.</p>
+          <a class="card-link" href="/chat">Open Chat →</a>
         </article>
         <article class="card">
           <span class="badge">ENGINE</span>
           <h3><a href="/how-it-works">How a fact moves</a></h3>
-          <p>Learn, query, chain, dated facts, abstain, and conflict. The measured benches are on that page. They do not measure general reasoning.</p>
-          <a class="card-link" href="/how-it-works">Read how it works →</a>
-        </article>
-      </div>
-      <div class="grid" style="margin-top: 14px;">
-        <article class="card">
-          <h3><a href="/kin">Kin</a></h3>
-          <p>The role map: Titanos, Zeus, the residual core, Kin, Demi-gods, Moirai, and Studio legions.</p>
-        </article>
-        <article class="card">
-          <h3><a href="/pricing">Pricing</a></h3>
-          <p>Start free. Sign in for a free key. Builder and Team use Stripe checkout. Guild and world routes are not mounted on the hosted API yet.</p>
-        </article>
-        <article class="card">
-          <h3><a href="/files">My files</a></h3>
-          <p>Signed-in uploads stay with the account. Chat and Studio can use those files.</p>
-        </article>
-        <article class="card">
-          <h3><a href="/account">Account</a></h3>
-          <p>See the signed-in email, the account key, the plan, and the optional password.</p>
+          <p>Learn, query, chain, dated facts, abstain, conflict, and the measured benches live on How It Works. The patron map lives on Kin.</p>
+          <a class="card-link" href="/how-it-works">Read How It Works →</a>
         </article>
       </div>
     </section>
 
     <section id="does">
       <h2>What it does</h2>
-      <p class="sub">Exact memory for structured work. Titanos sits over a deterministic residual core. <code>ask</code>, <code>ask_list</code>, and <code>chain</code> return ACCEPTED, ABSTAINED, or CONFLICT. Capability scales with what you store in your hubs, not with guessing harder.</p>
+      <p class="sub">Exact memory for structured work. Capability grows with what you store, not with guessing harder.</p>
       <div class="grid">
         <article class="card">
           <span class="badge badge-ok">STORES</span>
           <h3>Remembers exactly</h3>
-          <p>Learn a triple. Ask it back. Get that object — the same fact you put in.</p>
+          <p>Save a fact. Ask it back. Get that same fact.</p>
         </article>
         <article class="card">
           <span class="badge badge-ok">DERIVES</span>
           <h3>Follows a stored path</h3>
-          <p>Via <code>/chain</code>, a 2026-11-10 run answered 3 of 3: grandchild, grandparent, and parent's workplace, with path provenance.</p>
+          <p>When the facts form a path, Chat can follow that path and show how it got there.</p>
         </article>
         <article class="card">
           <span class="badge badge-ok">ABSTAINS</span>
           <h3>Doesn't make things up</h3>
-          <p>Unknown pairs stay empty. On the same run, 12 of 12 unknown probes abstained. The invention bench derived 0 and invented 0.</p>
+          <p>If the fact is not stored, the answer stays empty instead of inventing one.</p>
         </article>
         <article class="card">
-          <span class="badge badge-soon">CONFLICT</span>
-          <h3>Dated facts that disagree</h3>
-          <p>Facts can carry a valid-from and valid-to window. Ask as of a date. If overlapping dated facts disagree, Titanos returns CONFLICT instead of picking one.</p>
+          <span class="badge">MEMORY</span>
+          <h3>Portable .rslz snapshots</h3>
+          <p>Export a signed memory file from Chat. Sign in to load that file back onto your account.</p>
         </article>
       </div>
     </section>
 
-    <section class="alt" id="limits">
-      <div class="inner">
-        <h2>What it does not claim</h2>
-        <p class="sub">These limits are already written on How it works and in the capability notes.</p>
-        <div class="grid">
-          <article class="card">
-            <h3>Residual compression</h3>
-            <p>The residual core compresses images and video frames you already have. It does not generate pixels from a prompt.</p>
-          </article>
-          <article class="card">
-            <h3>Senses</h3>
-            <p>Image, audio, video, and text perception report signal statistics. They do not recognize objects, speech, or scenes, and they do not translate.</p>
-          </article>
-          <article class="card">
-            <h3>Grounded speech</h3>
-            <p>Stored rows can be turned into template sentences marked grounded. Empty rows return that nothing is stored.</p>
-          </article>
-          <article class="card">
-            <h3>Hubs</h3>
-            <p><code>user:</code>, <code>world:</code>, and <code>org:</code> keep owned memory apart. Capability grows with what you store there.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="alt" id="patrons">
-      <div class="inner">
-        <h2>A few patrons</h2>
-        <p class="sub">Titanos is the engine. Zeus applies a write only after reviewers approve. The residual core is the source of truth. The four cards below are a short list. The full map is on Kin.</p>
-        <div class="pantheon-grid">
-          <a class="pantheon-card" href="/kin#structure">
-            <span class="frame img-hover"><img src="/assets/gods/zeus.webp" width="864" height="1152" alt="AI-generated portrait of Zeus Ammon, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
-            <span class="meta"><span class="name">Zeus</span><span class="role">Routing</span></span>
-          </a>
-          <a class="pantheon-card" href="/how-it-works#bench">
-            <span class="frame img-hover"><img src="/assets/gods/apollo.webp" width="864" height="1152" alt="AI-generated portrait of Apollo, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
-            <span class="meta"><span class="name">Apollo</span><span class="role">Proof</span></span>
-          </a>
-          <a class="pantheon-card" href="/how-it-works#time">
-            <span class="frame img-hover"><img src="/assets/gods/hades.webp" width="864" height="1152" alt="AI-generated portrait of a Serapis bust used for Hades, from a Vatican Museums sculpture reference" loading="lazy" /></span>
-            <span class="meta"><span class="name">Hades</span><span class="role">Lessons</span></span>
-          </a>
-          <a class="pantheon-card" href="/pricing">
-            <span class="frame img-hover"><img src="/assets/gods/hermes.webp" width="864" height="1152" alt="AI-generated portrait of Hermes, from a Metropolitan Museum sculpture reference" loading="lazy" /></span>
-            <span class="meta"><span class="name">Hermes</span><span class="role">Dispatch</span></span>
-          </a>
-        </div>
-        <div class="grid" style="margin-top: 18px;">
-          <article class="card">
-            <h3>Kin</h3>
-            <p>Iris observes. Metis sets policy. Hermes ranks context. Apollo checks success. Hades keeps lessons. Aphrodite keeps preferences and does not write residual facts. Eat accepts, rejects, or abstains before a learn. Athena fails closed when Apollo does not succeed.</p>
-          </article>
-          <article class="card">
-            <h3>Demi-gods</h3>
-            <p>Themis, Momus, Hephaestus, Nike, and Atlas are summoned for one check, then dismissed. They are deterministic checks, not a language model.</p>
-          </article>
-          <article class="card">
-            <h3>Moirai and Psyche</h3>
-            <p>Clotho, Lachesis, Atropos, and Harmonia sit under Hermes. Psyche is a state container, not a Kin and not evidence of awareness.</p>
-          </article>
-          <article class="card">
-            <h3>Legions and Forge</h3>
-            <p>A legion is one bounded tool on one Kin. Calliope, Ligeia, and Echo sit under Aphrodite. Muse sits under Apollo and returns evidence only; it never verifies. Hephaestus is Forge patronage, not a Kin. With no video provider, Forge stays unavailable and invents no URL.</p>
-          </article>
-        </div>
-        <p class="cta-row tight-top"><a class="btn btn-ghost" href="/kin">Open the Kin map</a></p>
+    <section id="pages">
+      <h2>Where to go next</h2>
+      <p class="sub">The homepage stays short. Engine notes, the patron map, and plans each have their own page.</p>
+      <div class="grid">
+        <article class="card">
+          <h3><a href="/how-it-works">How It Works</a></h3>
+          <p>Engine traces, measured benches, <code>.rslz</code> snapshots, packet security notes, and the unit-economics run.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/kin">Kin</a></h3>
+          <p>The patron and role map lives on its own page.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/pricing">Pricing</a></h3>
+          <p>Start free in Chat with downloadable .rslz memory. Pro API unlocks programmatic X-API-Key access.</p>
+        </article>
+        <article class="card">
+          <h3><a href="/studio">Studio</a></h3>
+          <p>Build a world, make clips, and create pictures from your own photos. Made work is marked not checked.</p>
+        </article>
       </div>
     </section>
   </main>
 
   <div class="footer-cta">
     <div>
-      <h2>Open chat</h2>
-      <p>Signed-out use is a short per-network daily trial. Sign in with your email to save conversations and get your own monthly quota.</p>
+      <h2>Try the live demo</h2>
+      <p>Open Chat for the starter prompts, or sign in to keep conversations and your own <code>.rslz</code> memory.</p>
     </div>
     <div class="cta-row">
-      <a class="btn btn-primary" href="/chat">Open chat</a>
-      <a class="btn btn-ghost" href="/pricing#start">Get a free key</a>
+      <a class="btn btn-primary" href="/chat">Try Live Demo</a>
+      <a class="btn btn-ghost" href="/chat">Export demo memory</a>
     </div>
   </div>
 
@@ -287,8 +213,8 @@
       <a href="https://github.com/jackyreaps/Resileos-QAI">GitHub</a>
     </nav>
     <div>Resileos AI · Remembers exactly · Stores, derives, abstains</div>
-    <div>No trackers · float32 default · Hubs grow capability</div>
-    <p class="credits">Portraits expand the earlier figures in bronze, marble, and crystal. Where a public-domain sculpture was the reference, that photograph is credited. <a href="/credits">Image credits</a>.</p>
+    <div>No trackers · Portable .rslz memory · Hubs grow capability</div>
+    <p class="credits">Portraits on the Kin page expand earlier figures in bronze, marble, and crystal. <a href="/credits">Image credits</a>.</p>
   </footer>
 
   <noscript><style>.reveal{opacity:1;transform:none}</style></noscript>

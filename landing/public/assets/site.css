@@ -202,6 +202,23 @@ h3 { font-family: var(--font); font-weight: 600; letter-spacing: -0.02em; }
   display: block;
 }
 .hero .panel { margin-top: 24px; }
+.hero-product { align-items: stretch; }
+.hero-diagrams { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.flow-card {
+  margin: 0;
+  padding: 16px 16px 8px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.flow-card figcaption {
+  margin: 0 4px 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.flow-svg { display: block; width: 100%; height: auto; }
 
 .page-hero {
   max-width: var(--max);
@@ -819,6 +836,7 @@ html.lenis, html.lenis body { height: auto; }
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; padding-top: 36px; gap: 28px; }
   .hero-figure { min-height: 280px; max-height: 380px; }
+  .hero-diagrams { order: 2; }
   .pantheon-grid { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 800px) {

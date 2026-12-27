@@ -301,7 +301,8 @@ a.menu-item { text-decoration: none; }
 
 /* One composer: attachments, optional hints, and an inline trail of steps. */
 .composer-action.subtle { border-color: transparent; color: var(--muted); }
-.input-box.dropping { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.input-box.dropping,
+.chat-column.dropping { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .attach-row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding: 4px 2px 0; }
 .attach-row[hidden] { display: none; }
 .attach-chip {
