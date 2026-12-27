@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,10 @@ from resileos.demo_hub import (
 class DemoAskBody(BaseModel):
     message: str = Field(default="", max_length=8000)
     demo: bool = True
+
+
+class DemoCrawlBody(BaseModel):
+    url: str = Field(default="", max_length=2048)
 
 
 class MemoryConfirmBody(BaseModel):
@@ -68,6 +72,51 @@ def register_demo_routes(
     @app.api_route("/api/v1/demo/learn", methods=["POST", "PUT", "PATCH", "DELETE"], dependencies=deps)
     def demo_learn_blocked():
         raise HTTPException(403, "The demo sample is read-only.")
+
+    @app.get("/api/v1/demo/world-status", dependencies=deps)
+    def demo_world_status():
+        from resileos.demo_crawl import world_status
+
+        return world_status()
+
+    @app.get("/api/v1/demo/crawl", dependencies=deps)
+    def demo_crawl_remaining(request: Request):
+        from resileos.demo_crawl import PROBE_LIMIT, remaining_probes, visitor_key
+
+        visitor = visitor_key(request)
+        return {
+            "remaining": remaining_probes(visitor),
+            "limit": PROBE_LIMIT,
+            "read_only": True,
+            "wrote": False,
+        }
+
+    @app.post("/api/v1/demo/crawl", dependencies=deps)
+    async def demo_crawl(body: DemoCrawlBody, request: Request):
+        from resileos.demo_crawl import (
+            PROBE_LIMIT,
+            consume_probe,
+            remaining_probes,
+            run_demo_crawl,
+            visitor_key,
+        )
+
+        visitor = visitor_key(request)
+        left = consume_probe(visitor)
+        if left < 0:
+            raise HTTPException(
+                429,
+                detail={
+                    "code": "probe_exhausted",
+                    "remaining": 0,
+                    "limit": PROBE_LIMIT,
+                    "detail": "Today's 3 free live probes are used. Sign in to save your .rslz hub.",
+                },
+            )
+        result = await run_demo_crawl(body.url)
+        result["remaining"] = remaining_probes(visitor)
+        result["limit"] = PROBE_LIMIT
+        return result
 
     @app.get("/api/v1/demo/export", dependencies=deps)
     def demo_export():

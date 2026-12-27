@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />
     <link rel="stylesheet" href="/assets/site-nav.css" />
     <link rel="stylesheet" href="/assets/ui-kit.css" />
+    <link rel="stylesheet" href="/assets/theme.css" />
     <script src="/assets/auth.js"></script>
     <script src="/assets/nav.js" defer></script>
     <script src="/assets/media.js"></script>
@@ -27,16 +28,16 @@
     <style>
         :root {
             color-scheme: dark;
-            --bg: #09090b;
-            --bg-elev: #111113;
-            --panel: rgba(24, 24, 27, 0.92);
-            --text: #fafafa;
-            --muted: #a1a1aa;
-            --faint: #71717a;
-            --accent: #93c5fd;
-            --accent-2: #fafafa;
-            --accent-hover: #dbeafe;
-            --accent-glow: rgba(147, 197, 253, 0.18);
+            --bg: #090B10;
+            --bg-elev: #10141c;
+            --panel: rgba(16, 20, 28, 0.92);
+            --text: #f4f1ea;
+            --muted: #a8b0bd;
+            --faint: #7b8494;
+            --accent: #D4A359;
+            --accent-2: #2DD4BF;
+            --accent-hover: #e0b56e;
+            --accent-glow: rgba(212, 163, 89, 0.18);
             --border: rgba(255, 255, 255, 0.1);
             --user-a: #27272a;
             --user-b: #3f3f46;
@@ -90,8 +91,8 @@
             pointer-events: none;
             z-index: 0;
             background:
-                radial-gradient(900px 420px at 50% -16%, rgba(255, 255, 255, 0.05), transparent 58%),
-                radial-gradient(640px 360px at 100% 0%, rgba(96, 165, 250, 0.06), transparent 52%);
+                radial-gradient(900px 420px at 18% -16%, rgba(212, 163, 89, 0.14), transparent 58%),
+                radial-gradient(640px 360px at 100% 0%, rgba(45, 212, 191, 0.1), transparent 52%);
         }
         body::after { content: none; }
         html:not(.app-open) body { overflow: auto; }
@@ -661,6 +662,7 @@
             <a class="brand" href="/">Resileos AI <span>Chat</span></a>
             <div class="status"><div class="dot connecting" id="status"></div><span id="status-label">Connecting</span></div>
             <span class="user-pill" id="user-pill" hidden></span>
+            <span class="trial-pill" id="trial-pill">3 free live probes remaining · Sign in to save your .rslz hub</span>
         </div>
         <div class="header-actions">
             <a class="btn-text" id="login-link" href="/login?next=/chat">Sign in</a>
@@ -668,6 +670,7 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="15" y2="18"></line></svg>
                 <span>Conversations</span>
             </button>
+            <button class="btn-icon btn-label inspect-toggle" id="btn-inspect" type="button" title="Hub and .rslz inspector" aria-label="Hub and .rslz inspector" aria-expanded="false" aria-controls="inspect-rail">Inspector</button>
             <button class="btn-icon" id="btn-theme" type="button" onclick="toggleTheme()" title="Theme. Switch light or dark." aria-label="Theme">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
             </button>
@@ -732,6 +735,10 @@
         <div class="input-box">
             <input type="file" id="file-input" multiple accept="image/*,video/*,.txt,.md,.csv,.json,.py,.lean,.pdf,.js,.ts,.tsx,.jsx,.css,.html,.rs,.go,.java,.c,.cpp,.h,.rb,.php,.sh,.sql,.rslz,text/plain,application/pdf,application/json" hidden>
             <div class="attach-row" id="attach-row" hidden aria-label="Attachments"></div>
+            <form class="probe-bar" id="chat-probe-form">
+                <input id="chat-probe-url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a URL or ask the live crawler (3 free probes)" aria-label="Paste a URL for a live probe" />
+                <button class="toolbar-btn" type="submit">Probe URL</button>
+            </form>
             <div class="starter-row" id="starter-chips" aria-label="Try a sample question">
                 <button type="button" class="starter-chip" data-starter="Where is the company Alice works at located?">Where is Alice's company?</button>
                 <button type="button" class="starter-chip" data-starter="What is the capital of France?">Capital of France?</button>
@@ -802,6 +809,25 @@
         <p class="composer-hint" id="composer-hint">Drop pictures, clips, text, code, PDF, or a .rslz memory file here. Signed-out drops stay a local preview. Sign in to save files or load .rslz memory.</p>
     </div>
     </div>
+    <aside id="inspect-rail" class="inspect-rail" aria-label="Hub and .rslz inspector">
+        <div class="inspect-card">
+            <h2>Hub &amp; .rslz Inspector</h2>
+            <div class="inspect-metric"><span>state_step</span><strong id="inspect-step">0</strong></div>
+            <div class="inspect-metric"><span>saved facts</span><strong id="inspect-facts">0</strong></div>
+            <div class="inspect-metric"><span>HDRIFT</span><strong id="inspect-hdrift">—</strong></div>
+            <div class="inspect-metric"><span>probes left</span><strong id="inspect-probes">3</strong></div>
+            <div class="inspect-metric"><span>quota</span><strong id="inspect-quota">Trial session</strong></div>
+            <div class="quota-meter" aria-hidden="true"><span id="quota-fill"></span></div>
+            <ul id="inspect-triples" class="micro"></ul>
+        </div>
+        <div class="inspect-card">
+            <span class="snapshot-pill" id="snapshot-pill">.rslz snapshot · demo or account</span>
+            <p class="micro">Export a portable snapshot, or sign in to keep this hub.</p>
+            <button type="button" class="toolbar-btn" id="inspect-export">Export / Fork to .rslz</button>
+            <button type="button" class="toolbar-btn" id="inspect-fork">Sign in to save your .rslz hub</button>
+            <button type="button" class="toolbar-btn" id="inspect-load">Load Memory</button>
+        </div>
+    </aside>
     </div>
     </div>
 
@@ -2489,6 +2515,7 @@
     </div>
     <script src="/assets/chat-demo.js"></script>
     <script src="/assets/chat-ui.js"></script>
+    <script src="/assets/chat-inspect.js"></script>
   <script src="/assets/ui-kit.js"></script>
 </body>
 </html>

@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Resileos AI — Stores, derives, abstains</title>
   <meta name="description" content="Resileos AI stores the facts you save, derives from those facts, and abstains when it does not know. Try the live demo in Chat, then keep portable .rslz memory." />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#090B10" />
   <link rel="icon" href="/assets/gods/hermes.webp" />
   <link rel="stylesheet" href="/assets/fonts/fonts.css" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/theme.css" />
   <link rel="stylesheet" href="/assets/ui-kit.css" />
   <script>
     (function () {
@@ -65,49 +66,83 @@
           Resileos keeps the facts you store, derives only from those facts, and abstains when it does not know.
           <strong>It does not make things up.</strong> Open Chat to try a pre-seeded demo hub with starter prompts, then keep portable <code>.rslz</code> memory.
         </p>
+        <div class="world-status is-fallback" id="world-status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>world facts <strong id="world-facts">—</strong></span>
+          <span>checked truths <strong id="world-truths">—</strong></span>
+          <span>cycle <strong id="world-cycles">—</strong></span>
+          <span>latency <strong id="world-latency">—</strong></span>
+          <span id="world-note">Static preview · live counters unavailable</span>
+        </div>
+        <form class="probe-bar" id="probe-form">
+          <input id="probe-url" name="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a URL or ask the live crawler (3 free probes)" aria-label="Paste a URL or ask the live crawler" />
+          <button class="btn btn-primary" type="submit">Probe</button>
+        </form>
+        <p class="probe-meta"><span class="probe-count" id="probe-count">3 free probes</span> · Signed-out visitors get 3 live URL probes a day. Unchecked page claims stay quarantined.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="/chat">Try Live Demo</a>
         </div>
         <p class="micro">Signed-out Chat is a short per-network daily trial. The sample questions read a read-only demo hub. Sign in to save conversations and download your own <code>.rslz</code> memory.</p>
       </div>
       <div class="hero-diagrams" aria-label="How Resileos handles a fact and a memory snapshot">
-        <figure class="flow-card">
+        <figure class="flow-card trace-widget">
           <figcaption>Store → Derive → Abstain</figcaption>
-          <svg class="flow-svg" viewBox="0 0 420 168" role="img" aria-labelledby="flow-title flow-desc">
+          <div class="trace-tabs" role="tablist" aria-label="Crawl URL or topic, derive a path, or check abstention">
+            <button class="trace-tab" type="button" role="tab" data-trace="crawl" aria-selected="false">Crawl URL/Topic</button>
+            <button class="trace-tab" type="button" role="tab" data-trace="derive" aria-selected="true">Derive Path</button>
+            <button class="trace-tab" type="button" role="tab" data-trace="abstain" aria-selected="false">Abstain Check</button>
+          </div>
+          <svg class="trace-graph" viewBox="0 0 420 168" role="img" aria-labelledby="flow-title flow-desc">
             <title id="flow-title">Store, derive, then abstain</title>
-            <desc id="flow-desc">A fact is stored, a stored path is followed, and an unknown stays empty.</desc>
-            <rect x="8" y="28" width="118" height="112" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
-            <text x="67" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">1 · Store</text>
-            <text x="67" y="88" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Save a fact</text>
-            <text x="67" y="110" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Same fact out</text>
-            <path d="M132 84 H156" stroke="#93c5fd" stroke-width="2" marker-end="url(#arrow)"/>
-            <rect x="160" y="28" width="118" height="112" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
-            <text x="219" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">2 · Derive</text>
-            <text x="219" y="88" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Follow a path</text>
-            <text x="219" y="110" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">From stored facts</text>
-            <path d="M284 84 H308" stroke="#93c5fd" stroke-width="2"/>
-            <rect x="312" y="28" width="100" height="112" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
-            <text x="362" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">3 · Abstain</text>
-            <text x="362" y="88" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Unknown</text>
-            <text x="362" y="110" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Stays empty</text>
+            <desc id="flow-desc">A live probe reads a public page, a stored path is followed, and an unknown stays empty.</desc>
+            <g class="node" data-node="crawl">
+              <rect x="18" y="36" width="110" height="88" rx="14"/>
+              <text x="73" y="74" text-anchor="middle" fill="#D4A359" font-size="12" font-family="Inter, sans-serif">Crawl</text>
+              <text x="73" y="98" text-anchor="middle" fill="#f4f1ea" font-size="12" font-family="Inter, sans-serif">Public URL</text>
+            </g>
+            <path class="edge" data-edge="e1" d="M136 80 H168"/>
+            <g class="node is-on" data-node="alice">
+              <rect x="168" y="28" width="84" height="48" rx="12"/>
+              <text x="210" y="57" text-anchor="middle" fill="#f4f1ea" font-size="12" font-family="Inter, sans-serif">Alice</text>
+            </g>
+            <path class="edge is-on" data-edge="e2" d="M252 52 H284"/>
+            <g class="node is-on" data-node="acme">
+              <rect x="284" y="28" width="84" height="48" rx="12"/>
+              <text x="326" y="57" text-anchor="middle" fill="#f4f1ea" font-size="12" font-family="Inter, sans-serif">Acme</text>
+            </g>
+            <g class="node is-on" data-node="seattle">
+              <rect x="226" y="96" width="110" height="44" rx="12"/>
+              <text x="281" y="123" text-anchor="middle" fill="#f4f1ea" font-size="12" font-family="Inter, sans-serif">Seattle</text>
+            </g>
+            <g class="node" data-node="unknown">
+              <rect x="48" y="96" width="120" height="44" rx="12"/>
+              <text x="108" y="123" text-anchor="middle" fill="#f4f1ea" font-size="12" font-family="Inter, sans-serif">Unknown</text>
+            </g>
           </svg>
+          <div class="trace-meta">
+            <span class="status-pill accepted" id="trace-badge">ACCEPTED</span>
+            <span class="trace-metric" id="trace-step">state_step 2</span>
+            <span class="trace-metric">p50 about 35 ms · 2026-11-10 bench</span>
+          </div>
+          <p class="trace-copy" id="trace-copy">Alice → works_at → Acme → located_in → Seattle. The demo hub follows only stored facts.</p>
+          <pre class="rslz-hex" id="rslz-hex">72 73 6c 7a  77 6f 72 6c 64 3a 61 6c 69 63 65  77 6f 72 6b 73 5f 61 74</pre>
+          <div class="hero-trace-out" id="hero-trace-out" hidden></div>
         </figure>
-        <figure class="flow-card">
+        <figure class="flow-card rslz-stage" id="rslz-stage">
           <figcaption>Portable .rslz memory</figcaption>
-          <svg class="flow-svg" viewBox="0 0 420 148" role="img" aria-labelledby="rslz-title rslz-desc">
-            <title id="rslz-title">Export and load a .rslz snapshot</title>
-            <desc id="rslz-desc">Chat can export a signed .rslz snapshot and load it back after sign-in.</desc>
-            <rect x="16" y="28" width="150" height="92" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
-            <text x="91" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">Export</text>
-            <text x="91" y="86" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Download .rslz</text>
-            <text x="91" y="106" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Demo or account</text>
-            <path d="M176 74 H244" stroke="#93c5fd" stroke-width="2"/>
-            <polygon points="244,74 234,68 234,80" fill="#93c5fd"/>
-            <rect x="254" y="28" width="150" height="92" rx="14" fill="#161618" stroke="rgba(255,255,255,0.14)"/>
-            <text x="329" y="62" text-anchor="middle" fill="#93c5fd" font-size="12" font-family="Inter, sans-serif">Load</text>
-            <text x="329" y="86" text-anchor="middle" fill="#fafafa" font-size="13" font-family="Inter, sans-serif">Drop .rslz in Chat</text>
-            <text x="329" y="106" text-anchor="middle" fill="#a1a1aa" font-size="11" font-family="Inter, sans-serif">Sign in to restore</text>
+          <svg class="phase-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="46"/>
+            <circle class="ring-pulse" cx="60" cy="60" r="34"/>
+            <path class="ring-spiral" d="M60 60 m 0 -6 a 6 6 0 1 1 0 12 a 12 12 0 1 1 0 -24 a 18 18 0 1 1 0 36 a 24 24 0 1 1 0 -48"/>
           </svg>
+          <div class="rslz-copy">
+            <h3>Export, then load after sign-in</h3>
+            <p>Chat can download a demo <code>.rslz</code> snapshot. Sign in to restore your own memory.</p>
+            <div class="rslz-actions">
+              <a class="btn btn-primary export-rslz" id="export-rslz" href="/chat">Export .rslz</a>
+              <a class="btn btn-ghost" href="/chat">Open Chat</a>
+            </div>
+          </div>
         </figure>
       </div>
     </header>
@@ -223,5 +258,6 @@
   <script src="/assets/site.js"></script>
   <script src="/assets/nav.js"></script>
   <script src="/assets/ui-kit.js"></script>
+  <script src="/assets/hero-trace.js"></script>
 </body>
 </html>

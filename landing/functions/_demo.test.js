@@ -36,6 +36,9 @@ test("demo and memory routes are public UI paths", () => {
   assert.equal(publicApiAllowed("GET", ["demo"]), true);
   assert.equal(publicApiAllowed("POST", ["demo", "ask"]), true);
   assert.equal(publicApiAllowed("GET", ["demo", "export"]), true);
+  assert.equal(publicApiAllowed("GET", ["demo", "crawl"]), true);
+  assert.equal(publicApiAllowed("POST", ["demo", "crawl"]), true);
+  assert.equal(publicApiAllowed("GET", ["demo", "world-status"]), true);
   assert.equal(publicApiAllowed("POST", ["demo", "learn"]), false);
   assert.equal(publicApiAllowed("GET", ["memory"]), true);
   assert.equal(publicApiAllowed("POST", ["memory", "confirm"]), true);
