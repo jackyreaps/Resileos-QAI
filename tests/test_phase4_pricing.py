@@ -102,7 +102,6 @@ def _billing_client(monkeypatch, tmp_path, **env):
     import server as billing
 
     importlib.reload(billing)
-    billing.stripe.api_key = env.get("STRIPE_SECRET_KEY", "")
     return TestClient(billing.app), billing
 
 
@@ -161,4 +160,47 @@ def test_webhook_topup_is_idempotent_and_does_not_mint_keys(monkeypatch, tmp_pat
     if keys_path.exists():
         stored = json.loads(keys_path.read_text(encoding="utf-8"))
         assert stored == {}
+    billing.default_meter().reset()
+
+
+def test_billing_preview_and_webhook_work_without_stripe_package(monkeypatch, tmp_path):
+    """CI does not install stripe; fallback and signed webhooks must still work."""
+    default_meter().reset()
+    client, billing = _billing_client(
+        monkeypatch,
+        tmp_path,
+        STRIPE_WEBHOOK_SECRET="whsec_missing_sdk",
+        STRIPE_SECRET_KEY="sk_test_preview",
+        STRIPE_PRICE_PLUS="price_plus_preview",
+    )
+    monkeypatch.setattr(billing, "load_stripe", lambda: None)
+
+    missing_price = client.post("/api/create-checkout-session", json={"plan": "pro_api"})
+    assert missing_price.status_code == 503
+    assert "preview" in missing_price.json()["detail"].lower()
+
+    configured = client.post("/api/create-checkout-session", json={"plan": "plus"})
+    assert configured.status_code == 503
+    assert "stripe package is not installed" in configured.json()["detail"].lower()
+
+    event = {
+        "id": "evt_topup_nosdk",
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "id": "cs_test_nosdk",
+                "customer": "cus_nosdk",
+                "customer_email": "nosdk@example.com",
+                "metadata": {"plan": "topup_10"},
+            }
+        },
+    }
+    payload = json.dumps(event).encode()
+    headers = {"stripe-signature": _sign(payload, "whsec_missing_sdk")}
+    first = client.post("/api/stripe/webhook", content=payload, headers=headers)
+    assert first.status_code == 200, first.text
+    second = client.post("/api/stripe/webhook", content=payload, headers=headers)
+    assert second.status_code == 200, second.text
+    credits = default_meter().credits("nosdk@example.com")
+    assert credits["state_steps"] == 25000
     billing.default_meter().reset()

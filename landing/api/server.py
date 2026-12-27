@@ -13,6 +13,9 @@ same file (or sync it).
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import os
 import sys
 import time
@@ -23,7 +26,6 @@ _SRC = Path(__file__).resolve().parents[2] / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-import stripe
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -57,7 +59,49 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "")
+def load_stripe():
+    """Return the Stripe SDK when installed, else None.
+
+    Preview fallback and webhook unit paths must work on hosts that never
+    installed ``stripe``. Checkout session creation still uses the SDK when
+    it is present and ``STRIPE_SECRET_KEY`` is set.
+    """
+    try:
+        import stripe
+    except ImportError:
+        return None
+    stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "")
+    return stripe
+
+
+def stripe_secret_key() -> str:
+    return os.getenv("STRIPE_SECRET_KEY", "").strip()
+
+
+def verify_stripe_signature(payload: bytes, header: str, secret: str, now: float | None = None) -> bool:
+    """Verify a Stripe ``t=,v1=`` webhook signature with HMAC-SHA256."""
+    raw = str(header or "")
+    secret_text = str(secret or "").strip()
+    if not raw or not secret_text:
+        return False
+    parts: dict[str, str] = {}
+    for piece in raw.split(","):
+        key, _, value = piece.partition("=")
+        parts[key.strip()] = value.strip()
+    timestamp = parts.get("t", "")
+    expected = parts.get("v1", "")
+    if not timestamp or not expected:
+        return False
+    try:
+        age = abs((time.time() if now is None else now) - float(timestamp))
+    except ValueError:
+        return False
+    if age > 300:
+        return False
+    signed = f"{timestamp}.".encode("utf-8") + payload
+    digest = hmac.new(secret_text.encode("utf-8"), signed, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(digest, expected)
+
 
 # In-memory IP rate limit for free keys (process-local).
 _free_hits: dict[str, list[float]] = defaultdict(list)
@@ -175,7 +219,7 @@ def create_checkout(body: CheckoutRequest) -> dict:
     price_env = stripe_price_env(plan) if plan else None
     if not plan or not price_env:
         raise HTTPException(400, detail="plan must be plus, pro_api, or topup_10")
-    if not stripe.api_key:
+    if not stripe_secret_key():
         raise HTTPException(
             503,
             detail="Stripe is not configured in this preview. Set STRIPE_SECRET_KEY to enable checkout.",
@@ -185,6 +229,12 @@ def create_checkout(body: CheckoutRequest) -> dict:
         raise HTTPException(
             503,
             detail=f"Checkout is not configured in this preview. Missing {price_env}.",
+        )
+    stripe = load_stripe()
+    if stripe is None:
+        raise HTTPException(
+            503,
+            detail="Stripe is not configured in this preview. The stripe package is not installed.",
         )
     success = os.getenv("STRIPE_SUCCESS_URL", "").strip()
     site = os.getenv("RESILEOS_SITE_URL", "http://127.0.0.1:8787").rstrip("/")
@@ -220,13 +270,21 @@ async def stripe_webhook(request: Request) -> dict:
     secret = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     if not secret:
         raise HTTPException(503, detail="STRIPE_WEBHOOK_SECRET not set")
-    try:
-        event = stripe.Webhook.construct_event(payload, sig, secret)
-    except Exception as e:
-        raise HTTPException(400, detail=f"Webhook signature error: {e}") from e
-
-    if hasattr(event, "to_dict"):
-        event = event.to_dict()
+    stripe = load_stripe()
+    if stripe is not None:
+        try:
+            event = stripe.Webhook.construct_event(payload, sig, secret)
+        except Exception as e:
+            raise HTTPException(400, detail=f"Webhook signature error: {e}") from e
+        if hasattr(event, "to_dict"):
+            event = event.to_dict()
+    else:
+        if not verify_stripe_signature(payload, sig, secret):
+            raise HTTPException(400, detail="Webhook signature error.")
+        try:
+            event = json.loads(payload.decode("utf-8"))
+        except Exception as e:
+            raise HTTPException(400, detail=f"Invalid webhook payload: {e}") from e
     etype = event["type"]
     data = event["data"]["object"]
     if hasattr(data, "to_dict"):
