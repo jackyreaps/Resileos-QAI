@@ -39,7 +39,8 @@ LEGACY_TIER_MAP = {
 CHECKOUT_PLANS = {
     "plus": "PLUS",
     "pro_api": "PRO_API",
-    "topup_10": "TOPUP_10",
+    "topup_5": "TOPUP_5",
+    "topup_10": "TOPUP_5",
     "builder": "PRO_API",
     "founding_builder": "PRO_API",
     "team": "PRO_API",
@@ -48,7 +49,7 @@ CHECKOUT_PLANS = {
 STRIPE_PRICE_ENV = {
     "plus": "STRIPE_PRICE_PLUS",
     "pro_api": "STRIPE_PRICE_PRO_API",
-    "topup_10": "STRIPE_PRICE_TOPUP_10",
+    "topup_5": "STRIPE_PRICE_TOPUP_5",
     "pro_overage": "STRIPE_PRICE_PRO_OVERAGE",
     "builder": "STRIPE_PRICE_BUILDER",
     "founding_builder": "STRIPE_PRICE_FOUNDING_BUILDER",
@@ -127,16 +128,16 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
 }
 
 CREDIT_PACK: dict[str, Any] = {
-    "id": "TOPUP_10",
-    "plan": "topup_10",
-    "price_usd": 10.0,
+    "id": "TOPUP_5",
+    "plan": "topup_5",
+    "price_usd": 5.0,
     "price_period": "one_time",
-    "state_steps": 25000,
-    "hdrift_escalations": 500,
+    "state_steps": 10000,
+    "hdrift_escalations": 250,
     "expires": False,
     "unlocks_hosted_session": True,
     "unlocks_api_key": False,
-    "stripe_price_env": "STRIPE_PRICE_TOPUP_10",
+    "stripe_price_env": "STRIPE_PRICE_TOPUP_5",
 }
 
 _ENV_FIELDS = (
@@ -228,6 +229,8 @@ def overage_billing_enabled(environ: Mapping[str, str] | None = None) -> bool:
 
 def checkout_plan(value: str | None) -> str | None:
     raw = str(value or "").strip().lower().replace("-", "_")
+    if raw == "topup_10":
+        raw = "topup_5"
     if raw in CHECKOUT_PLANS:
         return raw
     return None

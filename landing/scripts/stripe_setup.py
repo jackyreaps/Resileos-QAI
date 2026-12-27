@@ -5,7 +5,7 @@ Reads STRIPE_SECRET_KEY from the environment. Use a test-mode secret for local
 runs. Creates:
   Plus            $20/mo              → STRIPE_PRICE_PLUS
   Pro API         $79/mo              → STRIPE_PRICE_PRO_API
-  Credit pack     $10 one-time        → STRIPE_PRICE_TOPUP_10
+  Credit pack     $5 one-time         → STRIPE_PRICE_TOPUP_5
   Pro overage     $5 / 50k steps      → STRIPE_PRICE_PRO_OVERAGE (optional)
 
 Usage:
@@ -39,13 +39,13 @@ PLANS = [
         "product_meta": {"resileos_product": "pro_api_monthly"},
     },
     {
-        "plan": "topup_10",
-        "name": "Resileos $10 credit pack",
-        "description": "One-time pack — 25,000 state_steps + 500 hdrift_escalations",
-        "unit_amount": 1000,
-        "env": "STRIPE_PRICE_TOPUP_10",
+        "plan": "topup_5",
+        "name": "Resileos $5 credit pack",
+        "description": "One-time pack — 10,000 state_steps + 250 hdrift_escalations",
+        "unit_amount": 500,
+        "env": "STRIPE_PRICE_TOPUP_5",
         "recurring": None,
-        "product_meta": {"resileos_product": "topup_10"},
+        "product_meta": {"resileos_product": "topup_5"},
     },
     {
         "plan": "pro_overage",

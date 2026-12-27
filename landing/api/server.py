@@ -128,7 +128,7 @@ class FreeKeyRequest(BaseModel):
 
 
 class CheckoutRequest(BaseModel):
-    plan: str  # plus | pro_api | topup_10
+    plan: str  # plus | pro_api | topup_5
     email: str | None = None
 
     @field_validator("email")
@@ -186,11 +186,11 @@ def public_config() -> dict:
                 "checkout": bool(os.getenv("STRIPE_SECRET_KEY") and os.getenv("STRIPE_PRICE_PRO_API")),
                 "overage": "$5 per +50,000 state_steps",
             },
-            "topup_10": {
-                "price_display": "$10 one-time",
-                "state_steps": 25000,
-                "hdrift_escalations": 500,
-                "checkout": bool(os.getenv("STRIPE_SECRET_KEY") and os.getenv("STRIPE_PRICE_TOPUP_10")),
+            "topup_5": {
+                "price_display": "$5 one-time",
+                "state_steps": 10000,
+                "hdrift_escalations": 250,
+                "checkout": bool(os.getenv("STRIPE_SECRET_KEY") and os.getenv("STRIPE_PRICE_TOPUP_5")),
             },
             "enterprise": {"price_display": "Custom", "quota": 0, "access_mode": "API_ENABLED"},
         },
@@ -218,7 +218,7 @@ def create_checkout(body: CheckoutRequest) -> dict:
     plan = checkout_plan(body.plan)
     price_env = stripe_price_env(plan) if plan else None
     if not plan or not price_env:
-        raise HTTPException(400, detail="plan must be plus, pro_api, or topup_10")
+        raise HTTPException(400, detail="plan must be plus, pro_api, or topup_5")
     if not stripe_secret_key():
         raise HTTPException(
             503,
@@ -250,7 +250,7 @@ def create_checkout(body: CheckoutRequest) -> dict:
     )
     try:
         session = stripe.checkout.Session.create(
-            mode="payment" if plan == "topup_10" else "subscription",
+            mode="payment" if plan == "topup_5" else "subscription",
             line_items=[{"price": price_id, "quantity": 1}],
             success_url=success + joiner + "session_id={CHECKOUT_SESSION_ID}",
             cancel_url=cancel,
@@ -313,7 +313,7 @@ async def stripe_webhook(request: Request) -> dict:
                 "https://api.yourdomain.dev/api/v1",
             ),
         }
-        if plan == "topup_10":
+        if plan == "topup_5":
             pack = load_credit_pack()
             account_key = str(email or customer_id or sid or "anonymous")
             granted = default_meter().grant_credit_pack(

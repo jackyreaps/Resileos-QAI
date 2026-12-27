@@ -14,7 +14,7 @@ import {
 const CHECKOUT_MODES = {
   plus: "subscription",
   pro_api: "subscription",
-  topup_10: "payment",
+  topup_5: "payment",
   builder: "subscription",
   founding_builder: "subscription",
   team: "subscription",
@@ -27,7 +27,7 @@ export function checkoutMode(plan) {
 
 export function checkoutUnavailable(env, plan) {
   const mapped = checkoutPlan(plan);
-  if (!mapped) return "plan must be plus, pro_api, or topup_10";
+  if (!mapped) return "plan must be plus, pro_api, or topup_5";
   if (!env || !env.STRIPE_SECRET_KEY) {
     return "Stripe is not configured in this preview. Set STRIPE_SECRET_KEY to enable checkout.";
   }
@@ -98,7 +98,7 @@ export async function applyCheckoutEntitlement({ kv, email, plan, eventId, sessi
     }
   }
   const account = await ensureAccount(kv, accountEmail, now);
-  if (mapped === "topup_10") {
+  if (mapped === "topup_5") {
     const pack = loadCreditPack();
     const credits = creditsOf(account);
     credits.state_steps += pack.state_steps;
@@ -171,10 +171,10 @@ export function publicCheckoutConfig(env = {}) {
         overage: "$5 per +50,000 state_steps",
         overage_price_configured: Boolean(String(env.STRIPE_PRICE_PRO_OVERAGE || "").trim()),
       },
-      topup_10: {
-        price_display: "$10 one-time",
-        checkout: priceReady("topup_10"),
-        price_env: "STRIPE_PRICE_TOPUP_10",
+      topup_5: {
+        price_display: "$5 one-time",
+        checkout: priceReady("topup_5"),
+        price_env: "STRIPE_PRICE_TOPUP_5",
         state_steps: CREDIT_PACK.state_steps,
         hdrift_escalations: CREDIT_PACK.hdrift_escalations,
       },
