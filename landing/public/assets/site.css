@@ -403,7 +403,11 @@ section.alt .inner { max-width: var(--max); margin: 0 auto; padding: 80px 22px; 
 
 /* ----- Pricing ----- */
 .price-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.price-grid-pack { grid-template-columns: minmax(0, 320px); margin-top: 14px; }
+.price-grid-pack {
+  grid-template-columns: minmax(0, 420px);
+  justify-content: center;
+  margin-top: 14px;
+}
 .price-card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 22px; display: flex; flex-direction: column; gap: 8px; position: relative;
