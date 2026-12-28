@@ -59,6 +59,11 @@
       var res = await fetch(apiUrl() + "/memory?hub_id=" + encodeURIComponent(hub), { credentials: "same-origin" });
       var data = await res.json().catch(function () { return {}; });
       var triples = data.triples || [];
+      if (!triples.length && !signedIn()) {
+        var demo = await fetch(apiUrl() + "/demo", { credentials: "same-origin" });
+        var demoBody = await demo.json().catch(function () { return {}; });
+        triples = demoBody.triples || [];
+      }
       setMetric("inspect-facts", String(triples.length));
       var list = $("inspect-triples");
       if (list) {

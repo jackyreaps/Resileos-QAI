@@ -307,7 +307,7 @@ def answer_demo(message: str) -> dict[str, Any]:
         "inverse": False,
     }
     chip = {"CONFLICT": "conflict", "ABSTAINED": "abstained", "NO_ROWS": "no_rows"}.get(status)
-    return {
+    out = {
         "reply_text": reply,
         "value": reply,
         "status": status,
@@ -331,7 +331,14 @@ def answer_demo(message: str) -> dict[str, Any]:
         "audit": audit,
         "path": list(result.get("path") or []),
         "mouth": {"rendered": True, "writes_residual": False, "backend": "structured"},
+        "checkpoint_hash": hub.fingerprint(),
+        "relation": relation,
     }
+    if status == "CONFLICT":
+        from resileos.hub_conflict import attach_conflict_card
+
+        out = attach_conflict_card(out)
+    return out
 
 
 def demo_payload() -> dict[str, Any]:
@@ -354,14 +361,52 @@ def export_demo_snapshot() -> tuple[bytes, dict[str, Any]]:
     return dumps_snapshot(snapshot), snapshot
 
 
+def demo_timeline() -> dict[str, Any]:
+    """Append-only demo checkpoints. Reads never rewrite the chain."""
+    hub = get_demo_hub()
+    genesis = hashlib.sha256(b"world:demo.genesis").hexdigest()
+    rows = [
+        {
+            "state_step": 0,
+            "checkpoint_hash": genesis,
+            "prev_checkpoint_hash": genesis,
+            "summary": "demo hub ready",
+        }
+    ]
+    prev = genesis
+    for index, fact in enumerate(DEMO_FACTS, start=1):
+        digest = hashlib.sha256(repr((prev, fact)).encode("utf-8")).hexdigest()
+        label = " · ".join(str(part).replace("world:", "") for part in fact[:3])
+        rows.append(
+            {
+                "state_step": index,
+                "checkpoint_hash": digest,
+                "prev_checkpoint_hash": prev,
+                "summary": label,
+            }
+        )
+        prev = digest
+    return {
+        "hub_id": DEMO_WORLD,
+        "read_only": True,
+        "fingerprint": hub.fingerprint(),
+        "checkpoints": rows,
+        "tip": rows[-1]["checkpoint_hash"],
+    }
+
+
 def hub_public_state() -> dict[str, Any]:
     hub = get_demo_hub()
+    from resileos.hub_conflict import demo_prefix_rows
+
     return {
         "world": DEMO_WORLD,
         "read_only": True,
         "facts": len(DEMO_FACTS),
         "starters": [dict(row) for row in STARTERS],
         "fingerprint": hub.fingerprint(),
+        "triples": demo_prefix_rows(),
+        "timeline": demo_timeline()["checkpoints"],
     }
 
 
@@ -409,6 +454,7 @@ __all__ = [
     "DemoHub",
     "answer_demo",
     "demo_payload",
+    "demo_timeline",
     "export_demo_snapshot",
     "get_demo_hub",
     "hub_public_state",

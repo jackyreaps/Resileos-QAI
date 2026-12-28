@@ -15,10 +15,26 @@ from resileos.chat.ledger import (
 )
 from resileos.demo_hub import (
     answer_demo,
+    demo_timeline,
     export_demo_snapshot,
     get_demo_hub,
     hub_public_state,
 )
+from resileos.hub_conflict import (
+    ConflictError,
+    attach_conflict_card,
+    demo_prefix_rows,
+    prefix_match,
+    resolve_user_conflict,
+)
+from resileos.security.proof_receipt import (
+    ProofError,
+    build_receipt,
+    hops_from_reply,
+    verify_receipt,
+)
+from resileos.security.rslz_snapshot import genesis_checkpoint_hash
+from resileos.security.state_store import default_store
 
 
 class DemoAskBody(BaseModel):
@@ -42,6 +58,73 @@ class MemoryEditBody(BaseModel):
     obj: str
     new_relation: str | None = None
     new_obj: str | None = None
+
+
+class ConflictResolveBody(BaseModel):
+    hub_id: str = "anon"
+    action: str
+    subject: str = ""
+    relation: str
+    left_obj: str
+    right_obj: str
+
+
+class ProofShareBody(BaseModel):
+    share: bool = False
+    query: str = Field(default="", max_length=8000)
+    hub_id: str = "anon"
+    demo: bool = False
+
+
+class ProofVerifyBody(BaseModel):
+    receipt: dict[str, Any] | None = None
+    hash: str | None = None
+    lookup: str | None = None
+
+
+def _header(request: Request, name: str) -> str:
+    return str(request.headers.get(name) or "").strip()
+
+
+def request_signed_in(request: Request) -> bool:
+    """Trial and signed-out callers cannot resolve or write a user hub."""
+    if _header(request, "x-resileos-trial") == "1":
+        return False
+    decision = getattr(request.state, "resileos_decision", None)
+    if decision is None:
+        try:
+            from middleware.keyring import authenticate
+
+            decision = authenticate(request.headers, increment=False)
+            request.state.resileos_decision = decision
+        except Exception:
+            decision = None
+    if decision is not None and str(getattr(decision, "kind", "") or "") == "trial":
+        return False
+    if _header(request, "x-resileos-account"):
+        return True
+    if decision is not None and str(getattr(decision, "kind", "") or "") in {"session", "key", "account"}:
+        return True
+    try:
+        import app as app_module
+
+        if bool(getattr(app_module, "_AUTH_BYPASS", False)) and _header(request, "x-resileos-account"):
+            return True
+        if bool(getattr(app_module, "_AUTH_BYPASS", False)) and not _header(request, "x-resileos-trial"):
+            # Bypass without a trial stamp is treated as a signed-in test caller
+            # only when an account header is present.
+            return bool(_header(request, "x-api-key") or _header(request, "x-resileos-account"))
+    except Exception:
+        pass
+    return False
+
+
+def _conflict_http(exc: ConflictError) -> HTTPException:
+    return HTTPException(status_code=exc.status, detail={"detail": str(exc), "error": exc.code})
+
+
+def _proof_http(exc: ProofError) -> HTTPException:
+    return HTTPException(status_code=exc.status, detail={"detail": str(exc), "error": exc.code})
 
 
 def register_demo_routes(
@@ -118,6 +201,23 @@ def register_demo_routes(
         result["limit"] = PROBE_LIMIT
         return result
 
+    @app.get("/api/v1/demo/timeline", dependencies=deps)
+    def demo_checkpoint_timeline():
+        before = get_demo_hub().fingerprint()
+        body = demo_timeline()
+        if get_demo_hub().fingerprint() != before:
+            raise HTTPException(500, "demo hub mutated")
+        return body
+
+    @app.get("/api/v1/demo/prefix", dependencies=deps)
+    def demo_prefix(q: str = Query(default="", max_length=200)):
+        return {
+            "hub_id": "world:demo",
+            "read_only": True,
+            "query": q,
+            "triples": prefix_match(demo_prefix_rows(), q),
+        }
+
     @app.get("/api/v1/demo/export", dependencies=deps)
     def demo_export():
         body, snapshot = export_demo_snapshot()
@@ -132,11 +232,122 @@ def register_demo_routes(
         )
 
     @app.get("/api/v1/memory", dependencies=deps)
-    def memory_list(hub_id: str = Query(default="anon")):
+    def memory_list(
+        hub_id: str = Query(default="anon"),
+        prefix: str = Query(default="", max_length=200),
+        q: str = Query(default="", max_length=200),
+    ):
         try:
-            return list_user_ledger(get_titanos(), hub_id)
+            ledger = list_user_ledger(get_titanos(), hub_id)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
+        needle = prefix or q
+        if needle:
+            ledger["triples"] = prefix_match(ledger.get("triples") or [], needle)
+            ledger["query"] = needle
+        return ledger
+
+    @app.post("/api/v1/memory/resolve", dependencies=deps)
+    def memory_resolve(body: ConflictResolveBody, request: Request):
+        signed_in = request_signed_in(request)
+        try:
+            ledger = resolve_user_conflict(
+                get_titanos(),
+                hub_id=body.hub_id,
+                action=body.action,
+                subject=body.subject,
+                relation=body.relation,
+                left_obj=body.left_obj,
+                right_obj=body.right_obj,
+                signed_in=signed_in,
+            )
+        except ConflictError as exc:
+            raise _conflict_http(exc) from exc
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if ledger.get("wrote") and save is not None:
+            try:
+                save()
+            except Exception:
+                pass
+        return ledger
+
+    @app.post("/api/v1/proof/share", dependencies=deps)
+    def proof_share(body: ProofShareBody, request: Request):
+        if not body.share:
+            raise HTTPException(400, detail={"detail": "Proof receipts are created only when you share.", "error": "share_required"})
+        query = (body.query or "").strip()
+        if not query:
+            raise HTTPException(400, "Type a message.")
+        signed_in = request_signed_in(request)
+        from resileos.demo_hub import wants_demo
+
+        if body.demo or wants_demo(query) or not signed_in:
+            reply = answer_demo(query)
+            hub_scope = "world:demo"
+            checkpoint = str(reply.get("checkpoint_hash") or get_demo_hub().fingerprint())
+        else:
+            titan = get_titanos()
+            try:
+                ledger = list_user_ledger(titan, body.hub_id)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            triples = ledger.get("triples") or []
+            reply = {
+                "status": "ACCEPTED" if triples else "ABSTAINED",
+                "subject": ledger.get("subject"),
+                "hub_id": ledger.get("hub_id"),
+                "rows": [row.get("obj") for row in triples[:4]],
+                "claims": [],
+            }
+            # Re-ask the live hub only through the stored ledger rows for this query.
+            matched = prefix_match(triples, query, limit=8)
+            if matched:
+                reply["rows"] = matched
+                reply["status"] = "CONFLICT" if len(matched) > 1 else "ACCEPTED"
+                reply["claims"] = matched
+            hub_scope = f"user:{ledger.get('hub_id')}"
+            try:
+                from resileos.state_routes import resolve_caller
+
+                caller = resolve_caller(request)
+                record = default_store().peek(caller["account_hash"]) or {}
+                checkpoint = str(record.get("checkpoint_hash") or record.get("prev_checkpoint_hash") or genesis_checkpoint_hash())
+            except Exception:
+                checkpoint = genesis_checkpoint_hash()
+        reply = attach_conflict_card(reply, titanos=get_titanos() if signed_in else None, hub_id=body.hub_id)
+        try:
+            receipt = build_receipt(
+                query=query,
+                hops=hops_from_reply(reply),
+                checkpoint_hash=checkpoint,
+                status=str(reply.get("status") or ""),
+                hub_scope=hub_scope,
+            )
+        except ProofError as exc:
+            raise _proof_http(exc) from exc
+        return {"ok": True, "shared": True, "receipt": receipt}
+
+    @app.post("/api/v1/proof/verify", dependencies=deps)
+    def proof_verify(body: ProofVerifyBody):
+        if (body.hash or body.lookup) and not body.receipt:
+            raise HTTPException(
+                400,
+                detail={"detail": "Raw hash lookup is not allowed.", "error": "hash_lookup_forbidden"},
+            )
+        try:
+            return verify_receipt(body.receipt)
+        except ProofError as exc:
+            raise _proof_http(exc) from exc
+
+    @app.get("/api/v1/proof/verify", dependencies=deps)
+    def proof_verify_get(hash: str | None = Query(default=None), lookup: str | None = Query(default=None)):
+        raise HTTPException(
+            400,
+            detail={"detail": "Raw hash lookup is not allowed.", "error": "hash_lookup_forbidden"},
+        )
 
     @app.post("/api/v1/memory/confirm", dependencies=deps)
     def memory_confirm(body: MemoryConfirmBody):

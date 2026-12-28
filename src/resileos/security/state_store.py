@@ -106,12 +106,24 @@ class EphemeralStateStore:
         credit_hdrift: int = 0,
     ) -> dict[str, Any]:
         payload = default_payload()
+        genesis = genesis_checkpoint_hash()
+        checkpoint = hash_checkpoint(canonical_bytes(dict(payload)))
         return {
             "account_hash": account_hash,
             "tier": normalize_tier(tier, plan),
             "plan": plan,
             "payload": payload,
-            "prev_checkpoint_hash": genesis_checkpoint_hash(),
+            "prev_checkpoint_hash": genesis,
+            "checkpoint_hash": checkpoint,
+            "checkpoint_log": [
+                {
+                    "state_step": 0,
+                    "checkpoint_hash": checkpoint,
+                    "prev_checkpoint_hash": genesis,
+                    "summary": "genesis",
+                    "payload": deepcopy(payload),
+                }
+            ],
             "last_seen": now,
             "created_at": now,
             "credit_state_steps": int(credit_state_steps or 0),
@@ -177,11 +189,26 @@ class EphemeralStateStore:
             )
             previous = record.get("payload") or default_payload()
             record["payload"] = clean
-            record["prev_checkpoint_hash"] = (
+            previous_hash = (
                 str(checkpoint_hash)
                 if checkpoint_hash
                 else hash_checkpoint(canonical_bytes(dict(previous)))
             )
+            record["prev_checkpoint_hash"] = previous_hash
+            tip = hash_checkpoint(canonical_bytes(dict(clean)))
+            record["checkpoint_hash"] = tip
+            log = list(record.get("checkpoint_log") or [])
+            step = int((clean or {}).get("steps") or len(log))
+            log.append(
+                {
+                    "state_step": step,
+                    "checkpoint_hash": tip,
+                    "prev_checkpoint_hash": previous_hash,
+                    "summary": str((clean or {}).get("checkpoint") or f"step-{step}"),
+                    "payload": deepcopy(clean),
+                }
+            )
+            record["checkpoint_log"] = log
             record["tier"] = normalize_tier(tier, plan)
             record["plan"] = plan
             record["credit_state_steps"] = int(credit_state_steps or 0)
@@ -212,6 +239,32 @@ class EphemeralStateStore:
             present = account_hash in self._buffers
         _notify_session_evicted(gone)
         return present
+
+    def timeline(self, account_hash: str) -> list[dict[str, Any]]:
+        record = self.peek(account_hash)
+        if record is None:
+            record = self.get(account_hash, touch=False)
+        out = []
+        for row in list(record.get("checkpoint_log") or []):
+            out.append(
+                {
+                    "state_step": int(row.get("state_step") or 0),
+                    "checkpoint_hash": str(row.get("checkpoint_hash") or ""),
+                    "prev_checkpoint_hash": str(row.get("prev_checkpoint_hash") or ""),
+                    "summary": str(row.get("summary") or ""),
+                }
+            )
+        return out
+
+    def payload_at(self, account_hash: str, checkpoint_hash: str) -> dict[str, Any] | None:
+        record = self.peek(account_hash)
+        if record is None:
+            record = self.get(account_hash, touch=False)
+        want = str(checkpoint_hash or "").strip().lower()
+        for row in list(record.get("checkpoint_log") or []):
+            if str(row.get("checkpoint_hash") or "").lower() == want:
+                return deepcopy(row.get("payload") or {})
+        return None
 
     def peek(self, account_hash: str) -> dict[str, Any] | None:
         with self._lock:

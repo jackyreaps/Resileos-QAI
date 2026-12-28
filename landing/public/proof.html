@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Proof receipt — Resileos AI</title>
+  <meta name="description" content="A signed proof receipt for one shared answer. Verification checks the signature. Private hubs are never listed by hash." />
+  <meta name="theme-color" content="#090B10" />
+  <link rel="icon" href="/assets/gods/hermes.webp" />
+  <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <link rel="stylesheet" href="/assets/ui-kit.css" />
+  <style>
+    .proof-shell { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+    .proof-card {
+      border: 1px solid rgba(212, 163, 89, 0.28);
+      border-radius: 18px;
+      padding: 22px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .proof-card { overflow-wrap: anywhere; word-break: break-word; }
+    .proof-card h1 { font-family: var(--font-display, "Instrument Serif", Georgia, serif); font-weight: 400; }
+    .proof-card .micro, .proof-hop p { overflow-wrap: anywhere; word-break: break-all; }
+    .proof-status { font-family: var(--mono, "JetBrains Mono", monospace); font-size: 0.78rem; color: #9fe8dc; }
+    .proof-status.is-bad { color: #fb7185; }
+    .proof-hops { display: grid; gap: 8px; margin: 16px 0; }
+    .proof-hop {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .proof-hop code { color: #d7efe9; }
+    .proof-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <nav class="nav" aria-label="Primary">
+    <div class="nav-inner">
+      <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span> Resileos AI</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="nav-links" id="nav-menu">
+        <a class="nav-cta" href="/chat">Try Chat</a>
+        <a href="/how-it-works">How It Works</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/login">Sign In</a>
+      </div>
+    </div>
+  </nav>
+  <main id="main" class="proof-shell">
+    <p class="eyebrow">Shared proof</p>
+    <article class="proof-card" id="proof-card">
+      <h1>Proof receipt</h1>
+      <p class="proof-status" id="proof-status">Checking the signature…</p>
+      <p id="proof-query"></p>
+      <div class="proof-hops" id="proof-hops"></div>
+      <p class="micro" id="proof-checkpoint">checkpoint_hash</p>
+      <p class="micro" id="proof-time"></p>
+      <p class="micro" id="proof-signature"></p>
+      <div class="proof-actions">
+        <a class="btn btn-primary" id="proof-fork" href="/chat">Fork .rslz</a>
+        <a class="btn btn-ghost" href="/chat">Open Chat</a>
+      </div>
+    </article>
+  </main>
+  <script src="/assets/nav.js"></script>
+  <script src="/assets/proof.js"></script>
+  <script src="/assets/ui-kit.js"></script>
+</body>
+</html>

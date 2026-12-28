@@ -698,6 +698,15 @@ async def _run_assist(
         reply["assist"]["demo"] = True
         reply["assist"]["audit"] = reply.get("audit")
         reply["assist"]["read_only"] = True
+    from resileos.hub_conflict import attach_conflict_card
+
+    reply = attach_conflict_card(reply, titanos=titanos, hub_id=getattr(body, "hub_id", "anon"))
+    if reply.get("claims"):
+        reply["assist"]["claims"] = reply.get("claims")
+        reply["assist"]["conflict"] = reply.get("conflict")
+    if reply.get("checkpoint_hash"):
+        reply["assist"]["checkpoint_hash"] = reply.get("checkpoint_hash")
+    reply["assist"]["query"] = (body.message or "").strip()
     return to_jsonable(reply)
 
 
