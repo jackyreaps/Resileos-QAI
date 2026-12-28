@@ -860,6 +860,10 @@ async def _run_assist(
         reply["assist"]["conflict"] = reply.get("conflict")
     if reply.get("checkpoint_hash"):
         reply["assist"]["checkpoint_hash"] = reply.get("checkpoint_hash")
+    if reply.get("path"):
+        reply["assist"]["path"] = reply.get("path")
+    if reply.get("audit"):
+        reply["assist"]["audit"] = reply.get("audit")
     reply["assist"]["query"] = (body.message or "").strip()
 
     extract_blobs: list[str] = []

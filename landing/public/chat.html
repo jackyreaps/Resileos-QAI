@@ -317,6 +317,17 @@
                 overflow: hidden;
                 border-right-width: 0;
             }
+            html.app-open .workspace-3pane .history {
+                position: absolute;
+                transform: translateX(-105%);
+                width: min(320px, 88vw);
+                box-shadow: 16px 0 40px rgba(0, 0, 0, .28);
+                z-index: 6;
+            }
+            html.app-open .workspace-3pane .history.open {
+                transform: translateX(0);
+                width: min(320px, 88vw);
+            }
             html.app-open .history-scrim { display: none !important; }
         }
         .history-head {
@@ -2187,7 +2198,7 @@
                 closeHistory();
                 return;
             }
-            if (window.matchMedia('(min-width: 960px)').matches) openHistory();
+            if (window.matchMedia('(min-width: 960px)').matches && !document.querySelector('.workspace-3pane')) openHistory();
             else closeHistory();
         }
         document.getElementById('history-new').addEventListener('click', startNewConversation);
@@ -2434,7 +2445,7 @@
                     renderReply(bubble, { status: 'ERROR', value: r ? formatError(r, d) : formatError(null, {}) }, { ms: ms });
                     retryButton(bubble, payload, sent, text);
                 } else if (final) {
-                    const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist, learn_feedback: final.assist && final.assist.learn_feedback, claims: final.assist && final.assist.claims, conflict: final.assist && final.assist.conflict, checkpoint_hash: final.assist && final.assist.checkpoint_hash, query: final.assist && final.assist.query, demo: !!(final.assist && final.assist.demo), hub_id: final.assist && final.assist.demo ? 'world:demo' : '', chip: final.assist && final.assist.demo ? ((final.status || '') === 'conflict' ? 'conflict' : (final.status || '') === 'abstained' ? 'abstained' : null) : null };
+                    const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist, learn_feedback: final.assist && final.assist.learn_feedback, claims: final.assist && final.assist.claims, conflict: final.assist && final.assist.conflict, checkpoint_hash: final.assist && final.assist.checkpoint_hash, query: final.assist && final.assist.query, demo: !!(final.assist && final.assist.demo), hub_id: final.assist && final.assist.demo ? 'world:demo' : '', path: (final.assist && (final.assist.path || final.assist.evidence)) || [], hops: (final.assist && final.assist.hops) || [], audit: final.assist && final.assist.audit, learned_proposals: final.assist && final.assist.learned_proposals, proposed_triples: final.assist && final.assist.proposed_triples, chip: final.assist && final.assist.demo ? ((final.status || '') === 'conflict' ? 'conflict' : (final.status || '') === 'abstained' ? 'abstained' : null) : null };
                     finishTurn(bubble, d, sent, text, ms);
                 } else {
                     renderReply(bubble, { status: 'ERROR', value: failed ? "Couldn't finish. Try again." : 'The reply was cut off.' }, { ms: ms });

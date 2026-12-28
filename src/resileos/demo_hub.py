@@ -740,6 +740,40 @@ def export_template_snapshot(template_id: str) -> tuple[bytes, dict[str, Any]]:
     return dumps_snapshot(snapshot), snapshot
 
 
+def template_timeline(template_id: str) -> dict[str, Any]:
+    spec = _template_spec(template_id)
+    hub = get_template_hub(template_id)
+    genesis = hashlib.sha256(f"{spec['hub_id']}.genesis".encode("utf-8")).hexdigest()
+    rows = [
+        {
+            "state_step": 0,
+            "checkpoint_hash": genesis,
+            "prev_checkpoint_hash": genesis,
+            "summary": spec["title"],
+        }
+    ]
+    prev = genesis
+    for index, fact in enumerate(spec["facts"], start=1):
+        digest = hashlib.sha256(repr((prev, fact)).encode("utf-8")).hexdigest()
+        rows.append(
+            {
+                "state_step": index,
+                "checkpoint_hash": digest,
+                "prev_checkpoint_hash": prev,
+                "summary": " · ".join(str(part).replace("world:", "") for part in fact[:3]),
+            }
+        )
+        prev = digest
+    return {
+        "hub_id": spec["hub_id"],
+        "template_id": spec["id"],
+        "read_only": True,
+        "fingerprint": hub.fingerprint(),
+        "checkpoints": rows,
+        "tip": rows[-1]["checkpoint_hash"],
+    }
+
+
 def template_public_state(template_id: str, *, include_export: bool = False) -> dict[str, Any]:
     spec = _template_spec(template_id)
     hub = get_template_hub(template_id)
@@ -765,6 +799,7 @@ def template_public_state(template_id: str, *, include_export: bool = False) -> 
         "snapshot_bytes": len(body),
         "snapshot_format": "rslz",
         "portable_public": bool(snapshot.get("portable_public")),
+        "timeline": template_timeline(template_id)["checkpoints"],
     }
     if include_export:
         out["snapshot"] = snapshot

@@ -196,6 +196,7 @@
         paintHealth(data);
         paintTriples(data.triples || []);
         paintGraph(data.consolidation && data.consolidation.derived);
+        paintTimeline(data.timeline || []);
         var starters = $("starter-chips");
         if (starters && data.starters) {
           starters.querySelectorAll("[data-starter]").forEach(function (btn, index) {
@@ -234,6 +235,24 @@
       });
       paintTriples(ledger.triples || []);
     } catch (err) { /* memory is optional */ }
+  }
+
+  function paintTimeline(rows) {
+    var track = $("checkpoint-track");
+    if (!track || !rows || !rows.length) return;
+    track.replaceChildren();
+    rows.forEach(function (row, index) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "checkpoint-step" + (index === rows.length - 1 ? " is-tip" : "");
+      var strong = document.createElement("strong");
+      strong.textContent = "state_step " + row.state_step;
+      var span = document.createElement("span");
+      span.textContent = shortHash(row.checkpoint_hash);
+      btn.appendChild(strong);
+      btn.appendChild(span);
+      track.appendChild(btn);
+    });
   }
 
   function paintGraph(derived) {
@@ -275,6 +294,7 @@
     var trail = assist.trail || [];
     var latency = opts && typeof opts.ms === "number" ? Math.round(opts.ms) : null;
     var hopCount = hops.length || path.length || 0;
+    if (!path.length && assist.path) path = assist.path;
     if (!hopCount && !trail.length && latency == null && !(data && data.audit)) return;
     var fold = document.createElement("details");
     fold.className = "inspect-hops";
@@ -288,6 +308,12 @@
       var p = document.createElement("p");
       p.className = "micro";
       p.textContent = step.label || step.step || "";
+      fold.appendChild(p);
+    });
+    ["Store", "Derive", "Abstain"].forEach(function (label) {
+      var p = document.createElement("p");
+      p.className = "micro";
+      p.textContent = label;
       fold.appendChild(p);
     });
     (hops.length ? hops : path).forEach(function (hop, index) {
@@ -517,6 +543,8 @@
     wrapReplies();
     setHubRail(window.innerWidth > 980);
     setInspect(window.innerWidth > 980);
+    var history = $("history-panel");
+    if (history) history.classList.remove("open");
     loadTemplates().then(function () {
       selectHub({ id: "world:demo", label: "world:demo · read-only", templateId: "" });
     });

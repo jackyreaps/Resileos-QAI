@@ -211,6 +211,9 @@
 
   async function loadTimeline() {
     try {
+      if (window.ResileosWorkspace && window.ResileosWorkspace.templateId && window.ResileosWorkspace.templateId()) {
+        return;
+      }
       if (signedIn()) {
         var res = await fetch(apiUrl() + "/state/timeline", { credentials: "same-origin" });
         if (res.ok) {

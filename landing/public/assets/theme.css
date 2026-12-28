@@ -797,7 +797,7 @@ html:not([data-theme]) .page-jump a:hover {
   width: min(280px, 92vw);
   flex-shrink: 0;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(16, 20, 28, 0.88);
+  background: #10141c;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -861,6 +861,15 @@ html:not([data-theme]) .page-jump a:hover {
   color: inherit;
   border-radius: 10px;
   padding: 7px 8px;
+}
+#inspect-triples {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+#inspect-triples li {
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .inspect-hops {
   margin-top: 8px;
