@@ -243,7 +243,15 @@ def register_stream_routes(app: Any, auth_dep: Any, *, owner_dep: Any, get_titan
         stream = HUB.create(owner)
 
         async def run(b: Any, on_event: Callable) -> dict:
-            return await assist_mod.run_assist(b, titanos=titan, factor_pool=FactorPool(), on_event=on_event)
+            from resileos.demo_routes import request_signed_in
+
+            return await assist_mod.run_assist(
+                b,
+                titanos=titan,
+                factor_pool=FactorPool(),
+                on_event=on_event,
+                signed_in=request_signed_in(request),
+            )
 
         stream.task = asyncio.ensure_future(produce(stream, body, run=run, prose_allowed=prose_allowed))
         return StreamingResponse(emit(stream, 0, request), media_type="text/event-stream",

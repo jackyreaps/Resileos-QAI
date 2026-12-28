@@ -15,10 +15,16 @@ from resileos.chat.ledger import (
 )
 from resileos.demo_hub import (
     answer_demo,
+    answer_template,
     demo_timeline,
     export_demo_snapshot,
+    export_template_snapshot,
+    fork_template_into_user_hub,
     get_demo_hub,
+    get_template,
     hub_public_state,
+    list_templates,
+    template_consolidation,
 )
 from resileos.hub_conflict import (
     ConflictError,
@@ -50,6 +56,15 @@ class MemoryConfirmBody(BaseModel):
     hub_id: str = "anon"
     relation: str
     obj: str
+    subject: str | None = None
+
+
+class TemplateAskBody(BaseModel):
+    message: str = Field(default="", max_length=8000)
+
+
+class TemplateForkBody(BaseModel):
+    hub_id: str = "anon"
 
 
 class MemoryEditBody(BaseModel):
@@ -218,6 +233,81 @@ def register_demo_routes(
             "triples": prefix_match(demo_prefix_rows(), q),
         }
 
+    @app.get("/api/v1/demo/templates", dependencies=deps)
+    def demo_templates():
+        before = get_demo_hub().fingerprint()
+        body = list_templates()
+        if get_demo_hub().fingerprint() != before:
+            raise HTTPException(500, "demo hub mutated")
+        return body
+
+    @app.get("/api/v1/demo/templates/{template_id}", dependencies=deps)
+    def demo_template_detail(template_id: str):
+        try:
+            return get_template(template_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+    @app.get("/api/v1/demo/templates/{template_id}/export", dependencies=deps)
+    def demo_template_export(template_id: str):
+        try:
+            body, snapshot = export_template_snapshot(template_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return Response(
+            content=body,
+            media_type="application/json",
+            headers={
+                "Content-Disposition": f'attachment; filename="{template_id}.rslz"',
+                "X-Resileos-Snapshot-Format": "rslz",
+                "X-Resileos-Snapshot-Bytes": str(len(body)),
+                "X-Resileos-Portable-Public": "1" if snapshot.get("portable_public") else "0",
+            },
+        )
+
+    @app.get("/api/v1/demo/templates/{template_id}/consolidation", dependencies=deps)
+    def demo_template_consolidation(template_id: str):
+        try:
+            return template_consolidation(template_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+    @app.post("/api/v1/demo/templates/{template_id}/ask", dependencies=deps)
+    def demo_template_ask(template_id: str, body: TemplateAskBody):
+        text = (body.message or "").strip()
+        if not text:
+            raise HTTPException(400, "Type a message.")
+        try:
+            return answer_template(template_id, text)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+    @app.post("/api/v1/demo/templates/{template_id}/fork", dependencies=deps)
+    def demo_template_fork(template_id: str, body: TemplateForkBody, request: Request):
+        if not request_signed_in(request):
+            raise HTTPException(
+                401,
+                detail={"detail": "Sign in to fork a starter template into your hub.", "error": "sign_in_required"},
+            )
+        try:
+            ledger = fork_template_into_user_hub(get_titanos(), template_id, body.hub_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except Exception as exc:
+            from resileos.hub_conflict import ConflictError
+
+            if isinstance(exc, ConflictError):
+                raise _conflict_http(exc) from exc
+            if isinstance(exc, ValueError):
+                raise HTTPException(400, str(exc)) from exc
+            raise
+        if ledger.get("wrote") and save is not None:
+            try:
+                save()
+            except Exception:
+                pass
+        return ledger
+
     @app.get("/api/v1/demo/export", dependencies=deps)
     def demo_export():
         body, snapshot = export_demo_snapshot()
@@ -350,17 +440,26 @@ def register_demo_routes(
         )
 
     @app.post("/api/v1/memory/confirm", dependencies=deps)
-    def memory_confirm(body: MemoryConfirmBody):
+    def memory_confirm(body: MemoryConfirmBody, request: Request):
+        if not request_signed_in(request):
+            raise HTTPException(
+                401,
+                detail={"detail": "Sign in to save a proposed fact.", "error": "sign_in_required"},
+            )
         relation = (body.relation or "").strip()
         obj = (body.obj or "").strip()
         if not relation or not obj:
             raise HTTPException(400, "relation and obj are required")
+        if str(body.hub_id or "").startswith("world:") or str(body.hub_id or "") in {"demo", "world:demo"}:
+            raise HTTPException(403, "The demo sample is read-only.")
         titan = get_titanos()
         try:
             subject = user_subject(body.hub_id)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         titan.learn(subject, relation, obj)
+        if body.subject:
+            titan.learn(subject, "stated", f"{body.subject} {relation} {obj}")
         if save is not None:
             try:
                 save()

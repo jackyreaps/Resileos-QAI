@@ -155,7 +155,15 @@ def attach_conflict_card(reply: dict[str, Any], *, titanos: Any = None, hub_id: 
     )
     hub = str(reply.get("hub_id") or hub_id or "")
     claims: list[dict[str, Any]] = []
-    if reply.get("demo") or hub == DEMO_WORLD or is_shared_hub(hub):
+    template_id = str(reply.get("template_id") or "")
+    if template_id:
+        from resileos.demo_hub import get_template_hub
+
+        facts = list(getattr(get_template_hub(template_id)._titan, "facts", []) or [])
+        claims = claims_from_facts(facts, subject, relation, source=hub or template_id)
+        reply["conflict_scope"] = "world"
+        reply["resolve_allowed"] = False
+    elif reply.get("demo") or hub == DEMO_WORLD or is_shared_hub(hub):
         claims = demo_conflict_claims(subject or "world:france", relation or "capital")
         reply["conflict_scope"] = "world"
         reply["resolve_allowed"] = False

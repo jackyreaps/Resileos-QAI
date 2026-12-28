@@ -68,11 +68,12 @@ def _demo_config():
 class DemoHub:
     """Isolated seeded store plus a capability-reduced read view."""
 
-    def __init__(self) -> None:
+    def __init__(self, facts: tuple[tuple, ...] | None = None) -> None:
         from titanos import Titanos
 
         titan = Titanos(_demo_config())
-        for fact in DEMO_FACTS:
+        seed = DEMO_FACTS if facts is None else facts
+        for fact in seed:
             if len(fact) == 3:
                 titan.learn(fact[0], fact[1], fact[2])
             else:
@@ -81,6 +82,7 @@ class DemoHub:
                 )
         self._titan = titan
         self._view = TitanosReadView.from_titanos(titan)
+        self._seed = tuple(seed)
         self._fingerprint = self.fingerprint()
 
     @property
@@ -462,4 +464,435 @@ __all__ = [
     "reset_demo_hub",
     "starter_id",
     "wants_demo",
+    "TEMPLATES",
+    "list_templates",
+    "get_template",
+    "template_public_state",
+    "export_template_snapshot",
+    "template_consolidation",
+    "reset_template_hubs",
+    "fork_template_into_user_hub",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Read-only specialist .rslz starter templates. Each graph is an isolated
+# DemoHub. Listing, asking, and exporting never write the live store.
+# ---------------------------------------------------------------------------
+
+TEMPLATES: tuple[dict[str, Any], ...] = (
+    {
+        "id": "codebase-auditor",
+        "title": "Codebase & Architecture Auditor",
+        "summary": "Services, module dependencies, invariants, and a dated deprecation conflict.",
+        "hub_id": "world:template:codebase-auditor",
+        "facts": (
+            ("world:api_gateway", "depends_on", "world:auth_service"),
+            ("world:auth_service", "depends_on", "world:user_store"),
+            ("world:user_store", "located_in", "us-east"),
+            ("world:api_gateway", "invariant", "auth_required"),
+            ("world:legacy_xml", "status", "deprecated", "2000-01-01", "2099-12-31"),
+            ("world:legacy_xml", "status", "required", "2000-01-01", "2099-12-31"),
+        ),
+        "starters": (
+            {
+                "id": "chain",
+                "prompt": "Where is the store that the API gateway depends on, through auth?",
+                "hint": "Follows gateway → auth → user store → region.",
+                "start": "world:api_gateway",
+                "relations": ("depends_on", "depends_on", "located_in"),
+            },
+            {
+                "id": "conflict",
+                "prompt": "What is the status of legacy XML?",
+                "hint": "Shows a dated deprecation conflict.",
+                "subject": "world:legacy_xml",
+                "relation": "status",
+            },
+            {
+                "id": "ask",
+                "prompt": "What invariant does the API gateway keep?",
+                "hint": "Reads one saved architecture fact.",
+                "subject": "world:api_gateway",
+                "relation": "invariant",
+            },
+        ),
+    },
+    {
+        "id": "research-citation",
+        "title": "Research & Citation Graph",
+        "summary": "Papers, methods, replications, and a conflicting benchmark claim.",
+        "hub_id": "world:template:research-citation",
+        "facts": (
+            ("world:paper_atlas", "cites", "world:paper_helix"),
+            ("world:paper_helix", "uses_method", "world:contrastive_probe"),
+            ("world:paper_atlas", "replicated_by", "world:lab_north"),
+            ("world:lab_north", "located_in", "boston"),
+            ("world:bench_helix", "score", "0.91", "2000-01-01", "2099-12-31"),
+            ("world:bench_helix", "score", "0.74", "2000-01-01", "2099-12-31"),
+        ),
+        "starters": (
+            {
+                "id": "chain",
+                "prompt": "Which method does the paper that Atlas cites use?",
+                "hint": "Follows citation then method.",
+                "start": "world:paper_atlas",
+                "relations": ("cites", "uses_method"),
+            },
+            {
+                "id": "conflict",
+                "prompt": "What score did the Helix benchmark report?",
+                "hint": "Shows two overlapping 2023 claims.",
+                "subject": "world:bench_helix",
+                "relation": "score",
+            },
+            {
+                "id": "ask",
+                "prompt": "Who replicated the Atlas paper?",
+                "hint": "Reads one saved citation fact.",
+                "subject": "world:paper_atlas",
+                "relation": "replicated_by",
+            },
+        ),
+    },
+    {
+        "id": "contract-timeline",
+        "title": "Contract & Timeline Tracker",
+        "summary": "Clauses, renewal dates, obligations, and a superseding amendment conflict.",
+        "hub_id": "world:template:contract-timeline",
+        "facts": (
+            ("world:msa_acme", "renewal_date", "2026-03-01"),
+            ("world:msa_acme", "obligates", "world:vendor_sla"),
+            ("world:vendor_sla", "requires", "uptime_99_9"),
+            ("world:msa_acme", "party", "world:acme"),
+            ("world:msa_acme", "term", "12_months", "2000-01-01", "2099-12-31"),
+            ("world:msa_acme", "term", "24_months", "2000-01-01", "2099-12-31"),
+        ),
+        "starters": (
+            {
+                "id": "chain",
+                "prompt": "What does the SLA obligated by the Acme MSA require?",
+                "hint": "Follows obligation then requirement.",
+                "start": "world:msa_acme",
+                "relations": ("obligates", "requires"),
+            },
+            {
+                "id": "conflict",
+                "prompt": "What is the term of the Acme MSA?",
+                "hint": "Shows an overlapping amendment conflict.",
+                "subject": "world:msa_acme",
+                "relation": "term",
+            },
+            {
+                "id": "ask",
+                "prompt": "When does the Acme MSA renew?",
+                "hint": "Reads one saved renewal date.",
+                "subject": "world:msa_acme",
+                "relation": "renewal_date",
+            },
+        ),
+    },
+    {
+        "id": "world-bible",
+        "title": "World-Building Bible",
+        "summary": "Factions, locations, lore timelines, and a conflicting historical chronicle.",
+        "hub_id": "world:template:world-bible",
+        "facts": (
+            ("world:house_vale", "allied_with", "world:house_orin"),
+            ("world:house_vale", "seat", "world:highkeep"),
+            ("world:highkeep", "located_in", "world:northreach"),
+            ("world:house_orin", "seat", "world:saltmere"),
+            ("world:chronicle", "founding", "1042", "2000-01-01", "2099-12-31"),
+            ("world:chronicle", "founding", "1108", "2000-01-01", "2099-12-31"),
+        ),
+        "starters": (
+            {
+                "id": "chain",
+                "prompt": "Where is the seat of House Vale located?",
+                "hint": "Follows seat then location.",
+                "start": "world:house_vale",
+                "relations": ("seat", "located_in"),
+            },
+            {
+                "id": "conflict",
+                "prompt": "When was the chronicle founded?",
+                "hint": "Shows two overlapping founding years.",
+                "subject": "world:chronicle",
+                "relation": "founding",
+            },
+            {
+                "id": "ask",
+                "prompt": "Who is House Vale allied with?",
+                "hint": "Reads one saved lore fact.",
+                "subject": "world:house_vale",
+                "relation": "allied_with",
+            },
+        ),
+    },
+)
+
+_TEMPLATE_BY_ID = {row["id"]: row for row in TEMPLATES}
+_TEMPLATE_HUBS: dict[str, DemoHub] = {}
+
+
+def _template_spec(template_id: str) -> dict[str, Any]:
+    spec = _TEMPLATE_BY_ID.get(str(template_id or "").strip())
+    if spec is None:
+        raise KeyError(f"unknown template: {template_id}")
+    return spec
+
+
+def get_template_hub(template_id: str) -> DemoHub:
+    spec = _template_spec(template_id)
+    hub = _TEMPLATE_HUBS.get(spec["id"])
+    if hub is None:
+        hub = DemoHub(spec["facts"])
+        _TEMPLATE_HUBS[spec["id"]] = hub
+    return hub
+
+
+def reset_template_hubs() -> None:
+    _TEMPLATE_HUBS.clear()
+
+
+def _plain_token(value: Any) -> str:
+    return str(value or "").replace("world:", "").replace("user:", "")
+
+
+def template_triples(template_id: str) -> list[dict[str, Any]]:
+    spec = _template_spec(template_id)
+    rows = []
+    for fact in spec["facts"]:
+        rows.append(
+            {
+                "subject": fact[0],
+                "relation": fact[1],
+                "obj": fact[2],
+                "valid_from": fact[3] if len(fact) > 3 else None,
+                "valid_to": fact[4] if len(fact) > 4 else None,
+                "hub_id": spec["hub_id"],
+                "read_only": True,
+            }
+        )
+    return rows
+
+
+def template_consolidation(template_id: str) -> dict[str, Any]:
+    """Derived multi-hop links computed only from the template's real triples."""
+    spec = _template_spec(template_id)
+    triples = template_triples(template_id)
+    by_subject: dict[str, list[dict[str, Any]]] = {}
+    for row in triples:
+        by_subject.setdefault(str(row["subject"]), []).append(row)
+    derived: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for left in triples:
+        for right in by_subject.get(str(left["obj"]), []):
+            key = (str(left["subject"]), str(left["relation"]), str(right["relation"]), str(right["obj"]))
+            if key in seen:
+                continue
+            seen.add(key)
+            derived.append(
+                {
+                    "start": left["subject"],
+                    "via": [left["relation"], right["relation"]],
+                    "end": right["obj"],
+                    "path": [
+                        {"subject": left["subject"], "relation": left["relation"], "obj": left["obj"]},
+                        {"subject": right["subject"], "relation": right["relation"], "obj": right["obj"]},
+                    ],
+                }
+            )
+    hub = get_template_hub(template_id)
+    return {
+        "template_id": spec["id"],
+        "hub_id": spec["hub_id"],
+        "read_only": True,
+        "triple_count": len(triples),
+        "derived_count": len(derived),
+        "derived": derived,
+        "fingerprint": hub.fingerprint(),
+        "summary": (
+            f"{len(triples)} saved facts, {len(derived)} derived multi-hop "
+            f"link{'s' if len(derived) != 1 else ''} from those facts."
+        ),
+    }
+
+
+def _template_payload(template_id: str) -> dict[str, Any]:
+    spec = _template_spec(template_id)
+    payload = default_payload(4)
+    digest = hashlib.sha256(repr(spec["facts"]).encode("utf-8")).digest()
+    payload["vector"] = [((digest[i] / 255.0) - 0.5) * 0.2 for i in range(4)]
+    payload["checkpoint"] = spec["id"]
+    payload["steps"] = len(spec["facts"])
+    return payload
+
+
+def export_template_snapshot(template_id: str) -> tuple[bytes, dict[str, Any]]:
+    spec = _template_spec(template_id)
+    snapshot = build_snapshot(
+        _template_payload(template_id),
+        account=spec["hub_id"],
+        portable_public=True,
+        created_at_ms=0,
+    )
+    return dumps_snapshot(snapshot), snapshot
+
+
+def template_public_state(template_id: str, *, include_export: bool = False) -> dict[str, Any]:
+    spec = _template_spec(template_id)
+    hub = get_template_hub(template_id)
+    before = hub.fingerprint()
+    triples = template_triples(template_id)
+    consolidation = template_consolidation(template_id)
+    body, snapshot = export_template_snapshot(template_id)
+    if hub.fingerprint() != before or not hub.unchanged():
+        raise RuntimeError("template hub mutated during a read")
+    out = {
+        "id": spec["id"],
+        "title": spec["title"],
+        "summary": spec["summary"],
+        "hub_id": spec["hub_id"],
+        "read_only": True,
+        "triple_count": len(triples),
+        "triples": triples,
+        "starters": [dict(row) for row in spec["starters"]],
+        "fingerprint": hub.fingerprint(),
+        "checkpoint_hash": hub.fingerprint(),
+        "state_step": len(triples),
+        "consolidation": consolidation,
+        "snapshot_bytes": len(body),
+        "snapshot_format": "rslz",
+        "portable_public": bool(snapshot.get("portable_public")),
+    }
+    if include_export:
+        out["snapshot"] = snapshot
+    return out
+
+
+def list_templates() -> dict[str, Any]:
+    rows = [template_public_state(spec["id"]) for spec in TEMPLATES]
+    return {
+        "read_only": True,
+        "count": len(rows),
+        "templates": rows,
+    }
+
+
+def get_template(template_id: str) -> dict[str, Any]:
+    return template_public_state(template_id, include_export=True)
+
+
+def answer_template(template_id: str, message: str) -> dict[str, Any]:
+    """Answer one starter or ask against a template. Never writes."""
+    spec = _template_spec(template_id)
+    hub = get_template_hub(template_id)
+    before = hub.fingerprint()
+    text = " ".join((message or "").strip().lower().rstrip("?.!").split())
+    chosen = None
+    for row in spec["starters"]:
+        prompt = " ".join(str(row["prompt"]).strip().lower().rstrip("?.!").split())
+        if text == prompt:
+            chosen = row
+            break
+    if chosen is None:
+        chosen = spec["starters"][0]
+    if chosen.get("id") == "chain":
+        result = hub.chain(str(chosen["start"]), list(chosen["relations"]))
+        rows = [{"subject": s, "relation": r, "obj": o} for s, r, o in result.get("path") or []]
+        if result["status"] == "ACCEPTED":
+            reply = " → ".join(
+                [_plain_token(result.get("start"))]
+                + [_plain_token(step[2]) for step in (result.get("path") or [])]
+            )
+        else:
+            reply = _mouth(rows, message, result["status"])
+        tool = "resileos_chain"
+        subject = str(chosen["start"])
+        relation = str((chosen.get("relations") or ["related"])[-1])
+    else:
+        subject = str(chosen.get("subject") or spec["facts"][0][0])
+        relation = str(chosen.get("relation") or spec["facts"][0][1])
+        result = hub.ask(subject, relation)
+        rows = [
+            {"subject": subject, "relation": relation, "obj": obj}
+            for obj in result.get("rows") or []
+        ]
+        reply = _mouth(rows, message, result["status"])
+        tool = "resileos_ask"
+    if hub.fingerprint() != before or not hub.unchanged():
+        raise RuntimeError("template hub mutated during a read")
+    status = str(result.get("status") or "ABSTAINED")
+    hop = str(result.get("hop_status") or "")
+    audit = _audit(status, hop)
+    out = {
+        "reply_text": reply,
+        "value": reply,
+        "status": status,
+        "action_taken": {
+            "class": "TOOL_FACT",
+            "action": "ask",
+            "tool": tool,
+            "subject": subject,
+            "relation": relation,
+            "obj": result.get("value"),
+            "rows": list(result.get("rows") or []),
+            "wrote": False,
+        },
+        "hub_id": spec["hub_id"],
+        "template_id": spec["id"],
+        "subject": subject,
+        "relation": relation,
+        "rows": list(result.get("rows") or []),
+        "demo": True,
+        "read_only": True,
+        "audit": audit,
+        "path": list(result.get("path") or []),
+        "checkpoint_hash": hub.fingerprint(),
+        "verified": status == "ACCEPTED",
+        "source": "template",
+    }
+    if status == "CONFLICT":
+        from resileos.hub_conflict import attach_conflict_card
+
+        out = attach_conflict_card(out)
+        out["resolve_allowed"] = False
+    return out
+
+
+def fork_template_into_user_hub(titanos: Any, template_id: str, hub_id: str) -> dict[str, Any]:
+    """Copy template triples into a signed-in user hub. Templates stay unchanged."""
+    from resileos.chat.ledger import list_user_ledger, user_subject
+    from resileos.hub_conflict import require_user_hub
+
+    hub = require_user_hub(hub_id)
+    spec = _template_spec(template_id)
+    template = get_template_hub(template_id)
+    before = template.fingerprint()
+    owner = user_subject(hub)
+    wrote = 0
+    for fact in spec["facts"]:
+        relation = str(fact[1])
+        obj = str(fact[2])
+        kwargs = {}
+        if len(fact) > 3:
+            kwargs["valid_from"] = fact[3]
+            kwargs["valid_to"] = fact[4]
+        titanos.learn(owner, relation, obj, **kwargs)
+        wrote += 1
+        titanos.learn(owner, "stated", f"{_plain_token(fact[0])} {relation} {_plain_token(obj)}")
+        wrote += 1
+    if template.fingerprint() != before or not template.unchanged():
+        raise RuntimeError("template hub mutated during fork")
+    ledger = list_user_ledger(titanos, hub)
+    ledger["wrote"] = True
+    ledger["forked"] = wrote
+    ledger["template_id"] = spec["id"]
+    ledger["source_hub"] = spec["hub_id"]
+    ledger["read_only_source"] = True
+    return ledger
+
+
+def get_template_hub_checked(template_id: str) -> DemoHub:
+    return get_template_hub(template_id)
