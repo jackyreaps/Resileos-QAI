@@ -347,6 +347,92 @@ def register_state_routes(
             return _error_response(exc)
         return {"status": "seeded", "payload": record["payload"]}
 
+    def state_timeline(request: Request):
+        caller = resolve_caller(request)
+        store = default_store()
+        store.get(
+            caller["account_hash"],
+            tier=caller["tier"],
+            plan=caller["plan"],
+            **_store_credits(caller),
+        )
+        log = store.timeline(caller["account_hash"])
+        record = store.peek(caller["account_hash"]) or {}
+        return {
+            "hub_id": caller["account_hash"],
+            "read_only": False,
+            "checkpoints": log,
+            "tip": record.get("checkpoint_hash") or record.get("prev_checkpoint_hash"),
+            "chain_intact": _chain_intact(log),
+        }
+
+    async def state_fork(request: Request):
+        caller = resolve_caller(request)
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="fork body must be JSON") from exc
+        checkpoint = str((body or {}).get("checkpoint_hash") or "").strip().lower()
+        action = str((body or {}).get("action") or "export").strip().lower()
+        if action not in {"export", "branch"}:
+            raise HTTPException(status_code=400, detail="action must be export or branch")
+        store = default_store()
+        store.get(
+            caller["account_hash"],
+            tier=caller["tier"],
+            plan=caller["plan"],
+            **_store_credits(caller),
+        )
+        before = store.timeline(caller["account_hash"])
+        payload = store.payload_at(caller["account_hash"], checkpoint)
+        if payload is None:
+            raise HTTPException(status_code=404, detail="unknown checkpoint")
+        if action == "export":
+            try:
+                snapshot = build_snapshot(
+                    payload,
+                    account=caller["account"],
+                    prev_checkpoint=checkpoint,
+                )
+            except SnapshotKeyError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            except SnapshotError as exc:
+                return _error_response(exc)
+            after = store.timeline(caller["account_hash"])
+            if after != before:
+                raise HTTPException(status_code=500, detail="checkpoint chain mutated")
+            return Response(
+                content=dumps_snapshot(snapshot),
+                media_type="application/json",
+                headers={
+                    "Content-Disposition": 'attachment; filename="fork.rslz"',
+                    "X-Resileos-Snapshot-Format": "rslz",
+                    "X-Resileos-Checkpoint-Hash": checkpoint,
+                },
+            )
+        # Fork-on-write: restore the historical payload as a new tip.
+        # The append-only log keeps every earlier hash.
+        record = store.put_payload(
+            caller["account_hash"],
+            payload,
+            tier=caller["tier"],
+            plan=caller["plan"],
+            **_store_credits(caller),
+        )
+        after = store.timeline(caller["account_hash"])
+        if after[: len(before)] != before:
+            raise HTTPException(status_code=500, detail="checkpoint chain truncated")
+        return {
+            "status": "forked",
+            "action": "branch",
+            "from_checkpoint_hash": checkpoint,
+            "checkpoint_hash": record.get("checkpoint_hash"),
+            "prev_checkpoint_hash": record.get("prev_checkpoint_hash"),
+            "payload": record["payload"],
+            "checkpoints": after,
+            "chain_intact": _chain_intact(after),
+        }
+
     for prefix in STATE_PREFIXES:
         app.add_api_route(f"{prefix}/export", export_state, methods=["GET"], dependencies=deps)
         app.add_api_route(f"{prefix}/import", import_state, methods=["POST"], dependencies=deps)
@@ -355,6 +441,24 @@ def register_state_routes(
         app.add_api_route(f"{prefix}/telemetry", state_telemetry, methods=["GET"], dependencies=deps)
         app.add_api_route(f"{prefix}/logout", state_logout, methods=["POST"], dependencies=deps)
         app.add_api_route(f"{prefix}/seed", seed_state, methods=["POST"], dependencies=deps)
+        app.add_api_route(f"{prefix}/timeline", state_timeline, methods=["GET"], dependencies=deps)
+        app.add_api_route(f"{prefix}/fork", state_fork, methods=["POST"], dependencies=deps)
+
+
+def _chain_intact(log: list) -> bool:
+    rows = list(log or [])
+    hashes = [str(row.get("checkpoint_hash") or "") for row in rows]
+    if len(hashes) != len(set(hashes)):
+        # Fork-on-write may restore an earlier payload, so a hash can repeat
+        # as a new tip. Earlier entries must still be present in order.
+        pass
+    for index in range(1, len(rows)):
+        prev = str(rows[index].get("prev_checkpoint_hash") or "")
+        earlier = set(hashes[:index])
+        earlier.update(str(row.get("prev_checkpoint_hash") or "") for row in rows[:index])
+        if prev and prev not in earlier:
+            return False
+    return True
 
 
 __all__ = ["STATE_PREFIXES", "register_state_routes", "resolve_caller"]

@@ -71,10 +71,17 @@ const PUBLIC_API = [
   ["GET", ["demo", "crawl"]],
   ["POST", ["demo", "crawl"]],
   ["GET", ["demo", "world-status"]],
+  ["GET", ["demo", "timeline"]],
+  ["GET", ["demo", "prefix"]],
   ["GET", ["memory"]],
   ["POST", ["memory", "confirm"]],
+  ["POST", ["memory", "resolve"]],
   ["PUT", ["memory"]],
   ["DELETE", ["memory"]],
+  ["GET", ["state", "timeline"]],
+  ["POST", ["state", "fork"]],
+  ["POST", ["proof", "share"]],
+  ["POST", ["proof", "verify"]],
 ];
 
 export function publicApiAllowed(method, parts) {

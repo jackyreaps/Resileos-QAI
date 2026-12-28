@@ -624,6 +624,124 @@ html:not([data-theme]) .page-jump a:hover {
 }
 .inspect-toggle { display: none; }
 
+.checkpoint-bar {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(16, 20, 28, 0.72);
+  position: relative;
+  z-index: 6;
+}
+.checkpoint-kicker {
+  font-family: var(--mono, "JetBrains Mono", monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d7c4a0;
+}
+.checkpoint-track {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+.checkpoint-step {
+  flex: 0 0 auto;
+  min-width: 92px;
+  border: 1px solid rgba(212, 163, 89, 0.28);
+  background: rgba(212, 163, 89, 0.08);
+  color: inherit;
+  border-radius: 12px;
+  padding: 6px 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.checkpoint-step strong {
+  display: block;
+  font-family: var(--mono, "JetBrains Mono", monospace);
+  font-size: 0.68rem;
+  color: #f0d7a4;
+}
+.checkpoint-step span {
+  display: block;
+  font-size: 0.68rem;
+  color: #a8b0bd;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.checkpoint-step.is-tip {
+  border-color: rgba(45, 212, 191, 0.55);
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.12);
+}
+.checkpoint-hover {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.75rem;
+  color: #a8b0bd;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.conflict-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid rgba(212, 163, 89, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.conflict-claim {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(9, 11, 16, 0.45);
+}
+.conflict-claim h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-family: var(--font-display, "Instrument Serif", Georgia, serif);
+  font-weight: 400;
+}
+.conflict-meta, .conflict-badge {
+  font-family: var(--mono, "JetBrains Mono", monospace);
+  font-size: 0.68rem;
+  color: #a8b0bd;
+}
+.conflict-badge {
+  display: inline-flex;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  color: #9fe8dc;
+}
+.conflict-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.share-proof-btn { margin-top: 8px; }
+.cmdk-group {
+  margin: 8px 0 4px;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d7c4a0;
+}
+@media (max-width: 720px) {
+  .conflict-card { grid-template-columns: 1fr; }
+  .checkpoint-bar { grid-template-columns: 1fr; padding: 6px 8px; }
+  .checkpoint-step { min-width: 78px; padding: 4px 6px; }
+  .trial-pill { display: none; }
+}
+
 @media (max-width: 980px) {
   .inspect-rail {
     position: absolute;

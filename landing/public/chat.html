@@ -635,10 +635,11 @@
     </style>
     <style>
         @media (max-width: 720px) {
-            .brand span, .user-pill, #status-label { display: none; }
-            .header { padding: 8px 8px; gap: 8px; }
-            .header-title { min-width: 0; }
-            .header-actions { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+            .brand span, .user-pill, #status-label, .trial-pill, #login-link, .status, #btn-theme { display: none; }
+            .header { padding: 8px 8px; gap: 8px; flex-wrap: wrap; }
+            .header-title { min-width: 0; flex: 1 1 auto; flex-wrap: nowrap; }
+            .brand { white-space: nowrap; font-size: 1.05rem; }
+            .header-actions { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
             #btn-history { position: sticky; left: 0; z-index: 1; background: var(--bg); flex-shrink: 0; }
             .btn-icon { padding: 6px; }
             .status { padding: 4px; }
@@ -650,6 +651,9 @@
             textarea.composer { min-height: 48px; }
             .suggestions { display: none; }
             .starter-row { flex-wrap: wrap; overflow: visible; }
+            .chat-column:has(.msg-row) .starter-row,
+            .chat-column:has(.msg-row) .probe-bar,
+            .chat-column:has(.msg-row) .composer-hint { display: none; }
             #studio-tools { grid-template-columns: 1fr; }
         }
     </style>
@@ -670,11 +674,18 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="15" y2="18"></line></svg>
                 <span>Conversations</span>
             </button>
+            <button class="btn-icon btn-label" id="btn-search-recall" type="button" title="Search saved facts" aria-label="Search saved facts">Search</button>
             <button class="btn-icon btn-label inspect-toggle" id="btn-inspect" type="button" title="Hub and .rslz inspector" aria-label="Hub and .rslz inspector" aria-expanded="false" aria-controls="inspect-rail">Inspector</button>
             <button class="btn-icon" id="btn-theme" type="button" onclick="toggleTheme()" title="Theme. Switch light or dark." aria-label="Theme">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
             </button>
         </div>
+    </div>
+
+    <div class="checkpoint-bar" id="checkpoint-bar" aria-label="Checkpoint timeline">
+        <span class="checkpoint-kicker">Checkpoints</span>
+        <div class="checkpoint-track" id="checkpoint-track" role="list"></div>
+        <p class="checkpoint-hover" id="checkpoint-hover" hidden></p>
     </div>
 
     <div class="workspace">
@@ -2380,7 +2391,7 @@
                     renderReply(bubble, { status: 'ERROR', value: r ? formatError(r, d) : formatError(null, {}) }, { ms: ms });
                     retryButton(bubble, payload, sent, text);
                 } else if (final) {
-                    const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist, learn_feedback: final.assist && final.assist.learn_feedback, chip: final.assist && final.assist.demo ? ((final.status || '') === 'conflict' ? 'conflict' : (final.status || '') === 'abstained' ? 'abstained' : null) : null };
+                    const d = { status: (final.status || 'accepted').toUpperCase(), value: final.answer, reply_text: final.answer, verified: final.verified === true, assist: final.assist, learn_feedback: final.assist && final.assist.learn_feedback, claims: final.assist && final.assist.claims, conflict: final.assist && final.assist.conflict, checkpoint_hash: final.assist && final.assist.checkpoint_hash, query: final.assist && final.assist.query, demo: !!(final.assist && final.assist.demo), hub_id: final.assist && final.assist.demo ? 'world:demo' : '', chip: final.assist && final.assist.demo ? ((final.status || '') === 'conflict' ? 'conflict' : (final.status || '') === 'abstained' ? 'abstained' : null) : null };
                     finishTurn(bubble, d, sent, text, ms);
                 } else {
                     renderReply(bubble, { status: 'ERROR', value: failed ? "Couldn't finish. Try again." : 'The reply was cut off.' }, { ms: ms });
@@ -2509,13 +2520,14 @@
     </script>
     <div class="cmdk" id="cmdk" hidden>
         <div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="Command palette">
-            <input id="cmdk-input" type="search" placeholder="Export, load, inspect, or clear…" autocomplete="off">
+            <input id="cmdk-input" type="search" placeholder="Search saved facts, export, or inspect…" autocomplete="off">
             <div id="cmdk-list"></div>
         </div>
     </div>
     <script src="/assets/chat-demo.js"></script>
     <script src="/assets/chat-ui.js"></script>
     <script src="/assets/chat-inspect.js"></script>
+    <script src="/assets/chat-frontier.js"></script>
   <script src="/assets/ui-kit.js"></script>
 </body>
 </html>
