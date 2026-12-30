@@ -1424,6 +1424,13 @@ def _mount_surfaces() -> None:
         get_titanos=lambda: titanos_singleton,
         save=_save_titanos,
     )
+    from resileos.api.routes.hub_updates import register_hub_update_routes
+
+    register_hub_update_routes(
+        app,
+        verify_api_key,
+        get_titanos=lambda: titanos_singleton,
+    )
 
 
 _mount_surfaces()

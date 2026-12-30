@@ -49,6 +49,10 @@ export async function trialHeaders(secret: string, ip: string, ts: number): Prom
   };
 }
 
+export function pythonApiOrigin(env: Record<string, string | undefined> = process.env): string {
+  return pythonApiBase(env).replace(/\/api\/v1$/i, "");
+}
+
 export function pythonApiBase(env: Record<string, string | undefined> = process.env): string {
   const raw = String(env.PYTHON_API_URL || env.RESILEOS_API_BASE_URL || "https://resileosai.fun").replace(/\/$/, "");
   if (/\/api\/v1$/i.test(raw)) return raw;
