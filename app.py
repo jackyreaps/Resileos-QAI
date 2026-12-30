@@ -1431,6 +1431,20 @@ def _mount_surfaces() -> None:
         verify_api_key,
         get_titanos=lambda: titanos_singleton,
     )
+    from resileos.api.routes.souls import register_soul_routes
+
+    register_soul_routes(
+        app,
+        verify_api_key,
+        get_titanos=lambda: titanos_singleton,
+    )
+    from resileos.api.routes.agents import register_agent_routes
+
+    register_agent_routes(
+        app,
+        verify_api_key,
+        get_titanos=lambda: titanos_singleton,
+    )
 
 
 _mount_surfaces()
