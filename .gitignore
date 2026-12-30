@@ -67,3 +67,11 @@ nohup.out
 # ── OS ─────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+
+# ── Next.js app layer (frontend/) ──────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/.open-next/
+frontend/.wrangler/
+frontend/.dev.vars
+frontend/.dev.vars.*
