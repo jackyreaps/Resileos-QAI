@@ -4,9 +4,10 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
 import { routeIntent } from "@/lib/intent";
-import type { ChatReply, Checkpoint, Claim, Consolidation, Hop, LearnedProposal, ProofReceipt, TemplateRow, Triple } from "@/lib/types";
+import type { ChatReply, Checkpoint, Claim, Hop, LearnedProposal, ProofReceipt, TemplateRow, Triple } from "@/lib/types";
 import { cn, plainToken, shortHash } from "@/lib/utils";
 
 type Turn = {
@@ -55,7 +56,6 @@ export function ChatWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
-  const [hubUpdates, setHubUpdates] = useState<Consolidation[]>([]);
   const [timeline, setTimeline] = useState<Checkpoint[]>([]);
   const [triples, setTriples] = useState<Triple[]>([]);
   const [recallOpen, setRecallOpen] = useState(searchParams.get("recall") === "1");
@@ -87,16 +87,6 @@ export function ChatWorkspace() {
       .then(async (data) => {
         const rows = data.templates || [];
         setTemplates(rows);
-        const updates: Consolidation[] = [];
-        for (const row of rows) {
-          try {
-            const consolidation = await api<Consolidation>(sessionUrl(`demo/templates/${row.id}/consolidation`));
-            updates.push(consolidation);
-          } catch {
-            /* omit a template whose consolidation is unavailable */
-          }
-        }
-        setHubUpdates(updates);
       })
       .catch(() => setTemplates([]));
     api<{ checkpoints?: Checkpoint[] }>(sessionUrl("demo/timeline"))
@@ -295,21 +285,7 @@ export function ChatWorkspace() {
             <p className="text-xs text-muted-foreground">world:demo stays read-only</p>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-3">
-            <div className="rounded-xl border border-border p-3">
-              <div className="text-sm font-medium">Hub Updates</div>
-              {hubUpdates.length ? (
-                <ul className="mt-2 space-y-2 text-xs text-muted-foreground">
-                  {hubUpdates.map((row) => (
-                    <li key={row.template_id}>
-                      {row.template_id}: {row.derived_count ?? "—"} connected{" "}
-                      {row.derived_count === 1 ? "fact" : "facts"} from {row.triple_count ?? "—"} saved facts
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs text-muted-foreground">No consolidation data yet.</p>
-              )}
-            </div>
+            <HubUpdatesCard hubId="anon" />
             {templates.map((tpl) => (
               <a key={tpl.id} href={`/chat?template=${tpl.id}`} className="block rounded-xl border border-border p-3 hover:bg-muted">
                 <div className="text-sm font-medium">{tpl.title}</div>

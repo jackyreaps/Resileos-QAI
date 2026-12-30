@@ -7,6 +7,7 @@ Orientation and coherence never set ``verified``.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Callable, Optional, Protocol
@@ -210,30 +211,124 @@ def _provenance_from_answer(raw: Any) -> tuple[str, ...]:
     return tuple(refs)
 
 
+_CORE_NAMESPACES = ("world:", "user:")
+_ISOLATED_NAMESPACES = ("style:", "visual:", "video:", "voice:")
+_NEGATION_MARKERS = ("does not", "never", "cannot", "is not", "do not", "don't")
+_NUMBER_RE = re.compile(r"[-+]?(?:\d+\.\d+|\d+)")
+_TYPE_RE = re.compile(
+    r"\b([A-Za-z0-9_.:-]+)\s+is\s+(?:an?\s+)?([A-Za-z0-9_.:-]+)",
+    re.IGNORECASE,
+)
+
+
+def _freeze_rows(rows: Any) -> tuple[tuple[Any, ...], ...]:
+    frozen: list[tuple[Any, ...]] = []
+    for row in rows or ():
+        if isinstance(row, dict):
+            frozen.append(
+                (
+                    row.get("subject") or row.get("s") or "",
+                    row.get("relation") or row.get("r") or "",
+                    row.get("obj") or row.get("o") or row.get("value") or "",
+                    row.get("valid_from"),
+                    row.get("valid_to"),
+                    row.get("status") or "VERIFIED",
+                )
+            )
+        elif isinstance(row, (list, tuple)) and len(row) >= 3:
+            padded = tuple(row) + (None,) * max(0, 6 - len(row))
+            frozen.append(padded[:6] if len(padded) >= 6 else padded)
+        else:
+            continue
+    return tuple(frozen)
+
+
+def _freeze_maps(rows: Any) -> tuple[dict[str, Any], ...]:
+    out: list[dict[str, Any]] = []
+    for row in rows or ():
+        if isinstance(row, dict):
+            out.append(dict(row))
+    return tuple(out)
+
+
+def _token(value: Any) -> str:
+    return str(value or "").strip()
+
+
+def _bare(value: Any) -> str:
+    text = _token(value)
+    for prefix in ("world:", "user:", "style:", "visual:", "video:", "voice:"):
+        if text.startswith(prefix):
+            return text[len(prefix) :]
+    return text
+
+
+def extract_numbers(text: Any) -> tuple[float, ...]:
+    found: list[float] = []
+    for match in _NUMBER_RE.findall(str(text or "")):
+        try:
+            found.append(float(match) if "." in match else float(int(match)))
+        except ValueError:
+            continue
+    return tuple(found)
+
+
 class TitanosReadView:
     """Capability-reduced wrapper around a Titanos ask callable.
 
     Stores a plain callable, not a bound method, so ``learn`` and
-    internal graph handles are not attributes of the proxy.
+    internal graph handles are not attributes of the proxy. Dream
+    consolidation reads confirmed turns, approved facts, and Studio
+    telemetry through the same immutable view. Isolated expression
+    namespaces never appear as core facts.
     """
 
-    __slots__ = ("_ask_fn", "_status_map")
+    __slots__ = (
+        "_ask_fn",
+        "_status_map",
+        "_facts",
+        "_turns",
+        "_studio_events",
+        "_video_events",
+        "_voice_events",
+        "_chains",
+    )
 
     def __init__(
         self,
         ask_fn: Callable[..., Any],
         status_map: Optional[dict[str, HopStatus]] = None,
+        *,
+        facts: Any = None,
+        turns: Any = None,
+        studio_events: Any = None,
+        video_events: Any = None,
+        voice_events: Any = None,
+        chains: Any = None,
     ):
         if not callable(ask_fn):
             raise TypeError("ask_fn must be callable")
         object.__setattr__(self, "_ask_fn", ask_fn)
         object.__setattr__(self, "_status_map", status_map or dict(_TITANOS_STATUS_MAP))
+        object.__setattr__(self, "_facts", _freeze_rows(facts))
+        object.__setattr__(self, "_turns", _freeze_maps(turns))
+        object.__setattr__(self, "_studio_events", _freeze_maps(studio_events))
+        object.__setattr__(self, "_video_events", _freeze_maps(video_events))
+        object.__setattr__(self, "_voice_events", _freeze_maps(voice_events))
+        object.__setattr__(self, "_chains", _freeze_maps(chains))
 
     @classmethod
     def from_titanos(
         cls,
         raw_titanos: Any,
         status_map: Optional[dict[str, HopStatus]] = None,
+        *,
+        turns: Any = None,
+        studio_events: Any = None,
+        video_events: Any = None,
+        voice_events: Any = None,
+        chains: Any = None,
+        facts: Any = None,
     ) -> "TitanosReadView":
         if not hasattr(raw_titanos, "ask") or not callable(raw_titanos.ask):
             raise TypeError("Underlying Titanos object must expose .ask(...)")
@@ -241,7 +336,17 @@ class TitanosReadView:
         def ask_fn(node: Any, relation: str, as_of: Optional[str] = None) -> Any:
             return raw_titanos.ask(node, relation, as_of=as_of)
 
-        return cls(ask_fn, status_map)
+        snapshot = facts if facts is not None else getattr(raw_titanos, "facts", ())
+        return cls(
+            ask_fn,
+            status_map,
+            facts=snapshot,
+            turns=turns,
+            studio_events=studio_events,
+            video_events=video_events,
+            voice_events=voice_events,
+            chains=chains,
+        )
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError("TitanosReadView is immutable and strictly read-only")
@@ -285,3 +390,186 @@ class TitanosReadView:
             value=raw_val,
             provenance=_provenance_from_answer(raw),
         )
+
+    def snapshot_facts(self) -> tuple[tuple[Any, ...], ...]:
+        """Return a copy of the frozen fact rows this view can see."""
+        return tuple(tuple(row) for row in self._facts)
+
+    def get_facts(
+        self,
+        hub_id: str | None = None,
+        *,
+        namespace: str | None = None,
+        status_in: Any = None,
+        scope: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Read core factual triples. Isolated expression namespaces are omitted."""
+        wanted_ns = namespace or scope
+        allowed_status = None
+        if status_in is not None:
+            allowed_status = {str(getattr(item, "value", item)).upper() for item in status_in}
+        rows: list[dict[str, Any]] = []
+        hub = _token(hub_id)
+        user_subject = f"user:{hub}" if hub else ""
+        for raw in self._facts:
+            subject = _token(raw[0] if raw else "")
+            relation = _token(raw[1] if len(raw) > 1 else "")
+            obj = raw[2] if len(raw) > 2 else ""
+            status = _token(raw[5] if len(raw) > 5 else "VERIFIED") or "VERIFIED"
+            if any(subject.startswith(prefix) for prefix in _ISOLATED_NAMESPACES):
+                continue
+            if wanted_ns and not subject.startswith(str(wanted_ns)):
+                continue
+            if hub and subject.startswith("user:") and subject != user_subject:
+                continue
+            if allowed_status and status.upper() not in allowed_status and status.lower() not in {
+                str(getattr(item, "value", item)).lower() for item in status_in
+            }:
+                continue
+            rows.append(
+                {
+                    "subject": subject,
+                    "relation": relation,
+                    "obj": obj,
+                    "value": obj,
+                    "valid_from": raw[3] if len(raw) > 3 else None,
+                    "valid_to": raw[4] if len(raw) > 4 else None,
+                    "status": status,
+                    "hub_id": hub_id,
+                }
+            )
+        return rows
+
+    def get_approved_user_facts(self, hub_id: str) -> list[dict[str, Any]]:
+        return [
+            row
+            for row in self.get_facts(hub_id, namespace="user:")
+            if str(row.get("status") or "VERIFIED").upper() in {"VERIFIED", "ACCEPTED", ""}
+        ]
+
+    def get_confirmed_interactions(self, hub_id: str) -> list[dict[str, Any]]:
+        hub = _token(hub_id)
+        rows = []
+        for turn in self._turns:
+            turn_hub = _token(turn.get("hub_id") or hub)
+            if hub and turn_hub and turn_hub != hub:
+                continue
+            if turn.get("confirmed") is False:
+                continue
+            rows.append(dict(turn))
+        return rows
+
+    def get_confirmed_replies(self, last_n: int = 50) -> list[dict[str, Any]]:
+        confirmed = [dict(turn) for turn in self._turns if turn.get("confirmed") is not False]
+        if last_n <= 0:
+            return confirmed
+        return confirmed[-int(last_n) :]
+
+    def get_studio_feedback_events(self, hub_id: str) -> list[dict[str, Any]]:
+        return self._events_for(self._studio_events, hub_id)
+
+    def get_video_feedback_events(self, hub_id: str) -> list[dict[str, Any]]:
+        return self._events_for(self._video_events, hub_id)
+
+    def get_voice_feedback_events(self, hub_id: str) -> list[dict[str, Any]]:
+        return self._events_for(self._voice_events, hub_id)
+
+    def get_chains(self, verified: bool = True) -> list[dict[str, Any]]:
+        rows = [dict(row) for row in self._chains]
+        if not verified:
+            return rows
+        return [row for row in rows if row.get("verified") is True]
+
+    def get_edges(self, hub_id: str | None = None) -> list[dict[str, Any]]:
+        edges = []
+        for row in self.get_facts(hub_id):
+            edges.append(
+                {
+                    "src": row["subject"],
+                    "rel": row["relation"],
+                    "dst": row["obj"],
+                    "hub_id": hub_id,
+                }
+            )
+        return edges
+
+    def get_entities(self, hub_id: str | None = None) -> list[dict[str, Any]]:
+        seen: dict[str, dict[str, Any]] = {}
+        for row in self.get_facts(hub_id):
+            for name in (row["subject"], row["obj"]):
+                key = _token(name)
+                if not key or key in seen:
+                    continue
+                inferred = "entity"
+                if str(row["relation"]).lower() in {"is_a", "type", "kind"} and _token(name) == _token(row["subject"]):
+                    inferred = _token(row["obj"]) or "entity"
+                seen[key] = {"name": key, "type": inferred, "hub_id": hub_id}
+        return list(seen.values())
+
+    def conflicts_with_core_facts(self, hub_id: str, proposed_expression: str) -> bool:
+        """Deterministic structural check. Never calls a model.
+
+        Returns True (block) when the expression would alter a stored
+        number, negate a stored edge, or reassign a stored entity type.
+        Unsure cases fail closed.
+        """
+        text = _token(proposed_expression)
+        if not text:
+            return True
+        lowered = text.lower()
+        facts = [
+            row
+            for row in self.get_facts(hub_id)
+            if str(row.get("subject") or "").startswith(_CORE_NAMESPACES)
+            or str(row.get("subject") or "")
+        ]
+        core_facts = [
+            row
+            for row in facts
+            if str(row.get("subject") or "").startswith(_CORE_NAMESPACES)
+        ]
+        if not core_facts:
+            core_facts = facts
+
+        proposed_numbers = extract_numbers(text)
+        for fact in core_facts:
+            fact_blob = f"{fact.get('subject')} {fact.get('relation')} {fact.get('obj')} {fact.get('value')}"
+            fact_numbers = extract_numbers(fact_blob)
+            mentions_fact = any(
+                token and token.lower() in lowered
+                for token in (_bare(fact.get("subject")), _bare(fact.get("obj")), _token(fact.get("relation")))
+            )
+            for pn in proposed_numbers:
+                for fn in fact_numbers:
+                    if str(pn) == str(fn) and pn != fn:
+                        return True
+                    if mentions_fact and pn != fn and fact_numbers:
+                        return True
+
+        if any(marker in lowered for marker in _NEGATION_MARKERS):
+            for edge in self.get_edges(hub_id):
+                src = _bare(edge.get("src")).lower()
+                dst = _bare(edge.get("dst")).lower()
+                if src and dst and src in lowered and dst in lowered:
+                    return True
+
+        for match in _TYPE_RE.finditer(text):
+            name, claimed = match.group(1), match.group(2)
+            for entity in self.get_entities(hub_id):
+                entity_name = _token(entity.get("name"))
+                if _bare(entity_name).lower() != _bare(name).lower() and entity_name.lower() != name.lower():
+                    continue
+                stored = _token(entity.get("type")).lower()
+                if stored and stored not in {"entity", claimed.lower()} and claimed.lower() != stored:
+                    return True
+        return False
+
+    def _events_for(self, rows: tuple[dict[str, Any], ...], hub_id: str) -> list[dict[str, Any]]:
+        hub = _token(hub_id)
+        out = []
+        for row in rows:
+            row_hub = _token(row.get("hub_id") or hub)
+            if hub and row_hub and row_hub != hub:
+                continue
+            out.append(dict(row))
+        return out

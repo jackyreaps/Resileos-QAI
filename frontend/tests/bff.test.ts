@@ -3,7 +3,8 @@ import { createHmac, createHash } from "node:crypto";
 import { test } from "node:test";
 
 import { publicApiAllowed } from "../src/lib/bff/allowlist";
-import { hmacHex, pythonApiBase, trialHeaders } from "../src/lib/bff/hmac";
+import { hmacHex, pythonApiBase, pythonApiOrigin, trialHeaders } from "../src/lib/bff/hmac";
+import { proxyHubApi } from "../src/lib/bff/hub";
 import { handleProofRequest, signProofReceipt, verifyProofReceipt } from "../src/lib/bff/proof";
 import { handleSessionProxy } from "../src/lib/bff/proxy";
 
@@ -158,4 +159,24 @@ test("proof page rejects raw hash lookup", async () => {
 test("python API base maps the public site to the FastAPI host", () => {
   assert.equal(pythonApiBase({ PYTHON_API_URL: "https://resileosai.fun" }), "https://api.resileosai.fun/api/v1");
   assert.equal(pythonApiBase({ PYTHON_API_URL: "http://127.0.0.1:8000" }), "http://127.0.0.1:8000/api/v1");
+  assert.equal(pythonApiOrigin({ PYTHON_API_URL: "http://127.0.0.1:8000" }), "http://127.0.0.1:8000");
+});
+
+test("hub updates BFF forwards the backend payload without inventing counts", async () => {
+  const res = await proxyHubApi({
+    request: new Request("https://preview.example/api/hub/updates?hub_id=anon"),
+    path: "/api/hub/updates",
+    env: { PYTHON_API_URL: "http://127.0.0.1:8000" },
+    fetchImpl: async (url) => {
+      assert.equal(String(url), "http://127.0.0.1:8000/api/hub/updates?hub_id=anon");
+      return new Response(JSON.stringify({ kept_renders: 4, consolidations: [{ template_id: "world-bible", triple_count: 3, derived_count: 1 }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { kept_renders: number; consolidations: Array<{ triple_count: number }> };
+  assert.equal(body.kept_renders, 4);
+  assert.equal(body.consolidations[0].triple_count, 3);
 });

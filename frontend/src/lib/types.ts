@@ -103,6 +103,48 @@ export type Checkpoint = {
   summary?: string;
 };
 
+export type DreamEvolutionItem = {
+  item_id: string;
+  category: "verbal" | "visual" | "video" | "voice" | string;
+  title: string;
+  description: string;
+  confidence?: number;
+  attestation?: string;
+  checkpoint_hash?: string;
+  kept_count?: number;
+  support_count?: number;
+  render_tier?: string;
+};
+
+export type ActiveVisualRecipe = {
+  recipe_id?: string;
+  kept_count?: number;
+  keep_score?: number;
+  parameters?: Record<string, unknown>;
+  render_tier?: string;
+  equipped_costume?: string | null;
+  attestation?: string;
+  version?: number;
+};
+
+export type HubUpdatesPayload = {
+  hub_id?: string;
+  checkpoint_hash?: string;
+  evolutions?: DreamEvolutionItem[];
+  approved?: DreamEvolutionItem[];
+  consolidations?: Consolidation[];
+  kept_renders?: number;
+  discarded_renders?: number;
+  studio_event_count?: number;
+  core_fact_count?: number;
+  style_version?: number;
+  visual_version?: number;
+  active_recipe?: ActiveVisualRecipe | null;
+  turns_since_last_dream?: number;
+  read_only_core?: boolean;
+  detail?: string;
+};
+
 export type ProofReceipt = {
   format?: string;
   query?: string;
