@@ -1,0 +1,22 @@
+export default function StudioLayout({
+  children,
+  sidebar,
+  panels,
+  inspector,
+}: {
+  children: React.ReactNode;
+  sidebar: React.ReactNode;
+  panels: React.ReactNode;
+  inspector: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl gap-4 px-4 py-6 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
+      <div>{sidebar}</div>
+      <div className="space-y-4">
+        {children}
+        {panels}
+      </div>
+      <div>{inspector}</div>
+    </div>
+  );
+}
