@@ -26,7 +26,7 @@ import socket
 from typing import Any, Awaitable, Callable
 from urllib.parse import urljoin, urlparse
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 MAX_ATTACHMENTS = 6
@@ -41,6 +41,22 @@ _CREATE = re.compile(
     re.I,
 )
 _CLIP_WORDS = re.compile(r"\b(clip|video|animation|gif)\b", re.I)
+_FAST_COMMAND = re.compile(r"^(?:learn|ask|chain|forget|remember)\b", re.I)
+_QUESTION = re.compile(
+    r"\?$|^(?:what|who|where|when|why|how|which|is|are|do|does|did|can|could|would)\b",
+    re.I,
+)
+_NL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"^(.+?)\s+works at\s+(.+)$", re.I), "works_at"),
+    (re.compile(r"^(.+?)\s+is located in\s+(.+)$", re.I), "located_in"),
+    (re.compile(r"^(.+?)\s+lives in\s+(.+)$", re.I), "lives_in"),
+    (re.compile(r"^(.+?)\s+depends on\s+(.+)$", re.I), "depends_on"),
+    (re.compile(r"^(.+?)\s+cites\s+(.+)$", re.I), "cites"),
+    (re.compile(r"^(.+?)\s+allied with\s+(.+)$", re.I), "allied_with"),
+    (re.compile(r"^the capital of\s+(.+?)\s+is\s+(.+)$", re.I), "capital"),
+    (re.compile(r"^(.+?)\s+is\s+(.+)$", re.I), "is"),
+)
+_TUPLE_LINE = re.compile(r"^\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*([^()]+?)\s*\)$")
 
 
 class Attachment(BaseModel):
@@ -72,6 +88,7 @@ class AssistBody(BaseModel):
     # opts the turn out. Files never contribute either way.
     factors_opt_out: bool = False
     demo: bool = False
+    template_id: str = Field(default="", max_length=64)
 
 
 class CascadeMakeBody(BaseModel):
@@ -357,6 +374,135 @@ def _gray(frames: Any) -> list[list[list[float]]]:
     return [[[round(float(v), 3) for v in row] for row in frame] for frame in arr]
 
 
+def command_fast_path(message: str) -> bool:
+    """Deterministic learn / ask / chain / forget / remember stay on the old path."""
+    return bool(_FAST_COMMAND.match((message or "").strip()))
+
+
+def looks_like_question(message: str) -> bool:
+    return bool(_QUESTION.search((message or "").strip()))
+
+
+def _slug_token(text: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9]+", "_", str(text or "").strip().lower()).strip("_")
+    return cleaned[:80]
+
+
+def extract_plain_triples(text: str, *, source: str = "") -> list[dict[str, Any]]:
+    """Pull candidate triples from a plain-English statement or pasted notes."""
+    raw = str(text or "").strip()
+    if not raw:
+        return []
+    found: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def add(subject: str, relation: str, obj: str, line: str) -> None:
+        s, r, o = _slug_token(subject), _slug_token(relation) or relation.strip(), " ".join(str(obj).split())
+        if not s or not r or not o:
+            return
+        key = (s, r, o.lower())
+        if key in seen:
+            return
+        seen.add(key)
+        row = {"subject": s, "relation": r, "obj": o[:200], "source": source or line[:160]}
+        found.append(row)
+
+    for line in raw.splitlines() or [raw]:
+        piece = line.strip().strip(".")
+        if not piece:
+            continue
+        if " | " in piece or piece.startswith("|"):
+            cells = [c.strip() for c in piece.strip("|").split("|")]
+            if len(cells) >= 3 and all(cells[:3]):
+                add(cells[0], cells[1], cells[2], piece)
+            continue
+        matched = _TUPLE_LINE.match(piece)
+        if matched:
+            add(matched.group(1), matched.group(2), matched.group(3), piece)
+            continue
+        for pattern, relation in _NL_PATTERNS:
+            hit = pattern.match(piece)
+            if not hit:
+                continue
+            if relation == "capital":
+                add(hit.group(1), "capital", hit.group(2), piece)
+            elif relation == "is" and looks_like_question(piece):
+                continue
+            else:
+                add(hit.group(1), relation, hit.group(2), piece)
+            break
+    return found[:12]
+
+
+def gate_candidate_triples(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Run extracted candidates through the existing structural envelope gate."""
+    from resileos.kin.apollo import apollo_cycle
+    from resileos.kin.eat import eat_filter
+    from resileos.kin.eat_envelope import check_envelope
+
+    gated: list[dict[str, Any]] = []
+    accepted_facts: list[dict[str, str]] = []
+    for cand in candidates:
+        envelope = check_envelope({"claim": cand, "source": cand.get("source") or "plain-english"})
+        eat = eat_filter(
+            {"subject": cand.get("subject"), "relation": cand.get("relation"), "obj": cand.get("obj")}
+        )
+        action = str(envelope.action or eat.action or "abstain")
+        status = {
+            "accept": "SCAFFOLD",
+            "conflict": "CONFLICT",
+            "reject": "BLOCKED",
+            "abstain": "SCAFFOLD",
+        }.get(action, "SCAFFOLD")
+        provenance = "LEARNED_STRUCTURAL" if action == "accept" else "RETROFITTED_FOLK"
+        row = {
+            "subject": envelope.subject or cand.get("subject"),
+            "relation": envelope.relation or cand.get("relation"),
+            "obj": envelope.obj or cand.get("obj"),
+            "source": cand.get("source") or "",
+            "gate": action,
+            "reason": envelope.reason or eat.reason,
+            "status": status,
+            "provenance": provenance,
+            "hop_status": status,
+            "wrote": False,
+            "needs_confirmation": True,
+        }
+        gated.append(row)
+        if action == "accept":
+            accepted_facts.append(
+                {"subject": str(row["subject"]), "relation": str(row["relation"]), "obj": str(row["obj"])}
+            )
+    if accepted_facts:
+        apollo_cycle(accepted_facts, subject=str(accepted_facts[0]["subject"]))
+    return gated
+
+
+def proposal_payload(
+    gated: list[dict[str, Any]],
+    *,
+    signed_in: bool,
+    hub_id: str,
+    demo: bool,
+) -> dict[str, Any]:
+    writable = bool(signed_in) and not demo and not str(hub_id or "").startswith("world:")
+    proposals = []
+    for row in gated:
+        item = dict(row)
+        item["read_only"] = not writable
+        item["confirm_allowed"] = writable
+        item["pill"] = "+ Learned" if writable else "Read-only extraction"
+        proposals.append(item)
+    return {
+        "proposed_triples": proposals,
+        "learned_proposals": proposals,
+        "read_only": not writable,
+        "wrote": False,
+        "signed_in": bool(signed_in),
+        "hub_id": hub_id,
+    }
+
+
 async def run_assist(body: "AssistBody", **kwargs: Any) -> dict[str, Any]:
     """One chat turn inside one traced run (counts and classes only)."""
     from resileos.run_trace import start_run
@@ -380,6 +526,7 @@ async def _run_assist(
     factor_pool: Any | None = None,
     crawl_top: int = 2,
     on_event: Callable[[dict[str, Any]], None] | None = None,
+    signed_in: bool = False,
 ) -> dict[str, Any]:
     from resileos.answer.agent_loop import run_agent_chat
     from resileos.answer.user_profile import PERSONA_PACKS
@@ -542,9 +689,16 @@ async def _run_assist(
             reply["value"] = reply["reply_text"] = "\n".join(lines)
             reply["verified"] = False
     elif message and not pasted_lean and not pure_create:
-        from resileos.demo_hub import answer_demo, wants_demo
+        from resileos.demo_hub import answer_demo, answer_template, wants_demo
 
-        if wants_demo(message, demo=bool(getattr(body, "demo", False))):
+        template_id = str(getattr(body, "template_id", "") or "").strip()
+        if template_id:
+            try:
+                reply = answer_template(template_id, message)
+            except KeyError:
+                reply = {"status": "ABSTAINED", "value": "That starter template is not available.", "reply_text": "That starter template is not available.", "verified": False, "read_only": True}
+            trail.append({"step": "answer", "label": "Checked the starter template", "status": "done", "detail": template_id})
+        elif wants_demo(message, demo=bool(getattr(body, "demo", False))):
             reply = answer_demo(message)
             trail.append({"step": "answer", "label": "Checked the sample facts", "status": "done", "detail": ""})
         else:
@@ -706,7 +860,58 @@ async def _run_assist(
         reply["assist"]["conflict"] = reply.get("conflict")
     if reply.get("checkpoint_hash"):
         reply["assist"]["checkpoint_hash"] = reply.get("checkpoint_hash")
+    if reply.get("path"):
+        reply["assist"]["path"] = reply.get("path")
+    if reply.get("audit"):
+        reply["assist"]["audit"] = reply.get("audit")
     reply["assist"]["query"] = (body.message or "").strip()
+
+    extract_blobs: list[str] = []
+    message = (body.message or "").strip()
+    if message and not command_fast_path(message) and not looks_like_question(message):
+        extract_blobs.append(message)
+    for att in body.attachments:
+        if att.text:
+            extract_blobs.append(att.text)
+    if context_lines:
+        extract_blobs.extend(context_lines)
+    if extract_blobs:
+        notify({"type": "step", "step": "read", "status": "running", "label": "Reading"})
+        trail.append({"step": "read", "label": "Reading", "status": "done", "detail": ""})
+        candidates: list[dict[str, Any]] = []
+        for blob in extract_blobs:
+            candidates.extend(extract_plain_triples(blob, source="plain-english"))
+        notify({"type": "step", "step": "gate", "status": "running", "label": "Gate"})
+        gated = gate_candidate_triples(candidates) if candidates else []
+        trail.append({
+            "step": "gate",
+            "label": "Gate",
+            "status": "done",
+            "detail": f"{len(gated)} candidate{'s' if len(gated) != 1 else ''}",
+        })
+        notify({"type": "step", "step": "derive", "status": "running", "label": "Derive"})
+        trail.append({"step": "derive", "label": "Derive", "status": "done", "detail": ""})
+        demo_turn = bool(reply.get("demo") or getattr(body, "demo", False) or getattr(body, "template_id", ""))
+        packed = proposal_payload(
+            gated,
+            signed_in=bool(signed_in),
+            hub_id=str(getattr(body, "hub_id", "anon") or "anon"),
+            demo=demo_turn,
+        )
+        if packed["proposed_triples"]:
+            reply["proposed_triples"] = packed["proposed_triples"]
+            reply["learned_proposals"] = packed["learned_proposals"]
+            reply["assist"]["proposed_triples"] = packed["proposed_triples"]
+            reply["assist"]["learned_proposals"] = packed["learned_proposals"]
+            reply["assist"]["proposal_read_only"] = packed["read_only"]
+            if packed["read_only"]:
+                reply["read_only"] = True
+            if not str(reply.get("reply_text") or "").strip() or reply.get("status") in {None, ""}:
+                reply["reply_text"] = reply["value"] = (
+                    "I pulled candidate facts from that note. Nothing was saved."
+                    if packed["read_only"]
+                    else "I pulled candidate facts from that note. Confirm to save them in your hub."
+                )
     return to_jsonable(reply)
 
 
@@ -714,13 +919,19 @@ def register_assist_routes(app: FastAPI, auth_dep: Any, *, get_titanos: Callable
     deps = [Depends(auth_dep)]
 
     @app.post("/api/v1/assist", dependencies=deps)
-    async def assist_route(body: AssistBody) -> dict[str, Any]:
+    async def assist_route(body: AssistBody, request: Request) -> dict[str, Any]:
         if not (body.message or "").strip() and not body.attachments:
             raise HTTPException(400, "Type a message or attach something.")
         from resileos.chat.cascade_tools import FactorPool
+        from resileos.demo_routes import request_signed_in
 
         titan = get_titanos()
-        result = await run_assist(body, titanos=titan, factor_pool=FactorPool())
+        result = await run_assist(
+            body,
+            titanos=titan,
+            factor_pool=FactorPool(),
+            signed_in=request_signed_in(request),
+        )
         if (result.get("action_taken") or {}).get("wrote") and save is not None:
             try:
                 save()

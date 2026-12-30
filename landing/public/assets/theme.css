@@ -762,6 +762,145 @@ html:not([data-theme]) .page-jump a:hover {
   html:not([data-theme]) .price-card.featured { transform: none; }
 }
 
+/* Shared spacing, radii, and button states across marketing + chat. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-lg: 18px;
+}
+.nav-inner { gap: var(--space-3); }
+.nav-links a,
+.btn,
+.btn-primary,
+.btn-ghost,
+.toolbar-btn,
+.composer-action {
+  border-radius: var(--radius-sm);
+}
+.btn:hover,
+.btn-primary:hover,
+.toolbar-btn:hover,
+.composer-action:hover { filter: brightness(1.05); }
+.btn:active,
+.btn-primary:active,
+.toolbar-btn:active { transform: translateY(1px); }
+.btn:disabled,
+.toolbar-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.workspace-3pane { display: flex; min-height: 0; }
+.hub-rail {
+  width: min(280px, 92vw);
+  flex-shrink: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: #10141c;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow: auto;
+}
+.hub-rail.collapsed { display: none; }
+.hub-rail-head, .hub-actions { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }
+.hub-rail h2, .hub-rail h3 { margin: 0; font-size: 0.95rem; font-weight: 500; }
+.hub-option, .template-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.hub-option.is-active, .template-card.is-active {
+  border-color: rgba(212, 163, 89, 0.55);
+  box-shadow: 0 0 0 3px rgba(212, 163, 89, 0.12);
+}
+.hub-health {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--mono, "JetBrains Mono", monospace);
+  font-size: 0.7rem;
+  color: #d7c4a0;
+}
+.hub-health[hidden] { display: none !important; }
+.hub-scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 6;
+}
+.inspect-tabs { display: flex; gap: 6px; }
+.inspect-tab {
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.inspect-tab[aria-selected="true"] {
+  border-color: rgba(45, 212, 191, 0.5);
+  background: rgba(45, 212, 191, 0.1);
+}
+.inspect-search { display: grid; gap: 4px; font-size: 0.75rem; color: #a8b0bd; }
+.inspect-search input {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 11, 16, 0.5);
+  color: inherit;
+  border-radius: 10px;
+  padding: 7px 8px;
+}
+#inspect-triples {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+#inspect-triples li {
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.inspect-hops {
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.inspect-hops summary { cursor: pointer; font-size: 0.82rem; }
+.proposal-pills, .learn-proposal { display: grid; gap: 6px; margin-top: 8px; }
+.learn-proposal { grid-template-columns: 1fr; }
+.studio-hook {
+  width: 100%;
+  min-height: 220px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: #090B10;
+}
+#btn-hubs { display: none; }
+
+@media (max-width: 980px) {
+  .hub-rail {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    z-index: 8;
+    box-shadow: 18px 0 40px rgba(0, 0, 0, 0.35);
+  }
+  .hub-rail.collapsed, .hub-rail:not(.open) { display: none; }
+  .hub-scrim:not([hidden]) { display: block; }
+  #btn-hubs { display: inline-flex; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:not([data-theme]) .btn-shimmer::after,
   html:not([data-theme]) .price-card.featured .btn-primary::after,

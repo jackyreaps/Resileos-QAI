@@ -32,6 +32,7 @@ services:
       - ./app.py:/app/app.py
       - ./asgi.py:/app/asgi.py
       - ./src:/app/src
+      - ./middleware:/app/middleware
 
 volumes:
   resileos_substrate:

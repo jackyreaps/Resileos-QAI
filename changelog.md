@@ -6,6 +6,11 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- 3-pane Frontier workspace on `/chat`: hub rail, starter `.rslz`
+  templates, plain-English proposal pills, and a tabbed inspector.
+  Template reads stay read-only; signed-in `user:` hubs can confirm
+  proposals or fork a template. Docker Compose bind-mounts
+  `./middleware` for Python-only restarts.
 - Phase 4 pricing: Free / Plus $20 / Pro API $79 / Enterprise, a $5
   one-time credit pack (10,000 state_steps + 250 hdrift_escalations),
   PRO_API metered overage, and Stripe Checkout wired through
