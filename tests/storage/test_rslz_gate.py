@@ -45,6 +45,8 @@ BOUNDARY_ALLOW = [
     ("styx_ferry", "soul:charter"),
     ("chiron", "trial:"),
     ("chiron", "trial:soul:trial_01_memory_hall"),
+    ("guild", "sector:"),
+    ("guild", "sector:agent_sdk:commons"),
 ]
 
 BOUNDARY_DENY = [
@@ -62,6 +64,10 @@ BOUNDARY_DENY = [
     ("chiron", "world:"),
     ("chiron", "soul:skills"),
     ("chiron", "user:"),
+    ("chiron", "sector:"),
+    ("guild", "trial:"),
+    ("guild", "world:"),
+    ("guild", "soul:skills"),
     ("unknown_agent", "world:"),
     ("", "world:"),
 ]
@@ -168,6 +174,38 @@ def _is_direct_store_set(node: ast.AST) -> bool:
         and isinstance(func.value, ast.Name)
         and func.value.id == "_store"
     )
+
+
+def test_guild_sector_writes_stay_on_sector_hubs():
+    promo = {
+        "attestation": "LEARNED_STRUCTURAL",
+        "contribution_id": "abc123",
+        "title": "kit",
+    }
+    ok = write(
+        "sector:agent_sdk:commons",
+        "sector:",
+        "abc123",
+        promo,
+        "guild",
+        user_approved=True,
+    )
+    assert ok["status"] == "OK"
+    with pytest.raises(BoundaryViolation):
+        write("trial:soul:guild_agent_coder_01", "sector:", "leak", promo, "guild", user_approved=True)
+    with pytest.raises(BoundaryViolation):
+        write("sector:agent_sdk:commons", "trial:", "leak", promo, "chiron", user_approved=True)
+    with pytest.raises(BoundaryViolation):
+        write("user:alice", "sector:", "leak", promo, "guild", user_approved=True)
+    with pytest.raises(TaintViolation):
+        write(
+            "sector:agent_sdk:commons",
+            "sector:",
+            "tainted",
+            {"attestation": "UNVERIFIED_EXTERNAL", "claim": "imported"},
+            "guild",
+            user_approved=True,
+        )
 
 
 def test_no_direct_store_set_outside_rslz_gate():

@@ -268,6 +268,48 @@ class RslzStore:
         )
         return payload
 
+    def commons_hub(self, sector: str) -> str:
+        return f"sector:{str(sector).strip()}:commons"
+
+    def save_sector_contribution(self, sector: str, contribution: Any) -> dict[str, Any]:
+        """Publish one attested artifact into ``sector:{domain}:commons`` via the guild gate."""
+        payload = contribution.to_dict() if hasattr(contribution, "to_dict") else dict(contribution)
+        ident = str(payload.get("contribution_id") or "")
+        if not ident:
+            raise StoreError("sector contribution is missing contribution_id")
+        hub = self.commons_hub(sector)
+        write(hub, "sector:", ident, payload, "guild", user_approved=True)
+        return payload
+
+    def list_sector_contributions(self, sector: str) -> list[dict[str, Any]]:
+        store = default_gate_store()
+        facts = store.facts(self.commons_hub(sector), "sector:")
+        rows: list[dict[str, Any]] = []
+        for value in facts.values():
+            if isinstance(value, dict) and value.get("contribution_id"):
+                rows.append(dict(value))
+        rows.sort(key=lambda row: str(row.get("contribution_id") or ""))
+        return rows
+
+    def get_sector_contribution(self, sector: str, contribution_id: str) -> dict[str, Any] | None:
+        store = default_gate_store()
+        value = store.get(self.commons_hub(sector), "sector:", str(contribution_id))
+        return dict(value) if isinstance(value, dict) else None
+
+    def fork_hub(self, soul_id: str) -> str:
+        return f"trial:{str(soul_id).strip()}:fork"
+
+    def save_commons_fork(self, soul_id: str, contribution_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Copy a commons artifact into the learner sandbox. Never writes the commons hub."""
+        hub = self.fork_hub(soul_id)
+        write(hub, "trial:", str(contribution_id), dict(payload), "chiron", user_approved=True)
+        return dict(payload)
+
+    def get_commons_fork(self, soul_id: str, contribution_id: str) -> dict[str, Any] | None:
+        store = default_gate_store()
+        value = store.get(self.fork_hub(soul_id), "trial:", str(contribution_id))
+        return dict(value) if isinstance(value, dict) else None
+
     def list_soul_skills(self, soul_id: str) -> list[dict[str, Any]]:
         store = default_gate_store()
         facts = store.facts(str(soul_id), "soul:skills")

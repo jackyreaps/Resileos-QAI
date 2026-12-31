@@ -11,7 +11,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Mapping
 
 from resileos.agents.schemas import CANDIDATE_DREAM, LEARNED_STRUCTURAL, UNVERIFIED_EXTERNAL
@@ -267,6 +269,106 @@ def _deprecated_allows(entry: Mapping[str, Any], issued_at: str) -> bool:
     return issued < deprecated_at
 
 
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[3]
+
+
+def load_signing_key_registry(path: str | Path | None = None) -> dict[str, Any]:
+    """Load the public guild-system signing-key registry. Missing files fail closed."""
+    target = Path(path) if path is not None else _repo_root() / SIGNING_KEY_REGISTRY
+    if not target.is_file():
+        return {}
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return dict(payload) if isinstance(payload, dict) else {}
+
+
+def key_is_expired(entry: Mapping[str, Any] | None, *, now: datetime | None = None) -> bool:
+    if not isinstance(entry, Mapping):
+        return True
+    expires = _parse_instant(entry.get("expires_at"))
+    if expires is None:
+        return False
+    current = now or datetime.now(timezone.utc)
+    return current >= expires
+
+
+def key_not_yet_active(entry: Mapping[str, Any] | None, *, now: datetime | None = None) -> bool:
+    if not isinstance(entry, Mapping):
+        return True
+    active_from = _parse_instant(entry.get("active_from"))
+    if active_from is None:
+        return False
+    current = now or datetime.now(timezone.utc)
+    return current < active_from
+
+
+def select_active_signing_key(
+    registry: Mapping[str, Any] | None,
+    signing_key_id: str | None = None,
+    *,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Return the ACTIVE registry key that may sign. Deprecated keys never sign."""
+    if not registry_lifecycle_ok(registry):
+        raise ValueError("signing-key registry is missing or exceeds max_active_keys")
+    assert registry is not None
+    wanted = str(signing_key_id or "").strip()
+    candidates: list[dict[str, Any]] = []
+    for raw in registry.get("keys") or []:
+        entry = dict(raw)
+        if wanted and str(entry.get("signing_key_id") or "") != wanted:
+            continue
+        status = str(entry.get("status") or "")
+        if status != "active":
+            continue
+        if key_is_expired(entry, now=now) or key_not_yet_active(entry, now=now):
+            continue
+        candidates.append(entry)
+    if wanted and not candidates:
+        entry = _lookup_key(registry, wanted)
+        if entry is None:
+            raise ValueError(f"signing_key_id {wanted} is not in the registry")
+        status = str(entry.get("status") or "")
+        if status == "deprecated":
+            raise ValueError(f"deprecated signing key {wanted} cannot sign")
+        if status == "revoked":
+            raise ValueError(f"revoked signing key {wanted} cannot sign")
+        if key_is_expired(entry, now=now):
+            raise ValueError(f"expired signing key {wanted} cannot sign")
+        raise ValueError(f"signing key {wanted} is not active")
+    if not candidates:
+        raise ValueError("no active signing key is available")
+    if not wanted and len(candidates) != 1:
+        raise ValueError("signing_key_id is required when more than one active key exists")
+    return candidates[0]
+
+
+def load_guild_signing_private_key(raw: str | None = None) -> Any:
+    """Load Ed25519 private key material from configuration. Never logs the secret."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    material = str(raw if raw is not None else os.environ.get("RESILEOS_GUILD_SIGNING_KEY") or "").strip()
+    if not material:
+        return None
+    if len(material) == 64 and all(char in "0123456789abcdefABCDEF" for char in material):
+        seed = bytes.fromhex(material)
+    else:
+        try:
+            seed = base64.b64decode(material, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("RESILEOS_GUILD_SIGNING_KEY is not valid hex or base64") from exc
+    if len(seed) != 32:
+        raise ValueError("RESILEOS_GUILD_SIGNING_KEY must decode to 32 bytes")
+    return Ed25519PrivateKey.from_private_bytes(seed)
+
+
+def configured_guild_signing_key_id() -> str:
+    return str(os.environ.get("RESILEOS_GUILD_SIGNING_KEY_ID") or "").strip()
+
+
 def verify_attestation(
     doc: Mapping[str, Any] | None,
     registry: Mapping[str, Any] | None,
@@ -296,8 +398,18 @@ def verify_attestation(
     status = str(entry.get("status") or "")
     if status == "revoked":
         return False
+    if key_is_expired(entry):
+        return False
+    issued_at = str(doc.get("issued_at") or "")
+    expires = _parse_instant(entry.get("expires_at"))
+    issued = _parse_instant(issued_at)
+    if expires is not None and issued is not None and issued >= expires:
+        return False
+    active_from = _parse_instant(entry.get("active_from"))
+    if active_from is not None and issued is not None and issued < active_from:
+        return False
     if status == "deprecated":
-        if not _deprecated_allows(entry, str(doc.get("issued_at") or "")):
+        if not _deprecated_allows(entry, issued_at):
             return False
     elif status != "active":
         return False

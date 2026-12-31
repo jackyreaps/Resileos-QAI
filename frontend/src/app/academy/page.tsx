@@ -113,8 +113,13 @@ export default function AcademyPage() {
             Train a Soul through four sandboxed trials. Practice stays isolated from your main hub.
           </p>
         </div>
-        <div className="rounded-full border border-border bg-card px-3 py-1 text-xs">
-          0.25x Academy Training Rate · Sandbox Protected
+        <div className="flex flex-wrap items-center gap-2">
+          <a href="/academy/guilds" className="rounded-full border border-border bg-card px-3 py-1 text-xs underline">
+            Guilds & Sectors
+          </a>
+          <div className="rounded-full border border-border bg-card px-3 py-1 text-xs">
+            0.25x Academy Training Rate · Sandbox Protected
+          </div>
         </div>
       </header>
 

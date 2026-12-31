@@ -1448,6 +1448,9 @@ def _mount_surfaces() -> None:
     from resileos.api.routes.chiron import register_chiron_routes
 
     register_chiron_routes(app, verify_api_key)
+    from resileos.api.routes.guilds import register_guild_routes
+
+    register_guild_routes(app, verify_api_key)
 
 
 _mount_surfaces()
