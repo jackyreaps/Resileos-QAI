@@ -1,3 +1,5 @@
+import { csrfHeaders } from "./session";
+
 export class ApiError extends Error {
   status: number;
   body: unknown;
@@ -11,7 +13,8 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
+  const method = String(init.method || "GET");
+  const headers = await csrfHeaders(init.headers, method);
   if (init.body && !headers.has("content-type") && !(init.body instanceof FormData)) {
     headers.set("content-type", "application/json");
   }
@@ -27,6 +30,18 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       body && typeof body === "object" && "detail" in body
         ? String((body as { detail: unknown }).detail)
         : `Request failed (${res.status})`;
+    if (typeof window !== "undefined" && !path.includes("/api/telemetry/error")) {
+      void import("@/lib/telemetry").then(({ reportClientError }) => {
+        reportClientError({
+          kind: "failed_api",
+          name: "ApiError",
+          message: detail,
+          path,
+          status: res.status,
+          where: path,
+        });
+      });
+    }
     throw new ApiError(detail, res.status, body);
   }
   return body as T;

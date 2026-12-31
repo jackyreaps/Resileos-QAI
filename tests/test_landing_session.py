@@ -22,6 +22,7 @@ def test_pages_session_module():
             "landing/functions/_admin.test.js",
             "landing/functions/_reports.test.js",
             "landing/functions/_wiring.test.js",
+            "landing/functions/_hub.test.js",
         ],
         cwd=ROOT,
         capture_output=True,

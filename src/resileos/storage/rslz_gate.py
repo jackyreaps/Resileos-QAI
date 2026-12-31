@@ -99,6 +99,8 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "trial:")
     if src == "guild":
         return _ns_matches(ns, "sector:")
+    if src == "improve":
+        return _ns_matches(ns, "improve:")
     if src == "moniker":
         return _ns_matches(ns, "social:moniker")
     if src == "commons":

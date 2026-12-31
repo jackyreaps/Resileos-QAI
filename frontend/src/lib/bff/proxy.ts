@@ -74,6 +74,17 @@ export async function handleSessionProxy({
   try {
     upstream = await fetchImpl(target, init);
   } catch {
+    void fetchImpl(new URL("/api/telemetry/error", request.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        kind: "failed_api",
+        name: "ProxyError",
+        message: "Backend proxy failed",
+        path: `/${parts.join("/")}`,
+        status: 503,
+      }),
+    }).catch(() => undefined);
     return detail("The backend is temporarily unavailable. Try again in a moment.", 503);
   }
 
