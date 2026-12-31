@@ -8,7 +8,7 @@ import { SquadCard } from "@/components/characters/SquadCard";
 import { TaskPlanApprovalCard } from "@/components/characters/TaskPlanApprovalCard";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { subscribeOverlay, approvalNeeded, stateChange, stepDone, taintChanged } from "@/lib/overlay/bus";
+import { subscribeOverlay, approvalNeeded, conflictRaised, stateChange, stepDone, taintChanged } from "@/lib/overlay/bus";
 import { EMPTY_OVERLAY, reduceOverlay, speakKokoroHint, type OverlaySnapshot } from "@/lib/overlay/manager";
 
 const TIERS = ["2d_medallion", "2d_articulated", "25d_physics", "3d_high_fidelity"] as const;
@@ -105,6 +105,10 @@ export default function CharactersPage() {
     }
     const taint = typeof result.taint === "string" ? result.taint : null;
     taintChanged(current.soul_id, taint);
+    const status = String(result.status || "");
+    if (status === "ABSTAIN" || status === "CONFLICT" || result.reason === "incomplete_residual" || result.reason === "render_invented_structure" || result.reason === "upscale_invented_structure") {
+      conflictRaised(current.soul_id);
+    }
     stepDone(current.soul_id, result);
     setLastStep(String(result.status || action));
   }
