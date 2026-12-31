@@ -222,7 +222,7 @@ def test_chat_search_uses_our_index_and_never_the_outside_backend(tmp_path, monk
     import resileos.harness.legions.search as outside
 
     async def boom(*a, **k):
-        raise AssertionError("third-party search must stay off by default")
+        raise AssertionError("index hits must not call the outside search backend")
 
     monkeypatch.setattr(outside, "web_search", boom)
     monkeypatch.delenv("RESILEOS_SEARCH_FALLBACK", raising=False)
@@ -246,7 +246,8 @@ def test_chat_search_uses_our_index_and_never_the_outside_backend(tmp_path, monk
     assert {f["obj"] for f in step["facts"]} == {"Lisbon", "Acme Group"}
     assert learned == []  # chat never writes memory
     empty = asyncio.run(A.run_assist(A.AssistBody(message="search for zebras"), titanos=Titan(), crawl_top=2))
-    assert any(s["label"] == "Searched our index: nothing found" for s in empty["assist"]["trail"])
+    assert any("nothing found" in s["label"].lower() or "no pages found" in s["label"].lower() for s in empty["assist"]["trail"])
+    assert learned == []
     hc._SHARED.clear()
 
 

@@ -35,7 +35,11 @@ MAX_URLS = 2
 CONTEXT_CHARS = 1_200
 
 _URL = re.compile(r"https?://[^\s<>\"')\]]+")
-_SEARCH = re.compile(r"^/search\s+|\b(search|look (?:it |this )?up|find sources|sources? (?:for|on|about)|latest|news|related|similar)\b", re.I)
+_SEARCH = re.compile(
+    r"^/search\s+|\b(search|look (?:it |this |that )?up|find sources|sources? (?:for|on|about)|latest|news|related|similar|"
+    r"can(?:'|no)?t search|cannot search|could you search)\b",
+    re.I,
+)
 _CREATE = re.compile(
     r"\b(make|create|draw|generate|turn|render|produce)\b[^.?!]*\b(image|picture|photo|variation|clip|video|animation|gif)\b",
     re.I,
@@ -294,30 +298,73 @@ def _guarded_sync(url: str) -> dict[str, Any]:
 
 
 async def native_chat_search(query: str) -> dict[str, Any]:
-    """Search our own index. The third-party fallback runs only when
-    ``RESILEOS_SEARCH_FALLBACK`` turns it on, and its rows say so."""
-    from resileos.kin import hermes_crawl
+    """Search our own index, then the live web when the index has nothing.
 
-    found = hermes_crawl.native_search(
-        query, index=hermes_crawl.shared_index(), fallback=hermes_crawl.fallback_from_env(), max_results=6
-    )
-    rows = [
-        {"title": p["title"] or p["url"], "url": p["url"], "snippet": p["snippet"], "origin": p["origin_label"],
-         "domain": p["domain"], "retrieved_at": p["retrieved_at"]}
-        for p in found["packets"]
+    Web rows stay UNVERIFIED_EXTERNAL. Chat never writes them unless the
+    user taps Save.
+    """
+    from resileos.chat.live_search import chat_search
+
+    return await chat_search(query)
+
+
+async def _search_if_missing(
+    message: str,
+    reply: dict[str, Any],
+    history: list,
+    search_fn: Callable[[str], Awaitable[dict[str, Any]]],
+    cascade: Any,
+    sources: list[dict[str, str]],
+    trail: list[dict[str, Any]],
+    notify: Callable[[dict[str, Any]], None],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """When memory has nothing, search the web and keep the result unverified."""
+    from resileos.chat.live_search import should_search_after_miss
+
+    if not should_search_after_miss(message, reply):
+        return reply, None
+    query = wants_search_followup_query(message, history) or message
+    notify({"type": "step", "step": "search", "status": "running", "label": "I don't have that saved — searching the web…"})
+    search_body = await search_fn(query)
+    results = ((search_body or {}).get("search") or {}).get("results") or []
+    cleaned = [
+        {"title": _clean(row.get("title") or row.get("url"))[:160], "url": str(row.get("url") or ""), "snippet": _clean(row.get("snippet") or "")[:300]}
+        for row in results if isinstance(row, dict)
     ]
-    text = ("Search results (not checked against saved facts):\n" + "\n".join(f"- {r['title']} ({r['url']})" for r in rows)
-            if rows else "Our search index has nothing on that yet. That is not a stored fact.")
-    return {
-        "status": "ACCEPTED" if rows else "NO_ROWS",
-        "value": text,
-        "reply_text": text,
-        "verified": False,
-        "source": "web_search",
-        "message_kind": "search",
-        "search": {"query": query, "status": "SUCCESS" if rows else "EMPTY", "results": rows,
-                   "fallback_used": found.get("fallback_used")},
-    }
+    ranked = cascade.rank_sources(cleaned, query)
+    for env in ranked["envelopes"]:
+        sources.append({"title": env["title"], "url": env["source"], "snippet": env["snippet"], "address": env["address"]["path"], "score": env["score"]})
+    if not ranked["envelopes"]:
+        for row in cleaned:
+            if row.get("url"):
+                sources.append({"title": row["title"], "url": row["url"], "snippet": row.get("snippet") or ""})
+    trail.append({
+        "step": "search",
+        "label": (
+            f"Searched the web: {len(results)} page{'s' if len(results) != 1 else ''}"
+            if results
+            else "Searched the web: nothing found"
+        ),
+        "status": "done",
+        "detail": query,
+    })
+    packed = dict(search_body or {})
+    found_rows = [src for src in sources if src.get("url")]
+    if found_rows:
+        lines = ["I don't have that saved, so I searched the web. These pages are from the web and are not saved facts:"]
+        for row in found_rows[:5]:
+            snippet = str(row.get("excerpt") or row.get("snippet") or "")
+            if len(snippet) > 140:
+                snippet = snippet[:137].rstrip() + "…"
+            lines.append(f"- {row['title']}: {snippet}".rstrip(": "))
+        lines.append("Tap Save this if you want to keep a page. Nothing is stored until you approve it.")
+        packed["value"] = packed["reply_text"] = "\n".join(lines)
+    packed["verified"] = False
+    packed["from_web"] = True
+    packed["attestation"] = "UNVERIFIED_EXTERNAL"
+    packed["save_offer"] = bool(found_rows)
+    packed.setdefault("status", "ACCEPTED" if found_rows else "NO_ROWS")
+    return packed, search_body
 
 
 def crawl_pages(urls: list[str], fetch_fn: Callable[..., Any] | None = None) -> list[dict[str, Any]]:
@@ -381,6 +428,23 @@ def command_fast_path(message: str) -> bool:
 
 def looks_like_question(message: str) -> bool:
     return bool(_QUESTION.search((message or "").strip()))
+
+
+def wants_search_followup_query(message: str, history: list | None) -> str:
+    """If the user asks whether Chat can search, reuse the previous question."""
+    from resileos.chat.live_search import wants_search_followup
+
+    if not wants_search_followup(message):
+        return ""
+    for item in reversed(history or []):
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("role") or "") != "user":
+            continue
+        prior = str(item.get("content") or item.get("text") or "").strip()
+        if prior and prior != (message or "").strip():
+            return prior
+    return ""
 
 
 def _slug_token(text: str) -> str:
@@ -485,7 +549,8 @@ def proposal_payload(
     hub_id: str,
     demo: bool,
 ) -> dict[str, Any]:
-    writable = bool(signed_in) and not demo and not str(hub_id or "").startswith("world:")
+    # Chat trials can confirm after an explicit tap. The sample world stays read-only.
+    writable = not demo and not str(hub_id or "").startswith("world:")
     proposals = []
     for row in gated:
         item = dict(row)
@@ -606,13 +671,16 @@ async def _run_assist(
     create = _intent_create(body)
     if wants_search:
         query = _URL.sub("", re.sub(r"^/search\s+", "", message, flags=re.I)).strip()
+        follow = wants_search_followup_query(message, body.history)
+        if follow:
+            query = follow
         if seen and not cascade._tokens(query):
             # "find sources about this": search for what was perceived.
             looked = seen[0].get("excerpt") or seen[0]["summary"]
             dominant = ((seen[0].get("cascade") or {}).get("chroma_code") or {}).get("dominant") or ""
             query = " ".join((f"{dominant} {looked}" if dominant else looked).split()[:12])
         if query:
-            notify({"type": "step", "step": "search", "status": "running", "label": "Searching"})
+            notify({"type": "step", "step": "search", "status": "running", "label": "Searching the web"})
             search_body = await search_fn(query)
             results = ((search_body or {}).get("search") or {}).get("results") or []
             cleaned = [
@@ -623,8 +691,20 @@ async def _run_assist(
             ranked = cascade.rank_sources(cleaned, query, extra_terms=colors if not cascade._tokens(query) else ())
             for env in ranked["envelopes"]:
                 sources.append({"title": env["title"], "url": env["source"], "snippet": env["snippet"], "address": env["address"]["path"], "score": env["score"]})
-            kept = len(ranked["envelopes"])
-            label = f"Searched {len(results)} source{'s' if len(results) != 1 else ''}" if results else "Searched our index: nothing found"
+            if not ranked["envelopes"]:
+                for row in cleaned:
+                    if row.get("url"):
+                        sources.append({"title": row["title"], "url": row["url"], "snippet": row.get("snippet") or ""})
+            kept = len(ranked["envelopes"]) or len(sources)
+            searched_web = bool(((search_body or {}).get("search") or {}).get("fallback_used"))
+            if results:
+                label = (
+                    f"Searched the web: {len(results)} page{'s' if len(results) != 1 else ''}"
+                    if searched_web
+                    else f"Searched {len(results)} source{'s' if len(results) != 1 else ''}"
+                )
+            else:
+                label = "Searched the web: nothing found" if searched_web or (search_body or {}).get("from_web") else "Nothing saved, and no pages found"
             if results and kept < len(results):
                 label += f", kept {kept}"
             search_step = {"step": "search", "label": label, "status": "done", "detail": query}
@@ -683,11 +763,24 @@ async def _run_assist(
         reply = dict(search_body)
         found = [src for src in sources if src.get("snippet") is not None]
         if found:
-            lines = ["Here's what I found. I haven't checked these against what's saved:"]
+            from_web = bool(reply.get("from_web") or ((reply.get("search") or {}).get("fallback_used")))
+            lines = [
+                "I searched the web. These pages are from the web and are not saved facts:"
+                if from_web
+                else "Here's what I found. I haven't checked these against what's saved:"
+            ]
             for row in found[:5]:
-                lines.append(f"- {row['title']}: {row.get('excerpt') or row['snippet']}".rstrip(": "))
+                snippet = str(row.get("excerpt") or row.get("snippet") or "")
+            if len(snippet) > 140:
+                snippet = snippet[:137].rstrip() + "…"
+            lines.append(f"- {row['title']}: {snippet}".rstrip(": "))
+            if from_web:
+                lines.append("Tap Save this if you want to keep a page. Nothing is stored until you approve it.")
             reply["value"] = reply["reply_text"] = "\n".join(lines)
             reply["verified"] = False
+            reply["from_web"] = from_web or bool(reply.get("from_web"))
+            reply["attestation"] = "UNVERIFIED_EXTERNAL"
+            reply["save_offer"] = True
     elif message and not pasted_lean and not pure_create:
         from resileos.demo_hub import answer_demo, answer_template, wants_demo
 
@@ -701,6 +794,9 @@ async def _run_assist(
         elif wants_demo(message, demo=bool(getattr(body, "demo", False))):
             reply = answer_demo(message)
             trail.append({"step": "answer", "label": "Checked the sample facts", "status": "done", "detail": ""})
+            reply, search_body = await _search_if_missing(
+                message, reply, history, search_fn, cascade, sources, trail, notify
+            )
         else:
             reply = await chat_fn(
                 titanos,
@@ -712,6 +808,9 @@ async def _run_assist(
                 prose=bool(body.prose),
             )
             trail.append({"step": "answer", "label": "Checked what's saved", "status": "done", "detail": ""})
+            reply, search_body = await _search_if_missing(
+                message, reply, history, search_fn, cascade, sources, trail, notify
+            )
     else:
         reply = {"status": "ACCEPTED", "value": "", "verified": False}
 
@@ -840,7 +939,14 @@ async def _run_assist(
         "created": created,
         "context": " ".join(context_lines)[:4000],
         "learned": False,
+        "from_web": bool(reply.get("from_web")),
+        "save_offer": bool(reply.get("save_offer")),
+        "attestation": reply.get("attestation") or "",
     }
+    if reply.get("sources") and not reply["assist"]["sources"]:
+        reply["assist"]["sources"] = reply.get("sources")
+    if reply.get("search"):
+        reply["assist"]["search"] = reply.get("search")
     from resileos.demo_hub import learn_feedback
 
     feedback = learn_feedback(reply)
@@ -881,16 +987,16 @@ async def _run_assist(
         candidates: list[dict[str, Any]] = []
         for blob in extract_blobs:
             candidates.extend(extract_plain_triples(blob, source="plain-english"))
-        notify({"type": "step", "step": "gate", "status": "running", "label": "Gate"})
+        notify({"type": "step", "step": "gate", "status": "running", "label": "Checking what can be saved"})
         gated = gate_candidate_triples(candidates) if candidates else []
         trail.append({
             "step": "gate",
-            "label": "Gate",
+            "label": "Checking what can be saved",
             "status": "done",
             "detail": f"{len(gated)} candidate{'s' if len(gated) != 1 else ''}",
         })
-        notify({"type": "step", "step": "derive", "status": "running", "label": "Derive"})
-        trail.append({"step": "derive", "label": "Derive", "status": "done", "detail": ""})
+        notify({"type": "step", "step": "derive", "status": "running", "label": "Looking for connected facts"})
+        trail.append({"step": "derive", "label": "Looking for connected facts", "status": "done", "detail": ""})
         demo_turn = bool(reply.get("demo") or getattr(body, "demo", False) or getattr(body, "template_id", ""))
         packed = proposal_payload(
             gated,
@@ -906,11 +1012,17 @@ async def _run_assist(
             reply["assist"]["proposal_read_only"] = packed["read_only"]
             if packed["read_only"]:
                 reply["read_only"] = True
-            if not str(reply.get("reply_text") or "").strip() or reply.get("status") in {None, ""}:
+            miss = str(reply.get("reply_text") or reply.get("value") or "").lower()
+            if (
+                not str(reply.get("reply_text") or "").strip()
+                or reply.get("status") in {None, ""}
+                or "verified fact" in miss
+                or "remember that" in miss
+            ):
                 reply["reply_text"] = reply["value"] = (
                     "I pulled candidate facts from that note. Nothing was saved."
                     if packed["read_only"]
-                    else "I pulled candidate facts from that note. Confirm to save them in your hub."
+                    else "I pulled candidate facts from that note. Confirm to save them."
                 )
     return to_jsonable(reply)
 

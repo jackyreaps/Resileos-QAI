@@ -39,6 +39,29 @@ export type LearnedProposal = {
   relation?: string;
   obj?: string;
   source?: string;
+  confirm_allowed?: boolean;
+  read_only?: boolean;
+  pill?: string;
+};
+
+export type SourceChip = {
+  title?: string;
+  url?: string;
+  snippet?: string;
+  origin_label?: string;
+  attestation?: string;
+};
+
+export type LearnFeedback = {
+  wrote?: boolean;
+  verified?: boolean;
+  pill?: string;
+  undo?: boolean;
+  needs_confirmation?: boolean;
+  subject?: string;
+  relation?: string;
+  obj?: string;
+  hub_id?: string;
 };
 
 export type ChatReply = {
@@ -58,6 +81,12 @@ export type ChatReply = {
   conflict?: { claims?: Claim[] } | null;
   learned_proposals?: LearnedProposal[];
   proposed_triples?: LearnedProposal[];
+  learn_feedback?: LearnFeedback;
+  sources?: SourceChip[];
+  from_web?: boolean;
+  save_offer?: boolean;
+  attestation?: string;
+  search?: { query?: string; results?: SourceChip[]; fallback_used?: string | null };
   assist?: ChatReply;
 };
 
