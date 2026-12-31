@@ -26,3 +26,14 @@ def _isolated_use_factors(tmp_path, monkeypatch):
     """Use factors from /assist go to a temp file, never the repo's data/."""
     monkeypatch.setenv("RESILEOS_FACTORS_PATH", str(tmp_path / "use_factors.jsonl"))
     monkeypatch.setenv("RESILEOS_FILES_DIR", str(tmp_path / "files"))
+    monkeypatch.setenv("RESILEOS_HERMES_INDEX", str(tmp_path / "hermes_index.jsonl"))
+
+
+@pytest.fixture(autouse=True)
+def _offline_live_search(monkeypatch):
+    """Keep the suite offline. Search tests override this with fake pages."""
+
+    async def _empty(query, max_results=6):
+        return {"status": "EMPTY", "provider": "duckduckgo", "results": [], "error": None}
+
+    monkeypatch.setattr("resileos.chat.live_search.live_web_rows", _empty)

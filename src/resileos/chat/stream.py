@@ -187,7 +187,7 @@ async def produce(stream: Stream, body: Any, *, run: Callable[..., Any], prose_a
         text = str(reply.get("reply_text") or reply.get("value") or "")
         status = str(reply.get("status") or "").upper()
         if status in {"NO_ROWS", "ABSTAINED", "ABSTAIN", "MOUTH_CLOSED"}:
-            await stream.push(part("abstain", status=status.lower(), label="Doesn't know" if status != "NO_ROWS" else "Nothing saved about that"))
+            await stream.push(part("abstain", status=status.lower(), label="I don't have that saved"))
         if mouth:
             for piece in _TOKEN.findall(text):
                 await stream.push(part("token", content=piece, verified=True))

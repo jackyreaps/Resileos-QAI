@@ -122,12 +122,12 @@ def _call_named_tool(name: str, payload: dict[str, Any] | None = None) -> Any:
 
 
 async def _maybe_search(query: str) -> dict[str, Any]:
-    # Our own index first; the third-party backend is an off-by-default fallback.
-    from resileos.kin.hermes_crawl import search_results
+    """Index first, then live web search. Results stay unverified."""
+    from resileos.chat.live_search import chat_search
 
-    result = search_results(query)
+    packed = await chat_search(query)
     snippets = []
-    for row in result.get("results") or []:
+    for row in (packed.get("search") or {}).get("results") or []:
         title = row.get("title") or ""
         snippet = row.get("snippet") or ""
         url = row.get("url") or ""
@@ -136,18 +136,6 @@ async def _maybe_search(query: str) -> dict[str, Any]:
             line = f"{line} ({url})" if line else url
         if line:
             snippets.append(line)
-    summary = result.get("evidence_summary") or " ".join(snippets)
-    if result.get("status") == "ERROR":
-        text = f"Web search failed: {result.get('error') or 'unknown error'}"
-        status = "NO_ROWS"
-    elif not snippets:
-        text = "Web search returned no rows. That is not a stored fact."
-        status = "NO_ROWS"
-    else:
-        text = "Unverified web search results:\n" + "\n".join(f"- {item}" for item in snippets)
-        if summary and summary not in text:
-            text = f"{text}\n{summary}"
-        status = "ACCEPTED"
     action = {
         "class": "SOFT_CHAT",
         "action": "search",
@@ -161,14 +149,19 @@ async def _maybe_search(query: str) -> dict[str, Any]:
         "inverse": False,
     }
     body = present_chat(
-        text, status, action, hub_id="anon", persona="honest", source="web_search"
+        str(packed.get("reply_text") or packed.get("value") or ""),
+        str(packed.get("status") or "NO_ROWS"),
+        action,
+        hub_id="anon",
+        persona="honest",
+        source="web_search",
     )
     body["verified"] = False
-    body["search"] = {
-        "query": query,
-        "status": result.get("status"),
-        "results": result.get("results") or [],
-    }
+    body["from_web"] = bool(packed.get("from_web"))
+    body["attestation"] = packed.get("attestation")
+    body["save_offer"] = bool(packed.get("save_offer"))
+    body["sources"] = packed.get("sources") or []
+    body["search"] = packed.get("search") or {"query": query, "results": []}
     return body
 
 
