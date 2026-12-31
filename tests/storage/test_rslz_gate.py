@@ -47,6 +47,12 @@ BOUNDARY_ALLOW = [
     ("chiron", "trial:soul:trial_01_memory_hall"),
     ("guild", "sector:"),
     ("guild", "sector:agent_sdk:commons"),
+    ("moniker", "social:moniker"),
+    ("moniker", "social:moniker:soul"),
+    ("commons", "social:post"),
+    ("consensus", "social:consensus"),
+    ("hub_dream", "social:hub"),
+    ("legion", "social:legion"),
 ]
 
 BOUNDARY_DENY = [
@@ -70,6 +76,17 @@ BOUNDARY_DENY = [
     ("guild", "soul:skills"),
     ("unknown_agent", "world:"),
     ("", "world:"),
+    ("moniker", "world:"),
+    ("moniker", "social:post"),
+    ("commons", "social:moniker"),
+    ("commons", "soul:skills"),
+    ("consensus", "visual:"),
+    ("consensus", "soul:skills"),
+    ("hub_dream", "visual:"),
+    ("hub_dream", "social:consensus"),
+    ("legion", "sector:"),
+    ("dream_cycle", "social:consensus"),
+    ("dream_cycle", "social:hub"),
 ]
 
 
