@@ -1,10 +1,21 @@
 """Guild mastery: unlock gating, 0.25x metering, hades crests, and sector commons."""
 from __future__ import annotations
 
+import hashlib
+
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
-from resileos.agents.schemas import CANDIDATE_DREAM, LEARNED_STRUCTURAL, UNVERIFIED_EXTERNAL
+from resileos.agents.contracts import emit_attestation, verify_attestation
+from resileos.agents.schemas import (
+    CANDIDATE_DREAM,
+    LEARNED_STRUCTURAL,
+    UNVERIFIED_EXTERNAL,
+    find_soul_skill,
+    normalize_skill_id,
+    skill_ids_match,
+)
 from resileos.agents.soul_store import SoulStore, set_soul_store, signing_key
 from resileos.chiron.curriculum import get_trial
 from resileos.chiron.evaluator import ChironTrialEngine, TrialLocked, set_engine
@@ -12,6 +23,7 @@ from resileos.chiron.guild_curriculum import get_guild_track
 from resileos.chiron.guild_engine import (
     ChironGuildEngine,
     CommonsPublishRejected,
+    public_key_b64,
     set_guild_engine,
 )
 from resileos.chiron.guild_validators import (
@@ -30,6 +42,35 @@ from resileos.storage.rslz_gate import (
 )
 from resileos.storage.rslz_store import RslzStore, set_store
 from resileos.telemetry.metering import TRIAL_STEP_MULTIPLIER, AcademyLedger, default_meter
+
+
+TEST_SIGNING_KEY_ID = "test_guild_master"
+
+
+def _fixture_keypair():
+    private = Ed25519PrivateKey.generate()
+    return private, public_key_b64(private)
+
+
+def _test_registry(public_b64: str, *, status: str = "active", expires_at=None, deprecated_at=None, revoked_at=None, key_id: str = TEST_SIGNING_KEY_ID):
+    return {
+        "registry_version": 1,
+        "max_active_keys": 2,
+        "keys": [
+            {
+                "signing_key_id": key_id,
+                "algorithm": "Ed25519",
+                "public_key": public_b64,
+                "issuer_guild": "resileos",
+                "issuer_moniker": "guild-master",
+                "status": status,
+                "active_from": "2026-01-01",
+                "deprecated_at": deprecated_at,
+                "revoked_at": revoked_at,
+                "expires_at": expires_at,
+            }
+        ],
+    }
 
 
 def _graduate_foundational(engine: ChironTrialEngine, soul_id: str, user_id: str = "tester") -> None:
@@ -67,6 +108,8 @@ def academy():
     souls.seed_defaults()
     set_soul_store(souls)
     ledger = AcademyLedger()
+    private_key, public_b64 = _fixture_keypair()
+    registry = _test_registry(public_b64)
     trial_engine = ChironTrialEngine(
         rslz_store=store,
         metering_ledger=ledger,
@@ -79,6 +122,9 @@ def academy():
         signing_key_bytes=signing_key(),
         soul_store=souls,
         styx_ferry=souls.ferry,
+        attestation_registry=registry,
+        attestation_private_key=private_key,
+        attestation_signing_key_id=TEST_SIGNING_KEY_ID,
     )
     set_engine(trial_engine)
     set_guild_engine(guild_engine)
@@ -91,6 +137,9 @@ def academy():
         "souls": souls,
         "ledger": ledger,
         "soul_id": soul_id,
+        "private_key": private_key,
+        "public_b64": public_b64,
+        "registry": registry,
     }
     set_guild_engine(None)
     set_engine(None)
@@ -383,3 +432,128 @@ def test_guild_http_routes_unlock_submit_publish_and_import(client, academy):
         },
     )
     assert refused.status_code == 403
+
+
+def _mint_site_crest(academy) -> str:
+    soul_id = academy["soul_id"]
+    _graduate_foundational(academy["trial_engine"], soul_id)
+    module = get_guild_track("guild_site_architect_01")
+    academy["engine"].start_trial(soul_id, module)
+    academy["engine"].submit_guild_artifact("tester", soul_id, module.guild_trial_id, module.sample_artifact)
+    return soul_id
+
+
+def test_normalize_skill_id_unifies_packet3_badges_and_packet4_crests(academy):
+    assert normalize_skill_id("skill:chiron_verified_recall") == "chiron_verified_recall"
+    assert normalize_skill_id("guild_agent_coder") == "guild_agent_coder"
+    assert skill_ids_match("skill:guild_agent_coder", "guild_agent_coder")
+    assert skill_ids_match("skill:chiron_verified_recall", "chiron_verified_recall")
+    soul_id = academy["soul_id"]
+    _graduate_foundational(academy["trial_engine"], soul_id)
+    skills = academy["store"].list_soul_skills(soul_id)
+    found = find_soul_skill(skills, "chiron_verified_recall")
+    assert found is not None
+    assert found["skill_id"] == "skill:chiron_verified_recall"
+    module = get_guild_track("guild_agent_coder_01")
+    academy["engine"].start_trial(soul_id, module)
+    artifact = academy["engine"].signed_sample_artifact(module, soul_id)
+    academy["engine"].submit_guild_artifact("tester", soul_id, module.guild_trial_id, artifact)
+    skills = academy["store"].list_soul_skills(soul_id)
+    crest = find_soul_skill(skills, "skill:guild_agent_coder")
+    assert crest is not None
+    assert crest["skill_id"] == "guild_agent_coder"
+    assert academy["engine"].has_sector_access(soul_id, "agent_sdk") is True
+
+
+def test_registry_key_signature_validates_on_commons_publish(academy):
+    soul_id = _mint_site_crest(academy)
+    published = academy["engine"].publish_to_sector_commons(
+        soul_id,
+        "web_forge",
+        "Registry kit",
+        {"route": "/", "title": "Home"},
+    )
+    signed = published["signed_attestation"]
+    assert signed["signing_key_id"] == TEST_SIGNING_KEY_ID
+    assert verify_attestation(signed, academy["registry"]) is True
+    assert published["diagnostics"]["signature"] == "valid"
+
+
+def test_soul_derived_key_signature_is_rejected_for_commons(academy):
+    soul_id = _mint_site_crest(academy)
+    soul_private = Ed25519PrivateKey.from_private_bytes(
+        hashlib.sha3_256(b"resileos-guild-attestation-v1" + signing_key()).digest()
+    )
+    engine = academy["engine"]
+    engine._attest_key = soul_private
+    with pytest.raises(CommonsPublishRejected, match="does not match the active registry public key"):
+        engine.publish_to_sector_commons(soul_id, "web_forge", "Soul signed", {"route": "/"})
+    engine._attest_key = academy["private_key"]
+
+    published = academy["engine"].publish_to_sector_commons(
+        soul_id,
+        "web_forge",
+        "Good kit",
+        {"route": "/"},
+    )
+    forged = emit_attestation(
+        artifact_ref="sector:web_forge:soul",
+        artifact_hash="a" * 64,
+        attestation=LEARNED_STRUCTURAL,
+        checkpoint_hash=published["checkpoint_hash"],
+        signing_key_id=TEST_SIGNING_KEY_ID,
+        private_key=soul_private,
+        issued_at="2026-12-01T00:00:00Z",
+    )
+    planted = dict(published)
+    planted["contribution_id"] = "soulforged000001"
+    planted["signed_attestation"] = forged
+    academy["store"].save_sector_contribution("web_forge", planted)
+    assert verify_attestation(forged, academy["registry"]) is False
+    with pytest.raises(CommonsPublishRejected):
+        academy["engine"].import_commons_artifact(soul_id, "web_forge", "soulforged000001")
+
+
+def test_revoked_expired_and_unlisted_keys_are_rejected(academy):
+    soul_id = _mint_site_crest(academy)
+    published = academy["engine"].publish_to_sector_commons(
+        soul_id,
+        "web_forge",
+        "Lifecycle kit",
+        {"route": "/"},
+    )
+    signed = published["signed_attestation"]
+    revoked = _test_registry(academy["public_b64"], status="revoked", revoked_at="2026-12-01T00:00:00Z")
+    expired = _test_registry(academy["public_b64"], expires_at="2020-01-01T00:00:00Z")
+    unlisted = _test_registry(academy["public_b64"], key_id="someone_else")
+    assert verify_attestation(signed, revoked) is False
+    assert verify_attestation(signed, expired) is False
+    assert verify_attestation(signed, unlisted) is False
+
+    academy["engine"].attestation_registry = revoked
+    with pytest.raises(CommonsPublishRejected):
+        academy["engine"].import_commons_artifact(soul_id, "web_forge", published["contribution_id"])
+    academy["engine"].attestation_registry = expired
+    with pytest.raises(CommonsPublishRejected):
+        academy["engine"].publish_to_sector_commons(soul_id, "web_forge", "Expired", {"route": "/"})
+    academy["engine"].attestation_registry = unlisted
+    with pytest.raises(CommonsPublishRejected):
+        academy["engine"].publish_to_sector_commons(soul_id, "web_forge", "Unlisted", {"route": "/"})
+
+
+def test_deprecated_key_cannot_sign_commons_publish(academy):
+    soul_id = _mint_site_crest(academy)
+    academy["engine"].attestation_registry = _test_registry(
+        academy["public_b64"],
+        status="deprecated",
+        deprecated_at="2026-12-10T00:00:00Z",
+    )
+    with pytest.raises(CommonsPublishRejected, match="deprecated"):
+        academy["engine"].publish_to_sector_commons(soul_id, "web_forge", "Deprecated", {"route": "/"})
+
+
+def test_missing_guild_signing_key_fails_publish_closed(academy):
+    soul_id = _mint_site_crest(academy)
+    academy["engine"]._attest_key = None
+    with pytest.raises(CommonsPublishRejected, match="not configured"):
+        academy["engine"].publish_to_sector_commons(soul_id, "web_forge", "No key", {"route": "/"})

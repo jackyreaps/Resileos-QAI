@@ -7,9 +7,15 @@ import hashlib
 import json
 from typing import Any
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-from resileos.agents.contracts import emit_attestation, emit_merit_candidate, verify_attestation
+from resileos.agents.contracts import (
+    configured_guild_signing_key_id,
+    emit_attestation,
+    emit_merit_candidate,
+    load_guild_signing_private_key,
+    load_signing_key_registry,
+    select_active_signing_key,
+    verify_attestation,
+)
 from resileos.agents.rslz_exporter import ExportRejected, contains_secret_material
 from resileos.agents.schemas import (
     CANDIDATE_DREAM,
@@ -17,6 +23,7 @@ from resileos.agents.schemas import (
     UNVERIFIED_EXTERNAL,
     HadesSkillSequence,
     SoulCharter,
+    find_soul_skill,
 )
 from resileos.agents.soul_store import SoulStore, default_soul_store, signing_key
 from resileos.agents.styx_ferry import StyxError, StyxFerryBoundary
@@ -46,37 +53,14 @@ from resileos.telemetry.metering import (
 )
 
 GUILD_STEP_MULTIPLIER = TRIAL_STEP_MULTIPLIER
-GUILD_SIGNING_KEY_ID = "chiron_guild_master"
 
 
 class CommonsPublishRejected(PermissionError):
     """Raised when a sector commons publish fails closed."""
 
 
-def _ed25519_from_soul_key(signing_key_bytes: bytes) -> Ed25519PrivateKey:
-    seed = hashlib.sha3_256(b"resileos-guild-attestation-v1" + bytes(signing_key_bytes)).digest()
-    return Ed25519PrivateKey.from_private_bytes(seed)
-
-
-def guild_attestation_registry(private_key: Ed25519PrivateKey) -> dict[str, Any]:
-    public_b64 = base64.b64encode(private_key.public_key().public_bytes_raw()).decode("ascii")
-    return {
-        "registry_version": 1,
-        "max_active_keys": 2,
-        "keys": [
-            {
-                "signing_key_id": GUILD_SIGNING_KEY_ID,
-                "algorithm": "Ed25519",
-                "public_key": public_b64,
-                "issuer_guild": "resileos",
-                "issuer_moniker": "guild-master",
-                "status": "active",
-                "active_from": "2026-01-01",
-                "deprecated_at": None,
-                "revoked_at": None,
-            }
-        ],
-    }
+def public_key_b64(private_key: Any) -> str:
+    return base64.b64encode(private_key.public_key().public_bytes_raw()).decode("ascii")
 
 
 class ChironGuildEngine:
@@ -89,14 +73,26 @@ class ChironGuildEngine:
         signing_key_bytes: bytes | None = None,
         soul_store: SoulStore | None = None,
         styx_ferry: StyxFerryBoundary | None = None,
+        attestation_registry: dict[str, Any] | None = None,
+        attestation_private_key: Any = None,
+        attestation_signing_key_id: str | None = None,
     ) -> None:
         self.rslz_store = rslz_store if rslz_store is not None else default_store()
         self.metering_ledger = metering_ledger if metering_ledger is not None else default_academy_ledger()
         self.signing_key = signing_key_bytes if signing_key_bytes is not None else signing_key()
         self.soul_store = soul_store if soul_store is not None else default_soul_store()
         self.styx_ferry = styx_ferry if styx_ferry is not None else self.soul_store.ferry
-        self._attest_key = _ed25519_from_soul_key(self.signing_key)
-        self.attestation_registry = guild_attestation_registry(self._attest_key)
+        self.attestation_registry = (
+            dict(attestation_registry) if attestation_registry is not None else load_signing_key_registry()
+        )
+        self._attest_key = (
+            attestation_private_key if attestation_private_key is not None else load_guild_signing_private_key()
+        )
+        self.attestation_signing_key_id = (
+            str(attestation_signing_key_id).strip()
+            if attestation_signing_key_id
+            else configured_guild_signing_key_id()
+        )
 
     def foundational_graduated(self, soul_id: str) -> bool:
         for trial_id in FOUNDATIONAL_TRIAL_IDS:
@@ -327,10 +323,8 @@ class ChironGuildEngine:
         if not crest:
             return False
         skills = self.rslz_store.list_soul_skills(soul_id)
-        return any(
-            str(item.get("skill_id") or "") == crest and str(item.get("attestation") or "") == LEARNED_STRUCTURAL
-            for item in skills
-        )
+        minted = find_soul_skill(skills, crest)
+        return bool(minted) and str(minted.get("attestation") or "") == LEARNED_STRUCTURAL
 
     def diagnose_artifact(self, contribution: dict[str, Any] | None) -> dict[str, Any]:
         row = dict(contribution or {})
@@ -404,14 +398,11 @@ class ChironGuildEngine:
         artifact_hash = hashlib.sha3_256(
             json.dumps(clean_payload, sort_keys=True, default=str).encode("utf-8")
         ).hexdigest()
-        signed = emit_attestation(
+        signed = self._sign_outbound_attestation(
             artifact_ref=f"sector:{sector}:{soul_id}:{title}",
             artifact_hash=artifact_hash,
-            attestation=LEARNED_STRUCTURAL,
             checkpoint_hash=cp_hash,
-            signing_key_id=GUILD_SIGNING_KEY_ID,
-            private_key=self._attest_key,
-            beneficiary_moniker=soul_id,
+            soul_id=soul_id,
         )
         if not verify_attestation(signed, self.attestation_registry):
             raise CommonsPublishRejected("Signed attestation.v1 alignment failed.")
@@ -438,6 +429,9 @@ class ChironGuildEngine:
         original = self.rslz_store.get_sector_contribution(sector, contribution_id)
         if original is None:
             raise KeyError(contribution_id)
+        diagnostics = self.diagnose_artifact(original)
+        if diagnostics.get("signature") != "valid" or not diagnostics.get("publishable"):
+            raise CommonsPublishRejected("Commons import failed closed: attestation is unsigned, unlisted, or unverifiable.")
         before = copy.deepcopy(original)
         fork_payload = {
             "fork_of": contribution_id,
@@ -479,25 +473,58 @@ class ChironGuildEngine:
         except KeyError:
             self.rslz_store.append_soul_skill(soul_id, skill)
 
+    def _sign_outbound_attestation(
+        self,
+        *,
+        artifact_ref: str,
+        artifact_hash: str,
+        checkpoint_hash: str,
+        soul_id: str,
+    ) -> dict[str, Any]:
+        if self._attest_key is None:
+            raise CommonsPublishRejected(
+                "Guild signing key is not configured. Set RESILEOS_GUILD_SIGNING_KEY before publishing to Sector Commons."
+            )
+        try:
+            entry = select_active_signing_key(
+                self.attestation_registry,
+                self.attestation_signing_key_id or None,
+            )
+        except ValueError as exc:
+            raise CommonsPublishRejected(str(exc)) from exc
+        if public_key_b64(self._attest_key) != str(entry.get("public_key") or ""):
+            raise CommonsPublishRejected("Configured guild signing key does not match the active registry public key.")
+        signed = emit_attestation(
+            artifact_ref=artifact_ref,
+            artifact_hash=artifact_hash,
+            attestation=LEARNED_STRUCTURAL,
+            checkpoint_hash=checkpoint_hash,
+            signing_key_id=str(entry.get("signing_key_id") or ""),
+            private_key=self._attest_key,
+            beneficiary_moniker=soul_id,
+        )
+        return signed
+
     def _sign_completion(
         self,
         soul_id: str,
         module: GuildTrialModule,
         artifact: dict[str, Any],
         checkpoint_hash: str,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | None:
+        """Internal graduation draft. Outbound commons attestations use the registry key."""
         artifact_hash = hashlib.sha3_256(
             json.dumps(artifact, sort_keys=True, default=str).encode("utf-8")
         ).hexdigest()
-        return emit_attestation(
-            artifact_ref=f"guild:{module.guild_trial_id}:{soul_id}",
-            artifact_hash=artifact_hash,
-            attestation=LEARNED_STRUCTURAL,
-            checkpoint_hash=checkpoint_hash,
-            signing_key_id=GUILD_SIGNING_KEY_ID,
-            private_key=self._attest_key,
-            beneficiary_moniker=soul_id,
-        )
+        try:
+            return self._sign_outbound_attestation(
+                artifact_ref=f"guild:{module.guild_trial_id}:{soul_id}",
+                artifact_hash=artifact_hash,
+                checkpoint_hash=checkpoint_hash,
+                soul_id=soul_id,
+            )
+        except CommonsPublishRejected:
+            return None
 
 
 _ENGINE: ChironGuildEngine | None = None

@@ -7,6 +7,7 @@ are stable and never reused.
 
 ### Added
 - Packet 4 Guild Mastery: four artifact-graded Academy guilds, `guild`→`sector:` commons writes, Styx-scrubbed publish, and `/academy/guilds`.
+- Commons attestations sign with the active guild-system registry key; Packet 3 badges and Packet 4 crests share one skill-id lookup.
 - 3-pane Frontier workspace on `/chat`: hub rail, starter `.rslz`
   templates, plain-English proposal pills, and a tabbed inspector.
   Template reads stay read-only; signed-in `user:` hubs can confirm

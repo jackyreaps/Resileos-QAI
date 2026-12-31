@@ -30,6 +30,29 @@ LEARNED_STRUCTURAL = "LEARNED_STRUCTURAL"
 CANDIDATE_DREAM = "CANDIDATE_DREAM"
 
 
+def normalize_skill_id(skill_id: str | None) -> str:
+    """Return a badge id without an optional ``skill:`` prefix."""
+    text = str(skill_id or "").strip()
+    if text.startswith("skill:"):
+        return text[len("skill:") :]
+    return text
+
+
+def skill_ids_match(left: str | None, right: str | None) -> bool:
+    """True when two badge ids name the same skill, with or without ``skill:``."""
+    wanted = normalize_skill_id(left)
+    return bool(wanted) and wanted == normalize_skill_id(right)
+
+
+def find_soul_skill(skills: Any, skill_id: str) -> dict[str, Any] | None:
+    """Find a minted badge or crest by normalized skill id."""
+    for item in skills or ():
+        row = item.to_dict() if hasattr(item, "to_dict") else dict(item or {})
+        if skill_ids_match(row.get("skill_id"), skill_id):
+            return row
+    return None
+
+
 def _as_key_bytes(signing_key: bytes | str) -> bytes:
     if isinstance(signing_key, bytes):
         return signing_key if signing_key else hashlib.sha3_256(b"").digest()
