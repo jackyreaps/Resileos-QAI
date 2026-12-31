@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
+import { csrfHeaders } from "@/lib/session";
 import { routeIntent } from "@/lib/intent";
 import type {
   ChatReply,
@@ -188,7 +189,7 @@ export function ChatWorkspace() {
     const res = await fetch(sessionUrl("chat/stream"), {
       method: "POST",
       credentials: "same-origin",
-      headers: { "content-type": "application/json", accept: "text/event-stream" },
+      headers: await csrfHeaders({ "content-type": "application/json", accept: "text/event-stream" }, "POST"),
       body: JSON.stringify({ message, history: historyPayload() }),
     });
     if (!res.ok || !res.body) {
