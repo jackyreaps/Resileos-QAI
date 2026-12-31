@@ -1445,6 +1445,9 @@ def _mount_surfaces() -> None:
         verify_api_key,
         get_titanos=lambda: titanos_singleton,
     )
+    from resileos.api.routes.chiron import register_chiron_routes
+
+    register_chiron_routes(app, verify_api_key)
 
 
 _mount_surfaces()

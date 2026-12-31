@@ -43,6 +43,8 @@ BOUNDARY_ALLOW = [
     ("neural_backend", "visual:frame"),
     ("hades", "soul:skills"),
     ("styx_ferry", "soul:charter"),
+    ("chiron", "trial:"),
+    ("chiron", "trial:soul:trial_01_memory_hall"),
 ]
 
 BOUNDARY_DENY = [
@@ -57,6 +59,9 @@ BOUNDARY_DENY = [
     ("hades", "world:"),
     ("styx_ferry", "soul:skills"),
     ("styx_ferry", "visual:"),
+    ("chiron", "world:"),
+    ("chiron", "soul:skills"),
+    ("chiron", "user:"),
     ("unknown_agent", "world:"),
     ("", "world:"),
 ]

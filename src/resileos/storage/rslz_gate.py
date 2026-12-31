@@ -95,6 +95,8 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "soul:skills")
     if src == "styx_ferry":
         return _ns_matches(ns, "soul:charter")
+    if src == "chiron":
+        return _ns_matches(ns, "trial:")
     return False
 
 
@@ -199,6 +201,17 @@ class TitanosKvStore:
     def set(self, hub_id: str, namespace: str, key: str, value: Any) -> None:
         with self._lock:
             self._facts[(str(hub_id), _norm_ns(namespace), str(key))] = copy.deepcopy(value)
+
+    def drop_hub(self, hub_id: str) -> None:
+        """Remove every fact and checkpoint for one hub. Used to wipe trial sandboxes."""
+        key = str(hub_id or "").strip()
+        if not key:
+            return
+        with self._lock:
+            stale = [item for item in self._facts if item[0] == key]
+            for item in stale:
+                del self._facts[item]
+            self._chains.pop(key, None)
 
     def facts(self, hub_id: str, namespace: str | None = None) -> dict[str, Any]:
         with self._lock:
@@ -360,6 +373,11 @@ def write(
         _deny("DENIED", "boundary", BoundaryViolation(src, ns))
     if not _allowed(src, ns):
         _deny("DENIED", "boundary", BoundaryViolation(src, ns))
+    if src == "chiron" and not hub.startswith("trial:"):
+        _deny("DENIED", "boundary", BoundaryViolation(src, hub))
+    if hub.startswith("user:") or hub.startswith("org:"):
+        if src == "chiron" or _ns_matches(ns, "trial:"):
+            _deny("DENIED", "boundary", BoundaryViolation(src or "trial", hub))
 
     # 2. Taint check
     if _is_unverified(value) and any(_ns_matches(ns, prefix) for prefix in CORE_TAINT_NAMESPACES):
@@ -426,6 +444,20 @@ def write(
         "checkpoint_hash": checkpoint,
         "event": event,
     }
+
+
+def reset_trial_sandbox(hub_id: str, *, store: Any = None) -> None:
+    """Wipe one ``trial:`` sandbox hub. Production ``user:`` / ``org:`` hubs are refused."""
+    hub = str(hub_id or "").strip()
+    if not hub.startswith("trial:"):
+        raise BoundaryViolation("chiron", hub or "anon")
+    if hub.startswith("user:") or hub.startswith("org:"):
+        raise BoundaryViolation("chiron", hub)
+    target = store if store is not None else _store
+    if hasattr(target, "drop_hub"):
+        target.drop_hub(hub)
+        return
+    raise TypeError("gate store must provide drop_hub(...)")
 
 
 class RslzGate:

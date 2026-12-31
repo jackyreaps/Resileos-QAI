@@ -15,6 +15,7 @@ import time
 from typing import Any
 
 from resileos.security.rslz_snapshot import canonical_json, genesis_checkpoint_hash
+from resileos.storage.rslz_gate import default_gate_store, reset_trial_sandbox, write
 
 ISOLATED_PREFIXES = ("style:", "visual:", "video:", "voice:")
 CATEGORY_NAMESPACE = {
@@ -175,6 +176,106 @@ class RslzStore:
         hub["namespaces"][namespace][item_id]["checkpoint_hash"] = new_hash
         hub["snapshots"][new_hash] = self.snapshot_state(hub_id)
         return new_hash
+
+    def reset_and_seed_sandbox(
+        self,
+        sandbox_hub_id: str,
+        seeded_world_triples: list[tuple[str, str, str]] | tuple[tuple[str, str, str], ...],
+    ) -> dict[str, Any]:
+        """Wipe a ``trial:`` sandbox and seed clues through the Titanos write gate."""
+        hub = str(sandbox_hub_id or "").strip()
+        if not hub.startswith("trial:"):
+            raise StoreError("sandbox hub must use the trial: namespace")
+        if hub.startswith("user:") or hub.startswith("org:"):
+            raise StoreError("trial sandboxes cannot target production hubs")
+        reset_trial_sandbox(hub)
+        seeded: list[dict[str, Any]] = []
+        for index, triple in enumerate(seeded_world_triples or ()):
+            subject, relation, obj = triple
+            payload = {
+                "subject": str(subject),
+                "relation": str(relation),
+                "object": str(obj),
+                "sandbox": True,
+            }
+            write(hub, "trial:", f"seed:{index}", payload, "chiron", user_approved=True)
+            seeded.append(payload)
+        telemetry = {
+            "learned_structural_count": 0,
+            "verified_chain_count": 0,
+            "abstention_or_conflict_caught": 0,
+            "studio_keep_count": 0,
+            "folk_traps_quarantined": 0,
+            "styx_gated_step_completed": False,
+            "obol_bound": False,
+            "autonomous_scan_ran": False,
+            "learned_scrolls_promoted": 0,
+        }
+        write(hub, "trial:", "telemetry", telemetry, "chiron", user_approved=True)
+        return {"sandbox_hub_id": hub, "seeded": seeded, "telemetry": telemetry}
+
+    def _progress_hub(self, soul_id: str) -> str:
+        return f"trial:{soul_id}:progress"
+
+    def save_trial_progress(self, soul_id: str, record: Any) -> dict[str, Any]:
+        payload = record.to_dict() if hasattr(record, "to_dict") else dict(record)
+        trial_id = str(payload.get("trial_id") or "")
+        write(self._progress_hub(soul_id), "trial:", trial_id, payload, "chiron", user_approved=True)
+        return payload
+
+    def get_trial_progress(self, soul_id: str, trial_id: str) -> dict[str, Any] | None:
+        store = default_gate_store()
+        value = store.get(self._progress_hub(soul_id), "trial:", str(trial_id))
+        return dict(value) if isinstance(value, dict) else None
+
+    def get_sandbox_telemetry(self, sandbox_hub_id: str, soul_id: str = "") -> dict[str, Any]:
+        store = default_gate_store()
+        hub = str(sandbox_hub_id or "").strip()
+        value = store.get(hub, "trial:", "telemetry")
+        if isinstance(value, dict):
+            return dict(value)
+        return {
+            "learned_structural_count": 0,
+            "verified_chain_count": 0,
+            "abstention_or_conflict_caught": 0,
+            "studio_keep_count": 0,
+            "folk_traps_quarantined": 0,
+            "styx_gated_step_completed": False,
+        }
+
+    def save_sandbox_telemetry(self, sandbox_hub_id: str, telemetry: dict[str, Any]) -> dict[str, Any]:
+        hub = str(sandbox_hub_id or "").strip()
+        if not hub.startswith("trial:"):
+            raise StoreError("sandbox hub must use the trial: namespace")
+        write(hub, "trial:", "telemetry", dict(telemetry), "chiron", user_approved=True)
+        return dict(telemetry)
+
+    def append_soul_skill(self, soul_id: str, skill: Any) -> dict[str, Any]:
+        """Mint a graduation skill into ``soul:skills`` through the hades gate source."""
+        payload = skill.to_dict() if hasattr(skill, "to_dict") else dict(skill)
+        skill_id = str(payload.get("skill_id") or "skill")
+        store = default_gate_store()
+        existing = store.get(str(soul_id), "soul:skills", skill_id)
+        if isinstance(existing, dict) and existing.get("skill_id") == skill_id:
+            return dict(existing)
+        write(
+            str(soul_id),
+            "soul:skills",
+            skill_id,
+            payload,
+            "hades",
+            user_approved=True,
+        )
+        return payload
+
+    def list_soul_skills(self, soul_id: str) -> list[dict[str, Any]]:
+        store = default_gate_store()
+        facts = store.facts(str(soul_id), "soul:skills")
+        rows: list[dict[str, Any]] = []
+        for value in facts.values():
+            if isinstance(value, dict) and value.get("skill_id"):
+                rows.append(dict(value))
+        return rows
 
     def revert_item(self, hub_id: str, item_id: str, category: str | None = None) -> str:
         """Discard a staged item, or restore the pre-approval snapshot bit-for-bit."""
