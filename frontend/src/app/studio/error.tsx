@@ -1,6 +1,18 @@
 "use client";
 
-export default function StudioError({ reset }: { error: Error; reset: () => void }) {
+import { useEffect } from "react";
+
+import { reportClientError } from "@/lib/telemetry";
+
+export default function StudioError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => {
+    reportClientError({
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      where: "studio-error-boundary",
+    });
+  }, [error]);
   return (
     <div className="rounded-2xl border border-border p-4">
       <p className="text-sm">Studio could not load this view.</p>

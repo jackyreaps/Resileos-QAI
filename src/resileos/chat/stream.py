@@ -160,6 +160,12 @@ async def produce(stream: Stream, body: Any, *, run: Callable[..., Any], prose_a
             await asyncio.sleep(0.02)
         await flush()
         reply = turn.result()
+        try:
+            from resileos.improve.signals import note_chat_result
+
+            note_chat_result(reply, hub_id=str(getattr(body, "hub_id", "") or "anon"))
+        except Exception:
+            pass
         assist = reply.get("assist") or {}
         rows = run_trace.read_run(assist.get("run_id") or "") if assist.get("run_id") else []
         await stream.push(_harness(reply, rows))

@@ -937,6 +937,12 @@ def register_assist_routes(app: FastAPI, auth_dep: Any, *, get_titanos: Callable
                 save()
             except Exception:  # pragma: no cover - same policy as /chat
                 pass
+        try:
+            from resileos.improve.signals import note_chat_result
+
+            note_chat_result(result, hub_id=str(getattr(body, "hub_id", "") or "anon"))
+        except Exception:
+            pass
         return result
 
     @app.post("/api/v1/studio/variations", dependencies=deps)

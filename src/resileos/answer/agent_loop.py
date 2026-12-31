@@ -324,6 +324,12 @@ def _finish(
         apply_turn_recall(body, utterance)
     except Exception:
         log.exception("persona recall failed")
+    try:
+        from resileos.improve.signals import note_chat_result
+
+        note_chat_result(body, hub_id=str(body.get("hub_id") or "anon"))
+    except Exception:
+        log.exception("improve chat note failed")
     return turn_cycle.attach_turn_fields(
         body,
         window=window,

@@ -150,6 +150,12 @@ def register_hub_update_routes(
         body = diff.to_dict()
         body["checkpoint_hash"] = default_store().current_checkpoint_hash(hub)
         body["staged"] = True
+        try:
+            from resileos.improve.signals import note_dream_diff
+
+            note_dream_diff(diff, hub_id=hub)
+        except Exception:
+            pass
         return body
 
     @app.get("/api/hub/{hub_id}/dream/diff", dependencies=deps)
