@@ -19,6 +19,8 @@ test("hubPath accepts the app-layer prefixes and rejects traversal", () => {
   assert.equal(hubPath("souls", []), "/api/souls");
   assert.equal(hubPath("chiron", ["forge"]), "/api/chiron/forge");
   assert.equal(hubPath("hub", ["updates"]), "/api/hub/updates");
+  assert.equal(hubPath("worlds", ["directory"]), "/api/worlds/directory");
+  assert.equal(hubPath("worlds", ["abcd1234", "fork"]), "/api/worlds/abcd1234/fork");
   assert.equal(hubPath("session", ["v1"]), null);
   assert.equal(hubPath("souls", ["../admin"]), null);
 });

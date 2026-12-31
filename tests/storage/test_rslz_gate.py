@@ -47,6 +47,8 @@ BOUNDARY_ALLOW = [
     ("chiron", "trial:soul:trial_01_memory_hall"),
     ("guild", "sector:"),
     ("guild", "sector:agent_sdk:commons"),
+    ("world_forge", "world:"),
+    ("world_forge", "world:game:abcd"),
 ]
 
 BOUNDARY_DENY = [
@@ -68,6 +70,9 @@ BOUNDARY_DENY = [
     ("guild", "trial:"),
     ("guild", "world:"),
     ("guild", "soul:skills"),
+    ("world_forge", "soul:skills"),
+    ("world_forge", "user:"),
+    ("world_forge", "sector:"),
     ("unknown_agent", "world:"),
     ("", "world:"),
 ]
