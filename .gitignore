@@ -75,3 +75,6 @@ frontend/.open-next/
 frontend/.wrangler/
 frontend/.dev.vars
 frontend/.dev.vars.*
+frontend/out/
+frontend/src/app/_api_runtime/
+landing/dist/
