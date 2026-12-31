@@ -1,6 +1,6 @@
 # Resileos app-layer frontend
 
-Next.js App Router UI for Resileos. The existing `landing/` site stays the live public surface until a Workers preview is verified.
+Next.js App Router UI for Resileos. Cloudflare Pages serves a static export of this app. `landing/functions` still owns `/api/*`.
 
 ## Local
 

@@ -19,6 +19,20 @@ export function GlassNav({ onQuickRecall }: { onQuickRecall?: () => void }) {
           </span>
           Resileos
         </Link>
+        <nav className="hidden items-center gap-3 text-sm md:flex" aria-label="Primary">
+          <Link href="/chat" className="text-muted-foreground hover:text-foreground">
+            Chat
+          </Link>
+          <Link href="/how-it-works" className="text-muted-foreground hover:text-foreground">
+            How It Works
+          </Link>
+          <Link href="/pricing" className="text-muted-foreground hover:text-foreground">
+            Pricing
+          </Link>
+          <Link href="/login" className="text-muted-foreground hover:text-foreground">
+            Sign In
+          </Link>
+        </nav>
         <div className="flex items-center gap-1">
           <Button
             type="button"
