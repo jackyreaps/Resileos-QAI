@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 
 import { GlassNav } from "@/components/glass-nav";
+import { OverlayHost } from "@/components/overlay/OverlayHost";
+import { SpatialShell } from "@/components/spatial/SpatialShell";
 import { APPS } from "@/lib/apps";
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -26,7 +28,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-col">
       <GlassNav onQuickRecall={() => setOpen(true)} />
-      <div className="flex-1">{children}</div>
+      <OverlayHost />
+      <div className="flex-1">
+        <SpatialShell>{children}</SpatialShell>
+      </div>
       {open ? (
         <div className="fixed inset-0 z-50 bg-black/40 p-4" onClick={() => setOpen(false)}>
           <Command

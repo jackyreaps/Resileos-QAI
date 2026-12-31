@@ -77,6 +77,27 @@ body {
   contain-intrinsic-size: 1px 640px;
 }
 
+::view-transition-old(root) {
+  animation: dim-out 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-new(root) {
+  animation: dim-in 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes dim-out {
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+    filter: blur(8px);
+  }
+}
+@keyframes dim-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

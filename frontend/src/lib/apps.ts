@@ -1,7 +1,11 @@
 export const APPS = [
+  { href: "/souls", name: "Souls", blurb: "Talk with a character" },
   { href: "/chat", name: "Chat", blurb: "Ask, check, and save facts" },
+  { href: "/projects", name: "Projects", blurb: "Zoom into a room" },
   { href: "/hubs", name: "Hubs & Templates", blurb: "Browse sample memory" },
   { href: "/studio", name: "Studio", blurb: "Explore graphs and frames" },
+  { href: "/video", name: "Video", blurb: "Storyboard a short clip" },
+  { href: "/game", name: "Play", blurb: "Walk a small world" },
   { href: "/proof", name: "Proof Verifier", blurb: "Check a shared receipt" },
   { href: "/characters", name: "Characters", blurb: "Souls, credentials, and approvals" },
   { href: "/academy", name: "Chiron Academy", blurb: "Four sandboxed Soul trials" },

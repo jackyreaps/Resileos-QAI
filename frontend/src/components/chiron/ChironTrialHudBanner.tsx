@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { readAcademySession, type TrialRow, type TrialsPayload } from "@/lib/chiron";
+import { trialNoted } from "@/lib/overlay/bus";
 
 export function ChironTrialHudBanner({ surface }: { surface: "chat" | "studio" | "crawler" | "characters" }) {
   const [row, setRow] = useState<TrialRow | null>(null);
@@ -43,7 +44,9 @@ export function ChironTrialHudBanner({ surface }: { surface: "chat" | "studio" |
       (surface === "crawler" && target === "spectral_crawler") ||
       (surface === "characters" && target === "styx_arena") ||
       Boolean(trialHint);
-    setRow(matches ? active : payload.active);
+    const next = matches ? active : payload.active;
+    setRow(next);
+    if (next) trialNoted(next.trial.title);
   }, [surface]);
 
   useEffect(() => {
@@ -80,7 +83,9 @@ export function ChironTrialHudBanner({ surface }: { surface: "chat" | "studio" |
         (surface === "crawler" && target === "spectral_crawler") ||
         (surface === "characters" && target === "styx_arena") ||
         Boolean(trialHint);
-      setRow(matches ? active : payload.active);
+      const next = matches ? active : payload.active;
+      setRow(next);
+      if (next) trialNoted(next.trial.title);
     };
     boot().catch((err: Error) => {
       if (!cancelled) setError(err.message);
