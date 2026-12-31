@@ -151,7 +151,7 @@ export function CinemaStudio() {
   return (
     <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <CinemaToolDock onBuild={() => void build()} busy={busy} />
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <section className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -241,7 +241,7 @@ export function CinemaStudio() {
           <h2 className="text-sm font-medium">Render queue</h2>
           <ul className="mt-3 space-y-2 text-sm">
             {jobs.length === 0 ? <li className="text-muted-foreground">No jobs yet.</li> : null}
-            {jobs.map((job) => (
+            {jobs.slice(-8).map((job) => (
               <li key={job.id} className="rounded-xl bg-muted p-3">
                 <div className="flex justify-between gap-2">
                   <span>{job.id}</span>
@@ -262,10 +262,19 @@ export function CinemaStudio() {
             Voice −6 dB, effects −12 dB (range −18 to −6), music −20 dB ducked under voice. Priority is voice, then effects, then music.
           </p>
           {result?.mix ? (
-            <pre className="mt-3 overflow-auto rounded-xl bg-muted p-3 text-xs">{JSON.stringify(result.mix, null, 2)}</pre>
+            <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+              <div className="rounded-xl bg-muted p-3">Voice {String(result.mix.voice_db)} dB</div>
+              <div className="rounded-xl bg-muted p-3">Effects {String(result.mix.sfx_db)} dB</div>
+              <div className="rounded-xl bg-muted p-3">Music {String(result.mix.music_db)} dB, ducked to {String(result.mix.music_ducked_db)} dB</div>
+              <div className="rounded-xl bg-muted p-3">Priority {(result.mix.priority as string[] | undefined)?.join(" → ")}</div>
+            </dl>
           ) : null}
           {result?.evidence ? (
-            <pre className="mt-3 overflow-auto rounded-xl bg-muted p-3 text-xs">{JSON.stringify(result.evidence, null, 2)}</pre>
+            <dl className="mt-3 space-y-2 text-xs">
+              <div className="rounded-xl bg-muted p-3 break-all">residual {result.evidence.residual_hash}</div>
+              <div className="rounded-xl bg-muted p-3 break-all">scene graph {result.evidence.scene_graph_hash}</div>
+              <div className="rounded-xl bg-muted p-3 break-all">render {result.evidence.render_hash}</div>
+            </dl>
           ) : null}
         </section>
       </div>

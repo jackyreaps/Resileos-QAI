@@ -1,5 +1,4 @@
-import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
-import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
+import { StudioChrome } from "@/components/studio/studio-chrome";
 
 export default function StudioLayout({
   children,
@@ -13,17 +12,8 @@ export default function StudioLayout({
   inspector: React.ReactNode;
 }) {
   return (
-    <div>
-      <ChironTrialHudBanner surface="studio" />
-      <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl gap-4 px-4 py-6 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
-        <div>{sidebar}</div>
-        <div className="space-y-4">
-          {children}
-          <AcademyKonvaLayers />
-          {panels}
-        </div>
-        <div>{inspector}</div>
-      </div>
-    </div>
+    <StudioChrome sidebar={sidebar} panels={panels} inspector={inspector}>
+      {children}
+    </StudioChrome>
   );
 }

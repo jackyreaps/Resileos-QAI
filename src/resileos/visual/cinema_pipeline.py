@@ -329,8 +329,9 @@ def build_cinema(brief: dict[str, Any] | None = None) -> dict[str, Any]:
         "evidence": chain,
         "persist": persist,
         "preview": {
-            "frames": [f"/api/v1/studio/cinema/artifact/{artifact_id}/frame/{scene['id']}" for scene in scenes],
-            "audio": f"/api/v1/studio/cinema/artifact/{artifact_id}/mix",
+            "frames": [f"/api/v1/studio/cinema/frame/{artifact_id}/{scene['id']}" for scene in scenes],
+            "audio": f"/api/v1/studio/cinema/mix/{artifact_id}",
+            "preview": f"/api/v1/studio/cinema/preview/{artifact_id}",
             "dir": str(out_dir),
         },
         "voice": {
