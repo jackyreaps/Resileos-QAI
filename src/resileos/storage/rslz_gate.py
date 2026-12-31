@@ -17,7 +17,7 @@ from resileos.agents.schemas import CANDIDATE_DREAM, LEARNED_STRUCTURAL, UNVERIF
 from resileos.security.rslz_snapshot import canonical_json, genesis_checkpoint_hash
 
 UNVERIFIED_TAGS = frozenset({UNVERIFIED_EXTERNAL, CANDIDATE_DREAM})
-CORE_TAINT_NAMESPACES = ("world:", "soul:skills")
+CORE_TAINT_NAMESPACES = ("world:", "soul:skills", "sector:")
 CONFLICT_NAMESPACES = ("world:", "soul:identity")
 GATE_OUTCOMES = ("OK", "DENIED", "CONFLICT", "ABSTAIN")
 
@@ -97,6 +97,8 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "soul:charter")
     if src == "chiron":
         return _ns_matches(ns, "trial:")
+    if src == "guild":
+        return _ns_matches(ns, "sector:")
     return False
 
 
@@ -375,8 +377,14 @@ def write(
         _deny("DENIED", "boundary", BoundaryViolation(src, ns))
     if src == "chiron" and not hub.startswith("trial:"):
         _deny("DENIED", "boundary", BoundaryViolation(src, hub))
+    if src == "guild" and not hub.startswith("sector:"):
+        _deny("DENIED", "boundary", BoundaryViolation(src, hub))
+    if (_ns_matches(ns, "sector:") or hub.startswith("sector:")) and (
+        src != "guild" or not hub.startswith("sector:") or not _ns_matches(ns, "sector:")
+    ):
+        _deny("DENIED", "boundary", BoundaryViolation(src or "sector", ns if _ns_matches(ns, "sector:") else hub))
     if hub.startswith("user:") or hub.startswith("org:"):
-        if src == "chiron" or _ns_matches(ns, "trial:"):
+        if src == "chiron" or src == "guild" or _ns_matches(ns, "trial:") or _ns_matches(ns, "sector:"):
             _deny("DENIED", "boundary", BoundaryViolation(src or "trial", hub))
 
     # 2. Taint check

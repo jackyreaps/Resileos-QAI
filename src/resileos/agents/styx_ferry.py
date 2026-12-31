@@ -210,6 +210,14 @@ class StyxFerryBoundary:
             raise StyxError("export payload failed the Styx secret byte-scan")
         return cleaned
 
+    def strip_for_rslz_export(self, payload: Any) -> Any:
+        """Scrub secrets, credentials, and Titanos internals before a portable export."""
+        from resileos.agents.rslz_exporter import strip_for_rslz_export as strip_payload
+
+        cleaned = self.scrub_export(payload)
+        stripped = strip_payload(cleaned)
+        return _drop_titanos_internals(stripped)
+
 
 _FORBIDDEN_KEY_RES = tuple(re.compile(pattern, re.IGNORECASE) for pattern in FORBIDDEN_EXPORT_KEYS)
 _SECRET_VALUE_RE = re.compile(
@@ -243,3 +251,22 @@ def _byte_scan_secrets(blob: bytes) -> bool:
     lowered = blob.lower()
     markers = (b"\"ciphertext\"", b"\"api_key\"", b"\"private_key\"", b"\"password\"")
     return any(marker in lowered for marker in markers)
+
+
+_TITANOS_INTERNAL_KEY_RE = re.compile(
+    r"(titanos|scar[_-]?matrix|residual|hdrift|internal[_-]?dispatch|native[_-]?media)",
+    re.IGNORECASE,
+)
+
+
+def _drop_titanos_internals(value: Any) -> Any:
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            if _TITANOS_INTERNAL_KEY_RE.search(str(key)):
+                continue
+            out[str(key)] = _drop_titanos_internals(item)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [_drop_titanos_internals(item) for item in value]
+    return value
