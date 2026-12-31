@@ -14,7 +14,9 @@ from dataclasses import asdict, dataclass
 from typing import Any, Mapping, Protocol, runtime_checkable
 
 from resileos.visual.overlay_compositor import compose
+from resileos.visual.residual_render import emit_abstain_event
 from resileos.visual.truth_renderer import render as truth_render
+from resileos.visual.upscale_policy import validate_upscale
 
 TIER_STEP_COSTS: dict[str, int] = {
     "2d_medallion": 0,
@@ -210,3 +212,15 @@ def export_conditioning_for_rslz(
         "conditioning_digest": conditioning.digest(),
         "video_recipe": dict(video_recipe or {}),
     }
+
+
+def apply_upscale_policy(
+    residual: dict[str, Any],
+    rendered: dict[str, Any],
+    tier: str,
+) -> dict[str, Any]:
+    """Refuse invented structure. Paint-only upscales pass through."""
+    if not validate_upscale(residual, rendered, tier):
+        emit_abstain_event("upscale_invented_structure", {"tier": str(tier)})
+        return {"status": "ABSTAIN", "reason": "upscale_invented_structure"}
+    return {"status": "OK", "tier": str(tier), "rendered": rendered}
