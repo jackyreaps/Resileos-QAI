@@ -98,7 +98,7 @@ export function VisualRigPanel({ soulId }: { soulId?: string }) {
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
+    <section className="rounded-2xl border border-border bg-card p-4" data-coach="studio-rig">
       <h2 className="text-sm font-medium">Picture style and costumes</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         Hot-swap the visual rig. Costume packs share a Styx-safe descriptor: no pixels and no secrets.

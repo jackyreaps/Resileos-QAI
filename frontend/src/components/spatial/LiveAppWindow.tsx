@@ -30,7 +30,8 @@ export type LiveKind =
   | "video"
   | "files"
   | "research"
-  | "social";
+  | "social"
+  | "improve";
 
 type AgentRow = { soul_id: string; name: string; role_title?: string };
 
@@ -64,10 +65,32 @@ export function LiveAppWindow({
             api<{ facts?: number; triples?: Triple[] }>(sessionUrl("demo")),
             api<HubUpdatesPayload>("/api/hub/updates?hub_id=anon").catch(() => null),
           ]);
+          let conversations: { conversations?: Array<{ title?: string; id?: string }> } | null = null;
+          try {
+            const meRes = await fetch("/api/session/me", { credentials: "same-origin" });
+            if (meRes.ok) {
+              const me = (await meRes.json().catch(() => null)) as { email?: string; username?: string } | null;
+              const username = me?.username || me?.email;
+              if (username) {
+                conversations = await api<{ conversations?: Array<{ title?: string; id?: string }> }>(
+                  sessionUrl(`conversations?username=${encodeURIComponent(username)}&hub_id=anon`),
+                );
+              }
+            }
+          } catch {
+            conversations = null;
+          }
           if (cancelled) return;
           const facts = (demo.triples || []).slice(0, detail === "near" || expanded ? 4 : 2).map((row) => `${row.subject} ${row.relation} ${row.obj}`);
           const notes = (updates?.evolutions || []).slice(0, 2).map((item) => item.title);
-          nextLines = [`${demo.facts ?? facts.length} saved facts`, ...facts, ...(notes.length ? notes : ["No new learning notes"])];
+          const recent = (conversations?.conversations || []).slice(0, 2).map((row) => row.title || row.id || "Saved chat");
+          nextLines = [
+            `${demo.facts ?? facts.length} saved facts`,
+            "If a fact is missing, Chat searches the web and shows the pages.",
+            ...facts,
+            ...(notes.length ? notes : ["No new learning notes"]),
+            ...recent,
+          ];
         } else if (kind === "hubs") {
           const list = await api<{ templates?: TemplateRow[] }>(sessionUrl("demo/templates"));
           nextLines = (list.templates || []).map((row) => row.title);
@@ -115,6 +138,12 @@ export function LiveAppWindow({
           nextLines = ["Hub sharing is ready: person and group choices.", "The commons feed is still landing."];
         } else if (kind === "studio" || kind === "game") {
           nextLines = [kind === "studio" ? "Live picture layers" : "Live play world"];
+        } else if (kind === "improve") {
+          const res = await fetch("/api/improve/queue", { credentials: "same-origin" });
+          const data = (await res.json().catch(() => ({}))) as { plain?: string; items?: Array<{ title?: string }>; detail?: string };
+          nextLines = res.ok
+            ? [data.plain || "Improvement queue is ready.", ...(data.items || []).slice(0, 3).map((item) => item.title || "Queued report")]
+            : [data.detail || "The improvement queue is for the owner."];
         }
         if (!cancelled) setLines(nextLines.length ? nextLines : ["Nothing live yet."]);
         if (!cancelled && (detail === "near" || expanded)) {

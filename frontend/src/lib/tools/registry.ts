@@ -13,6 +13,8 @@ const extra: AppTool[] = [];
 
 export const APP_TOOLS: AppTool[] = [
   { id: "chat-ask", app: "chat", name: "Ask a question", blurb: "Send a question to Chat.", href: "/chat", shortcut: "A", api: "POST /api/session/v1/chat", status: "live" },
+  { id: "chat-web", app: "chat", name: "Search the web", blurb: "If a fact is missing, Chat looks it up and shows the pages.", href: "/chat", api: "POST /api/session/v1/chat", status: "live" },
+  { id: "chat-conversations", app: "chat", name: "Open saved chats", blurb: "See conversations saved to your account.", href: "/chat", api: "GET /api/session/v1/conversations", status: "live" },
   { id: "chat-crawl", app: "chat", name: "Check a website", blurb: "Read a public page without saving it.", href: "/chat", api: "POST /api/session/v1/demo/crawl", status: "live" },
   { id: "chat-recall", app: "chat", name: "Search saved facts", blurb: "Find a stored fact.", href: "/chat?recall=1", shortcut: "K", api: "GET /api/session/v1/demo/prefix", status: "live" },
   { id: "chat-export", app: "chat", name: "Export demo memory", blurb: "Download the sample .rslz snapshot.", href: "/chat", api: "GET /api/session/v1/demo/export", status: "live" },
@@ -46,7 +48,8 @@ export const APP_TOOLS: AppTool[] = [
   { id: "play-world", app: "game", name: "Play the small world", blurb: "Move and gather stars.", href: "/game", status: "live" },
   { id: "video-board", app: "video", name: "Step a storyboard", blurb: "Plan a short clip.", href: "/video", status: "live" },
   { id: "learn-app", app: "all", name: "Learn this app", blurb: "Start the Academy guide for this room.", href: "/academy", shortcut: "L", status: "live" },
-  { id: "social-soon", app: "all", name: "Shared social learning", blurb: "Coming soon. Sharing settings are ready on Hubs.", href: "/hubs", status: "soon" },
+  { id: "improve-queue", app: "all", name: "Open improvements", blurb: "See the owner improvement queue.", href: "/improve", api: "GET /api/improve/queue", status: "live" },
+  { id: "social-share", app: "all", name: "Hub sharing", blurb: "Choose how a person and a group share on Hubs.", href: "/hubs", status: "live" },
 ];
 
 /** Other packets register a tool-dock action here. */

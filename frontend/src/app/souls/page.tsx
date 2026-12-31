@@ -28,7 +28,7 @@ export default function SoulsPage() {
           Swipe or tap a medallion to talk. {live ? "These Souls came from the live list." : "The live list is offline, so these are local stand-ins."}
         </p>
       </header>
-      <div className="flex gap-6 overflow-x-auto pb-4">
+      <div className="flex gap-6 overflow-x-auto pb-4" data-coach="souls-talk">
         {souls.map((soul) => (
           <Link key={soul.soul_id} href={`/souls/${soul.soul_id}`} className="flex min-w-28 flex-col items-center gap-2">
             <MedallionAvatar state="idle" micLevel={0} size={88} label={`Talk to ${soul.name}`} />

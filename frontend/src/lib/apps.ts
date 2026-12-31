@@ -19,5 +19,6 @@ export const APPS = [
   { href: "/pricing", name: "Pricing", blurb: "Plans and the credit pack" },
   { href: "/login", name: "Sign In", blurb: "Email, password, or a one-time link" },
   { href: "/account", name: "Account", blurb: "Session and sign out" },
+  { href: "/improve", name: "Improvements", blurb: "Owner queue of reported problems" },
   { href: "/admin", name: "Admin", blurb: "Site tools for admins only" },
 ] as const;

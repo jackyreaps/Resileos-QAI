@@ -161,7 +161,7 @@ export default function AcademyPage() {
         </aside>
         <div className="space-y-4">
           <AcademyKonvaLayers keepCount={payload?.trials.find((row) => row.trial.trial_id === "trial_02_studio_forge")?.progress.objectives_met.length || 0} />
-          <ol className="grid gap-3">
+          <ol className="grid gap-3" data-coach="academy-trials">
             {(payload?.trials || []).map((row) => (
               <li key={row.trial.trial_id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">

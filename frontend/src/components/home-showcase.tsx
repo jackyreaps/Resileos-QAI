@@ -9,7 +9,9 @@ import { AgentEye } from "@/components/characters/AgentEye";
 import { HomeFooter } from "@/components/home-footer";
 import { HomePulse } from "@/components/home-pulse";
 import { MedallionAvatar } from "@/components/souls/MedallionAvatar";
+import { CapabilityMarquee } from "@/components/home/CapabilityMarquee";
 import { LiveProbeSandbox } from "@/components/home/LiveProbeSandbox";
+import { PulseLottie } from "@/components/visual/PulseLottie";
 import { SpatialCanvas } from "@/components/spatial/SpatialCanvas";
 import { LazyHeroScene } from "@/components/visual/LazyHeroScene";
 import { LiquidSurface } from "@/components/visual/LiquidSurface";
@@ -66,7 +68,10 @@ export function HomeShowcase() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/35 to-[var(--background)]" />
         <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="space-y-6 text-white">
-            <p className="text-sm font-medium text-sky-200">Souls that learn. Worlds you can enter. Work you can check.</p>
+            <p className="flex items-center gap-2 text-sm font-medium text-sky-200">
+              <PulseLottie label="Live workspace" />
+              Souls that learn. Worlds you can enter. Work you can check.
+            </p>
             <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">A living workspace, not a search box.</h1>
             <p className="max-w-xl text-lg text-slate-100/90">
               Talk with a Soul, train it in the Academy, build pictures and worlds, and let agents take careful steps.
@@ -148,6 +153,7 @@ export function HomeShowcase() {
           </div>
         </section>
 
+        <CapabilityMarquee />
         <LiveProbeSandbox />
 
         <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">

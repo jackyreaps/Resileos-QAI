@@ -7,7 +7,7 @@ import { TrialBanner } from "@/components/trial-banner";
 import { Button } from "@/components/ui/button";
 import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
-import { csrfHeaders } from "@/lib/session";
+import { csrfHeaders, loadSession } from "@/lib/session";
 import { routeIntent } from "@/lib/intent";
 import type {
   ChatReply,
@@ -87,6 +87,7 @@ export function ChatWorkspace() {
   const [busyLabel, setBusyLabel] = useState("Working…");
   const [error, setError] = useState("");
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [conversations, setConversations] = useState<Array<{ id?: string; title?: string }>>([]);
   const [timeline, setTimeline] = useState<Checkpoint[]>([]);
   const [triples, setTriples] = useState<Triple[]>([]);
   const [recallOpen, setRecallOpen] = useState(searchParams.get("recall") === "1");
@@ -146,6 +147,15 @@ export function ChatWorkspace() {
     api<{ triples?: Triple[] }>(sessionUrl("demo"))
       .then((data) => setTriples(data.triples || []))
       .catch(() => setTriples([]));
+    loadSession()
+      .then(async (me) => {
+        if (!me.signed_in || !me.email) return;
+        const data = await api<{ conversations?: Array<{ id?: string; title?: string }> }>(
+          sessionUrl(`conversations?username=${encodeURIComponent(me.email)}&hub_id=anon`),
+        );
+        setConversations(data.conversations || []);
+      })
+      .catch(() => setConversations([]));
   }, []);
 
   useEffect(() => {
@@ -448,6 +458,18 @@ export function ChatWorkspace() {
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-3">
             <HubUpdatesCard hubId="anon" />
+            {conversations.length ? (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-muted-foreground">Saved chats</div>
+                {conversations.slice(0, 6).map((row) => (
+                  <a key={row.id || row.title} href={`/chat?conversation=${encodeURIComponent(row.id || "")}`} className="block rounded-xl border border-border p-3 text-sm hover:bg-muted">
+                    {row.title || row.id}
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Saved chats appear here after you sign in.</p>
+            )}
             {templates.map((tpl) => (
               <a key={tpl.id} href={`/chat?template=${tpl.id}`} className="block rounded-xl border border-border p-3 hover:bg-muted">
                 <div className="text-sm font-medium">{tpl.title}</div>

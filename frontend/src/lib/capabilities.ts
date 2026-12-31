@@ -27,7 +27,7 @@ export const CAPABILITIES: Capability[] = [
   {
     id: "chat",
     title: "Ask and save facts",
-    blurb: "Chat answers from stored facts, follows a chain of clues, and says when it does not know.",
+    blurb: "Chat answers from stored facts. If a fact is missing, it searches the web and shows the pages. You choose what to save.",
     href: "/chat",
     group: "Talk and remember",
     status: "live",
@@ -173,6 +173,14 @@ export const CAPABILITIES: Capability[] = [
     title: "Download a memory file",
     blurb: "A signed-in account can export a .rslz snapshot of a Soul or hub.",
     href: "/account",
+    group: "Keep and share",
+    status: "live",
+  },
+  {
+    id: "improve",
+    title: "Report a problem",
+    blurb: "Send a problem from any page. The owner can review the improvement queue.",
+    href: "/improve",
     group: "Keep and share",
     status: "live",
   },

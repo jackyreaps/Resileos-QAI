@@ -14,6 +14,7 @@ test("extension registries accept a packet plug-in", () => {
     href: "/game",
     x: 0,
     y: 80,
+    packet: "worldforge",
   });
   const stopTool = registerTool({
     id: "worldforge-open",

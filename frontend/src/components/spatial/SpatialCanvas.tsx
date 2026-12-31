@@ -102,6 +102,8 @@ export function SpatialCanvas() {
     rows.push({ from: "app:academy", to: "app:crawler" });
     rows.push({ from: "app:academy", to: "app:guilds" });
     rows.push({ from: "app:studio", to: "app:video" });
+    rows.push({ from: "app:chat", to: "app:improve" });
+    rows.push({ from: "app:hubs", to: "app:social" });
     return rows;
   }, [nodes]);
 
@@ -146,6 +148,15 @@ export function SpatialCanvas() {
     };
     requestAnimationFrame(step);
   }
+
+  useEffect(() => {
+    const focus = params.get("focus");
+    if (!focus) return;
+    const node = nodes.find((row) => row.id === focus);
+    if (!node) return;
+    const frame = window.requestAnimationFrame(() => flyTo(node));
+    return () => window.cancelAnimationFrame(frame);
+  }, [params, nodes]);
 
   const detail = camera.scale > 1.05 ? "near" : camera.scale > 0.55 ? "mid" : "far";
   const farFallback = nodes.length > 50 && detail === "far";
