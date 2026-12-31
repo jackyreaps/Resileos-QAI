@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { csrfHeaders } from "@/lib/session";
 
 export function ReportProblem() {
   const [open, setOpen] = useState(false);
@@ -15,9 +16,10 @@ export function ReportProblem() {
     setBusy(true);
     setStatus("");
     try {
+      const headers = await csrfHeaders({ "content-type": "application/json" }, "POST");
       const res = await fetch("/api/improve/report", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         credentials: "same-origin",
         body: JSON.stringify({
           title: "Reported problem",

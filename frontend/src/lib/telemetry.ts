@@ -37,13 +37,19 @@ export function reportClientError(input: {
     path,
     status: input.status || 0,
   };
-  void fetch("/api/telemetry/error", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-    credentials: "same-origin",
-    keepalive: true,
-  }).catch(() => undefined);
+  void import("@/lib/session")
+    .then(({ csrfHeaders }) => csrfHeaders({ "content-type": "application/json" }, "POST"))
+    .catch(() => new Headers({ "content-type": "application/json" }))
+    .then((headers) =>
+      fetch("/api/telemetry/error", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        credentials: "same-origin",
+        keepalive: true,
+      }),
+    )
+    .catch(() => undefined);
 }
 
 export function installWindowErrorReporting(): () => void {
