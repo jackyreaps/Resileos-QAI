@@ -13,9 +13,11 @@ from resileos.agents.rslz_exporter import export_soul_manifest
 from resileos.agents.schemas import (
     BLUEPRINTS,
     AgentSoulManifest,
+    HadesSkillSequence,
     SoulCharter,
     research_fact_audit_blueprint,
 )
+from resileos.storage.rslz_store import default_store
 from resileos.agents.styx_ferry import StyxFerryBoundary
 from resileos.security.rslz_snapshot import genesis_checkpoint_hash
 
@@ -204,6 +206,19 @@ class SoulStore:
             data["checkpoint_hash"] = payload["hash"]
             self.souls[soul_id] = AgentSoulManifest.from_dict(data)
         return str(payload["hash"])
+
+    def append_soul_skill(self, soul_id: str, skill: HadesSkillSequence | dict[str, Any]) -> AgentSoulManifest:
+        """Promote a verified skill onto the Soul after the hades gate write."""
+        manifest = self.get(soul_id)
+        incoming = skill if isinstance(skill, HadesSkillSequence) else HadesSkillSequence.from_dict(skill)
+        default_store().append_soul_skill(soul_id, incoming)
+        kept = [item for item in manifest.skills if item.skill_id != incoming.skill_id]
+        kept.append(incoming)
+        data = manifest.to_dict()
+        data["skills"] = [item.to_dict() for item in kept]
+        updated = self._sign(AgentSoulManifest.from_dict(data))
+        self.souls[soul_id] = updated
+        return updated
 
     def export_rslz(self, soul_id: str) -> dict[str, Any]:
         manifest = self.get(soul_id)

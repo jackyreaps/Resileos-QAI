@@ -411,6 +411,84 @@ def research_fact_audit_blueprint(soul_id: str = "research_fact_audit") -> Agent
     )
 
 
+def _academy_blueprint(
+    *,
+    soul_id: str,
+    name: str,
+    role_title: str,
+    anchor: str,
+    voice: str,
+) -> AgentSoulManifest:
+    charter = SoulCharter(
+        soul_id=soul_id,
+        allowed_domains=("localhost",),
+        autonomous_actions=("read",),
+        gated_actions=(),
+        max_steps_per_run=12,
+    )
+    return _unsigned_manifest(
+        soul_id=soul_id,
+        name=name,
+        role_title=role_title,
+        character_anchor=anchor,
+        aphrodite_profile_id=f"aphrodite:{soul_id}",
+        charter=charter,
+        required_obols=(),
+        skills=(),
+        parent_soul_id=None,
+        checkpoint_hash="",
+        default_tier="2d_articulated",
+        wardrobe=(),
+        voice_anchor=voice,
+        voice_rate=1.0,
+        voice_register="neutral",
+    )
+
+
+def research_guide_blueprint(soul_id: str = "research_guide") -> AgentSoulManifest:
+    """Academy starter: Research Guide. Default render tier is 2d_articulated."""
+    return _academy_blueprint(
+        soul_id=soul_id,
+        name="Research Guide",
+        role_title="Research Guide",
+        anchor="anchor:research_guide",
+        voice="voice:research_guide",
+    )
+
+
+def worldbuilder_blueprint(soul_id: str = "worldbuilder") -> AgentSoulManifest:
+    """Academy starter: Worldbuilder. Default render tier is 2d_articulated."""
+    return _academy_blueprint(
+        soul_id=soul_id,
+        name="Worldbuilder",
+        role_title="Worldbuilder",
+        anchor="anchor:worldbuilder",
+        voice="voice:worldbuilder",
+    )
+
+
+def executive_aide_blueprint(soul_id: str = "executive_aide") -> AgentSoulManifest:
+    """Academy starter: Executive Aide. Default render tier is 2d_articulated."""
+    return _academy_blueprint(
+        soul_id=soul_id,
+        name="Executive Aide",
+        role_title="Executive Aide",
+        anchor="anchor:executive_aide",
+        voice="voice:executive_aide",
+    )
+
+
+def blank_slate_blueprint(soul_id: str = "blank_slate") -> AgentSoulManifest:
+    """Academy starter: Blank Slate. Default render tier is 2d_articulated."""
+    return _academy_blueprint(
+        soul_id=soul_id,
+        name="Blank Slate",
+        role_title="Blank Slate",
+        anchor="anchor:blank_slate",
+        voice="voice:blank_slate",
+    )
+
+
 def studio_director_blueprint(soul_id: str = "3d_studio_director") -> AgentSoulManifest:
     """3D studio director. export_asset and deploy_scene stay gated."""
     charter = SoulCharter(
@@ -479,7 +557,18 @@ def studio_director_blueprint(soul_id: str = "3d_studio_director") -> AgentSoulM
 BLUEPRINTS: dict[str, Any] = {
     "research_fact_audit": research_fact_audit_blueprint,
     "3d_studio_director": studio_director_blueprint,
+    "research_guide": research_guide_blueprint,
+    "worldbuilder": worldbuilder_blueprint,
+    "executive_aide": executive_aide_blueprint,
+    "blank_slate": blank_slate_blueprint,
 }
+
+ACADEMY_ARCHETYPES: tuple[dict[str, str], ...] = (
+    {"archetype_id": "research_guide", "label": "Research Guide"},
+    {"archetype_id": "worldbuilder", "label": "Worldbuilder"},
+    {"archetype_id": "executive_aide", "label": "Executive Aide"},
+    {"archetype_id": "blank_slate", "label": "Blank Slate"},
+)
 
 
 def list_blueprints() -> list[dict[str, Any]]:

@@ -278,17 +278,122 @@ class QuotaMeter:
         return snapshot
 
 
+TRIAL_STEP_MULTIPLIER = 0.25
+ACADEMY_DAILY_ALLOWANCE = 100.0
+
+
+class AcademyLedger:
+    """Discounted Chiron Academy step meter. Never touches PRO_API production quota."""
+
+    def __init__(self, *, clock=None, daily_allowance: float = ACADEMY_DAILY_ALLOWANCE) -> None:
+        self._clock = clock or time.time
+        self._lock = threading.Lock()
+        self._daily_allowance = float(daily_allowance)
+        self._used: dict[tuple[str, str], float] = {}
+        self._receipts: list[dict[str, Any]] = []
+
+    def reset(self) -> None:
+        with self._lock:
+            self._used.clear()
+            self._receipts.clear()
+
+    def _day_key(self) -> str:
+        return time.strftime("%Y-%m-%d", time.gmtime(float(self._clock())))
+
+    def used(self, user_id: str) -> float:
+        with self._lock:
+            return float(self._used.get((str(user_id), self._day_key()), 0.0))
+
+    def receipts(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(row) for row in self._receipts]
+
+    def charge_academy_steps(
+        self,
+        *,
+        user_id: str,
+        soul_id: str,
+        trial_id: str,
+        billed_steps: float,
+    ) -> dict[str, Any]:
+        """Record discounted academy steps. Production ``state_steps`` stay untouched."""
+        billed = round(float(billed_steps), 3)
+        if billed < 0:
+            raise ValueError("billed_steps must be >= 0")
+        account = str(user_id or "anon")
+        day = self._day_key()
+        with self._lock:
+            used = float(self._used.get((account, day), 0.0))
+            new_total = round(used + billed, 3)
+            if new_total > self._daily_allowance:
+                raise QuotaExceeded(
+                    "Chiron Academy daily allowance exhausted. Production quota was not charged.",
+                    receipt={
+                        "user_id": account,
+                        "academy_steps": used,
+                        "academy_allowance": self._daily_allowance,
+                        "production_quota_touched": False,
+                    },
+                    meter="academy_steps",
+                )
+            self._used[(account, day)] = new_total
+            receipt = {
+                "user_id": account,
+                "soul_id": str(soul_id),
+                "trial_id": str(trial_id),
+                "billed_steps": billed,
+                "academy_steps": new_total,
+                "academy_allowance": self._daily_allowance,
+                "multiplier": TRIAL_STEP_MULTIPLIER,
+                "production_quota_touched": False,
+                "meter": "academy_steps",
+            }
+            self._receipts.append(dict(receipt))
+            return receipt
+
+
 _METER = QuotaMeter()
+_ACADEMY = AcademyLedger()
 
 
 def default_meter() -> QuotaMeter:
     return _METER
 
 
+def default_academy_ledger() -> AcademyLedger:
+    return _ACADEMY
+
+
+def charge_academy_steps(
+    *,
+    user_id: str,
+    soul_id: str,
+    trial_id: str,
+    billed_steps: float,
+) -> dict[str, Any]:
+    """Module-level academy charge used by Chiron trial metering."""
+    return _ACADEMY.charge_academy_steps(
+        user_id=user_id,
+        soul_id=soul_id,
+        trial_id=trial_id,
+        billed_steps=billed_steps,
+    )
+
+
+# Spec name: academy metering lives on the same ledger module as production quota.
+metering_ledger = _ACADEMY
+
+
 __all__ = [
+    "ACADEMY_DAILY_ALLOWANCE",
+    "AcademyLedger",
     "METERS",
     "QuotaExceeded",
     "QuotaMeter",
+    "TRIAL_STEP_MULTIPLIER",
+    "charge_academy_steps",
+    "default_academy_ledger",
     "default_meter",
+    "metering_ledger",
     "telemetry_receipt",
 ]
