@@ -63,6 +63,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 Search saved facts in Chat
               </Command.Item>
+              <Command.Item
+                value="Cinema"
+                className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"
+                onSelect={() => {
+                  setOpen(false);
+                  router.push("/studio/cinema");
+                }}
+              >
+                Cinema timeline and mix
+              </Command.Item>
             </Command.List>
           </Command>
         </div>
