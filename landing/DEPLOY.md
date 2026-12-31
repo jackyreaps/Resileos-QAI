@@ -169,7 +169,7 @@ Quotas, per calendar month on the API host clock:
 | Team $99/mo | `pro` | 500000 |
 | Org | `enterprise` | 0 (unlimited) |
 
-Signed-out chat is not a shared key. The proxy proves the client IP with HMAC. The API allows `RESILEOS_TRIAL_DAILY_LIMIT` requests per IP per UTC day (default 20), then chat asks the visitor to sign in.
+Signed-out chat is not a shared key. The proxy proves the client IP with HMAC. The API allows `RESILEOS_TRIAL_DAILY_LIMIT` requests per IP per UTC day (default 200), then chat asks the visitor to sign in.
 
 ### Secrets and bindings the owner must set
 
@@ -186,7 +186,7 @@ Pages → project `resileos` → Settings → Variables and secrets. Do not comm
 | `CLOUDFLARE_ACCOUNT_ID` | API host | yes with the token |
 | `CLOUDFLARE_KV_NAMESPACE_ID` | API host. This namespace is `463f5f1f1d0a484fb3b9a8e79f0fc413` | yes with the token |
 | `RESILEOS_KV_CACHE_TTL` | API host, seconds, default 30 | optional |
-| `RESILEOS_TRIAL_DAILY_LIMIT` | API host, default 20 | optional |
+| `RESILEOS_TRIAL_DAILY_LIMIT` | API host, default 200 | optional |
 | `ADMIN_EMAILS` | Pages env, comma-separated operator addresses, empty by default | optional; leave unset and `/admin/reports` stays closed. Do not commit addresses in the repo |
 
 Email, pick one:

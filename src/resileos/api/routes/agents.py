@@ -79,6 +79,26 @@ def register_agent_routes(
             "agents": store.list_souls(),
             "blueprints": list_blueprints(),
             "commitment_tier": store.commitment.tier,
+            "remaining_steps": store.commitment.remaining_steps,
+        }
+
+    @app.get("/api/agents/commitment", dependencies=deps)
+    def commitment_status() -> dict[str, Any]:
+        from resileos.agents.commitment import limits_for, truth_verification_budget
+        from resileos.agents.contracts import STEP_COSTS, TIER_LIMITS
+
+        store = default_soul_store()
+        limits = limits_for(store.commitment)
+        return {
+            "tier": store.commitment.tier,
+            "souls": store.commitment.souls or len(store.souls),
+            "worlds": store.commitment.worlds,
+            "remaining_steps": store.commitment.remaining_steps,
+            "limits": limits,
+            "tiers": TIER_LIMITS,
+            "step_costs": STEP_COSTS,
+            "truth": truth_verification_budget(store.commitment),
+            "pay_to_win": False,
         }
 
     @app.post("/api/agents", dependencies=deps)

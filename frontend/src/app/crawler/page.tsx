@@ -14,12 +14,12 @@ export default function CrawlerPage() {
       <ChironTrialHudBanner surface="crawler" />
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10">
         <header>
-          <h1 className="text-3xl font-semibold">Spectral Crawler</h1>
+          <h1 className="text-3xl font-semibold">Archive reader</h1>
           <p className="mt-2 text-muted-foreground">
-            Read archive scrolls without saving them. Academy trials stay inside a sandbox.
+            Read archive scrolls without saving them. Academy practice stays in a sandbox. Chat can also check a public URL.
           </p>
         </header>
-        <ul className="grid gap-3">
+        <ul className="grid gap-3" data-coach="crawler-scrolls">
           {SCROLLS.map((scroll) => (
             <li key={scroll.id} className="rounded-2xl border border-border bg-card p-4">
               <div className="font-medium">{scroll.title}</div>

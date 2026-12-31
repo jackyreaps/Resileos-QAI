@@ -17,8 +17,8 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Resileos — everyday apps for verified memory",
-  description: "Ask questions, check websites, and share proofs from a verifiable .rslz memory.",
+  title: "Resileos — Souls, worlds, and work you can check",
+  description: "Talk with Souls that learn, train them, build worlds and pictures, and check a receipt when you need to.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

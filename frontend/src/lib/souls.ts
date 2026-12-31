@@ -13,6 +13,8 @@ export type SoulRecord = {
   unbound_obols?: string[];
   bound_obols?: string[];
   required_obols?: { slot_id: string; human_label: string }[];
+  wardrobe?: Array<{ costume_id: string; label?: string; character_anchor: string; mesh_ref: string; palette?: string[] }>;
+  equipped_costume?: string | null;
 };
 
 export type SoulTurn = {

@@ -4,6 +4,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { ZoomHud } from "@/components/spatial/ZoomHud";
+import { ScaleZoom } from "@/components/spatial/ScaleZoom";
+import { ParallaxLayer } from "@/components/spatial/ParallaxLayer";
+import { ToolDock } from "@/components/tools/ToolDock";
 import { MeshBackdrop } from "@/components/visual/MeshBackdrop";
 import { applySpatialAudio } from "@/lib/speech/audio-graph";
 import { stopSpeaking } from "@/lib/speech/tts";
@@ -11,7 +14,7 @@ import { bindSpatialGestures } from "@/lib/spatial/gestures";
 import { hrefForLevel, placeFromPath, siblingHrefs } from "@/lib/spatial/routes";
 import { useSpatial } from "@/lib/spatial/store";
 import { listSouls } from "@/lib/souls";
-import { zoomNoted } from "@/lib/overlay/bus";
+import { learningToast, zoomNoted } from "@/lib/overlay/bus";
 
 export function SpatialShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -33,6 +36,11 @@ export function SpatialShell({ children }: { children: React.ReactNode }) {
     applySpatialAudio(place.level);
     zoomNoted(place.level);
     if (place.level < 3) stopSpeaking();
+    if (window.sessionStorage.getItem("resileos.narrate") !== "1") {
+      window.sessionStorage.setItem("resileos.narrate", "1");
+      const line = place.level <= 0 ? "This is the living map." : `You are in ${place.projectId}.`;
+      learningToast("Room hint", line);
+    }
   }, [pathname, setLevel, setProject, setSoul, setTool]);
 
   useEffect(() => {
@@ -92,9 +100,12 @@ export function SpatialShell({ children }: { children: React.ReactNode }) {
         colors={level >= 3 ? ["#1e1b4b", "#312e81", "#0f172a"] : ["#dbeafe", "#e0e7ff", "#f8fafc"]}
         className="pointer-events-none absolute inset-0 opacity-70"
       />
-      <div className="relative z-10">
+      <div className="relative z-10 pb-36">
         <ZoomHud />
-        {children}
+        <ScaleZoom level={level}>
+          <ParallaxLayer depth={level >= 3 ? 2 : 0}>{children}</ParallaxLayer>
+        </ScaleZoom>
+        <ToolDock />
       </div>
     </div>
   );

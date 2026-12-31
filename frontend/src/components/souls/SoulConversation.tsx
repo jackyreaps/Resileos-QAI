@@ -164,6 +164,9 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
           <Link href={`/souls/${soul.soul_id}/history`}>History</Link>
         </Button>
         <Button asChild variant="ghost" size="sm">
+          <Link href={`/souls/${soul.soul_id}/chronicle`}>Chronicle</Link>
+        </Button>
+        <Button asChild variant="ghost" size="sm">
           <Link href={`/souls/${soul.soul_id}/studio`}>Studio</Link>
         </Button>
         <Button asChild variant="ghost" size="sm">

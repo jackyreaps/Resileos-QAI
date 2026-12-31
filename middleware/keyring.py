@@ -17,7 +17,7 @@ clock, the same way the file-backed counter always has.
 
 Anonymous chat is not a shared key. The Pages proxy proves the caller
 IP with HMAC (RESILEOS_PROXY_SECRET). Each IP gets
-RESILEOS_TRIAL_DAILY_LIMIT requests per UTC day (default 20).
+RESILEOS_TRIAL_DAILY_LIMIT requests per UTC day (default 200).
 """
 from __future__ import annotations
 
@@ -380,12 +380,12 @@ def lookup_record(raw_key: str) -> dict | None:
 
 
 def trial_limit() -> int:
-    raw = os.getenv("RESILEOS_TRIAL_DAILY_LIMIT", "20").strip() or "20"
+    raw = os.getenv("RESILEOS_TRIAL_DAILY_LIMIT", "200").strip() or "200"
     try:
         limit = int(raw)
     except ValueError:
-        return 20
-    return limit if limit > 0 else 20
+        return 200
+    return limit if limit > 0 else 200
 
 
 def _trial_ip(headers: Mapping[str, str], now: float) -> str | None:
@@ -618,7 +618,7 @@ def _authenticate_trial(ip: str, *, increment: bool, now: float) -> Decision:
         if count >= limit:
             raise AuthError(
                 429,
-                f"Daily trial exceeded ({count}/{limit}). Sign in to continue.",
+                "You have used today's signed-out visits. Sign in to keep going, or see plans if you want a saved memory.",
                 {"code": "trial_exhausted", "tier": "trial"},
             )
         if increment:

@@ -15,6 +15,7 @@ const apiDir = join(frontendRoot, "src", "app", "api");
 const parkedApi = join(frontendRoot, "src", "app", "_api_runtime");
 const outDir = join(frontendRoot, "out");
 const pagesDist = join(repoRoot, "landing", "dist");
+const legacyPublic = join(repoRoot, "landing", "public");
 
 function parkApi() {
   if (existsSync(parkedApi)) rmSync(parkedApi, { recursive: true, force: true });
@@ -40,6 +41,8 @@ try {
   if (status === 0) {
     rmSync(pagesDist, { recursive: true, force: true });
     mkdirSync(pagesDist, { recursive: true });
+    // Keep old landing HTML, assets, and admin pages, then let the Next export win on shared routes.
+    if (existsSync(legacyPublic)) cpSync(legacyPublic, pagesDist, { recursive: true });
     cpSync(outDir, pagesDist, { recursive: true });
   }
 } finally {

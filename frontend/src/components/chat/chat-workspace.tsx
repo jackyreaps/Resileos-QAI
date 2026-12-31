@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { TrialBanner } from "@/components/trial-banner";
 import { Button } from "@/components/ui/button";
 import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
@@ -82,6 +83,25 @@ export function ChatWorkspace() {
   useEffect(() => {
     scrollToEnd();
   }, [turns, busy]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("resileos.chat.draft") || "null") as { input?: string; turns?: Turn[] } | null;
+        if (saved?.input) setInput(saved.input);
+        if (saved?.turns?.length) setTurns(saved.turns);
+      } catch {
+        /* ignore */
+      }
+      const ask = searchParams.get("ask");
+      if (ask) setInput(ask);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [searchParams]);
+
+  useEffect(() => {
+    window.localStorage.setItem("resileos.chat.draft", JSON.stringify({ input, turns: turns.slice(-40) }));
+  }, [input, turns]);
 
   useEffect(() => {
     api<{ templates?: TemplateRow[] }>(sessionUrl("demo/templates"))
@@ -349,11 +369,13 @@ export function ChatWorkspace() {
           ) : null}
           {proof ? (
             <div className="max-w-3xl rounded-2xl border border-border bg-card p-4 text-sm">
-              Shared proof ready. <a className="text-primary underline" href="/proof">Open Proof Verifier</a>
+              Shared receipt ready. <a className="text-primary underline" href="/proof">Open the receipt checker</a>
+              {" · "}
+              <a className="text-primary underline" href="/files">My files</a>
               <pre className="mt-2 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs">{JSON.stringify(proof, null, 2)}</pre>
             </div>
           ) : null}
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          {error ? <TrialBanner message={error} /> : null}
         </div>
 
         <div className="border-t border-border p-3">
@@ -387,6 +409,7 @@ export function ChatWorkspace() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Ask a question, paste a website, or drop in notes"
+              data-coach="chat-ask"
               className="min-h-12 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
             />
             <Button type="submit" disabled={busy}>

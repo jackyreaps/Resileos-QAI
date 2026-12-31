@@ -110,7 +110,7 @@ export default function AcademyPage() {
         <div>
           <h1 className="text-3xl font-semibold">Chiron Academy</h1>
           <p className="mt-2 text-muted-foreground">
-            Train a Soul through four sandboxed trials. Practice stays isolated from your main hub.
+            Train a Soul through four practice trials. Practice stays separate from your main memory.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -118,7 +118,7 @@ export default function AcademyPage() {
             Guilds & Sectors
           </a>
           <div className="rounded-full border border-border bg-card px-3 py-1 text-xs">
-            0.25x Academy Training Rate · Sandbox Protected
+            Practice uses a quarter of the usual step cost · sandbox stays on
           </div>
         </div>
       </header>
@@ -127,7 +127,7 @@ export default function AcademyPage() {
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-medium">Starter Archetype Forge</h2>
-        <p className="mt-1 text-sm text-muted-foreground">One click creates a Soul at the 2d_articulated Konva tier.</p>
+        <p className="mt-1 text-sm text-muted-foreground">One click creates a Soul with a simple moving picture body.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {ARCHETYPES.map((item) => (
             <Button key={item.id} type="button" variant="outline" disabled={Boolean(busy)} onClick={() => forge(item.id)}>
@@ -143,7 +143,7 @@ export default function AcademyPage() {
           <div className="mt-3 flex h-24 items-center justify-center rounded-full bg-muted text-sm">
             {current?.name || "No Soul yet"}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Render tier {current?.default_tier || "2d_articulated"}</p>
+          <p className="mt-2 text-xs text-muted-foreground">Picture style: simple moving body</p>
           <div className="mt-3 space-y-2">
             {souls.map((soul) => (
               <button
@@ -176,7 +176,7 @@ export default function AcademyPage() {
                     disabled={row.progress.status === "LOCKED" || Boolean(busy) || !soulId}
                     onClick={() => enterTrial(row.trial.trial_id, row.trial.href)}
                   >
-                    Enter Trial
+                    Start this trial
                   </Button>
                 </div>
               </li>
