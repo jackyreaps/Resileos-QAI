@@ -9,6 +9,7 @@ export const APPS = [
   { href: "/crawler", name: "Crawler", blurb: "Read archive scrolls" },
   { href: "/kin", name: "Kin", blurb: "How the roles fit together" },
   { href: "/how-it-works", name: "How It Works", blurb: "What the engine does and does not do" },
+  { href: "/docs", name: "Docs", blurb: "Plain-language guides and the API" },
   { href: "/pricing", name: "Pricing", blurb: "Plans and credit pack" },
   { href: "/login", name: "Sign In", blurb: "Email, password, or a one-time link" },
 ] as const;

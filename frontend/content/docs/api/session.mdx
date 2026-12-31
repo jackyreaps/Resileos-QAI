@@ -1,0 +1,39 @@
+---
+title: Session API
+description: Sign-in, account, and the browser proxy.
+---
+
+These routes live on this site.
+
+## Sign in
+
+`POST /api/session/login`
+
+```json
+{ "email": "you@example.com", "password": "your-password" }
+```
+
+A successful reply sets the session cookie and may return a CSRF token.
+
+`POST /api/session/magic-link`
+
+```json
+{ "email": "you@example.com", "purpose": "login" }
+```
+
+`GET /api/session/me` reports whether the browser is signed in.
+
+`POST /api/session/logout` clears the session.
+
+## Browser proxy
+
+Chat and the other apps call `/api/session/v1/<path>`. Examples:
+
+- `GET /api/session/v1/demo`
+- `GET /api/session/v1/demo/world-status`
+- `POST /api/session/v1/chat/stream`
+- `POST /api/session/v1/demo/ask`
+
+Public demo routes work signed out, within the trial. Admin-only paths return 401 for signed-out callers.
+
+State-changing calls send `x-csrf-token` after the session is loaded.

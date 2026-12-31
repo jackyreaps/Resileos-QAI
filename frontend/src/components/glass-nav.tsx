@@ -29,6 +29,9 @@ export function GlassNav({ onQuickRecall }: { onQuickRecall?: () => void }) {
           <Link href="/pricing" className="text-muted-foreground hover:text-foreground">
             Pricing
           </Link>
+          <Link href="/docs" className="text-muted-foreground hover:text-foreground">
+            Docs
+          </Link>
           <Link href="/login" className="text-muted-foreground hover:text-foreground">
             Sign In
           </Link>

@@ -1,0 +1,24 @@
+---
+title: Developer notes
+description: Local checks, tests, observability, and agent setup.
+---
+
+Work in `frontend/` for the Next.js app. Cloudflare Pages builds that app as a static export. `landing/functions` still owns live `/api/*`.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Checks:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:unit
+npm run pages:build
+```
+
+See [Testing](/docs/developers/testing), [Observability](/docs/developers/observability), and [Agents](/docs/developers/agents).
