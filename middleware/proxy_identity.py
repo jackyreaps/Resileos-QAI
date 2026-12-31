@@ -94,7 +94,13 @@ PUBLIC_API: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("POST", ("proof", "verify")),
 )
 # Open probes that never need an identity.
-OPEN_PATHS = {"/api/v1/ready", "/api/v1/substrate_stats", "/api/v1/lecore/health"}
+OPEN_PATHS = {
+    "/api/v1/ready",
+    "/api/v1/substrate_stats",
+    "/api/v1/lecore/health",
+    "/api/telemetry/error",
+    "/api/improve/inbound",
+}
 _SEGMENT = re.compile(r"^[A-Za-z0-9_.@:-]{1,128}$")
 
 

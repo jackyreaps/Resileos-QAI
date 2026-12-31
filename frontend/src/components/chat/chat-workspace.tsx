@@ -8,8 +8,19 @@ import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
 import { csrfHeaders } from "@/lib/session";
 import { routeIntent } from "@/lib/intent";
-import type { ChatReply, Checkpoint, Claim, Hop, LearnedProposal, ProofReceipt, TemplateRow, Triple } from "@/lib/types";
-import { cn, plainToken, shortHash } from "@/lib/utils";
+import type {
+  ChatReply,
+  Checkpoint,
+  Claim,
+  Hop,
+  LearnFeedback,
+  LearnedProposal,
+  ProofReceipt,
+  SourceChip,
+  TemplateRow,
+  Triple,
+} from "@/lib/types";
+import { cn, plainToken } from "@/lib/utils";
 
 type Turn = {
   id: string;
@@ -20,6 +31,11 @@ type Turn = {
 };
 
 type RecallRow = { subject?: string; relation?: string; obj?: string };
+
+type Toast = {
+  pill: string;
+  feedback: LearnFeedback;
+};
 
 function replyOf(data: ChatReply | null | undefined): ChatReply {
   const assist = data?.assist || {};
@@ -48,6 +64,18 @@ function claimsOf(data: ChatReply): Claim[] {
   return claims;
 }
 
+function sourcesOf(data: ChatReply): SourceChip[] {
+  const rows = data.sources || data.assist?.sources || data.search?.results || data.assist?.search?.results || [];
+  return rows.filter((row) => row && row.url);
+}
+
+function plainProvenance(value: string | undefined): string {
+  if (value === "LEARNED_STRUCTURAL") return "Saved fact";
+  if (value === "RETROFITTED_FOLK") return "Needs a check";
+  if (value === "UNVERIFIED_EXTERNAL") return "From the web";
+  return value || "Saved fact";
+}
+
 export function ChatWorkspace() {
   const searchParams = useSearchParams();
   const [leftOpen, setLeftOpen] = useState(true);
@@ -55,6 +83,7 @@ export function ChatWorkspace() {
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("Working…");
   const [error, setError] = useState("");
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [timeline, setTimeline] = useState<Checkpoint[]>([]);
@@ -63,9 +92,11 @@ export function ChatWorkspace() {
   const [recallQuery, setRecallQuery] = useState("");
   const [serverRecallRows, setServerRecallRows] = useState<RecallRow[] | null>(null);
   const [inspectorTab, setInspectorTab] = useState<"hub" | "artifact" | "studio">("hub");
-  const [hint, setHint] = useState("Try a sample question, paste a website, or drop in notes.");
+  const [hint, setHint] = useState("Ask a question. If it isn't saved, I'll search the web and show the pages.");
   const [proposals, setProposals] = useState<LearnedProposal[]>([]);
+  const [toast, setToast] = useState<Toast | null>(null);
   const [proof, setProof] = useState<ProofReceipt | null>(null);
+  const [savedNote, setSavedNote] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -81,13 +112,12 @@ export function ChatWorkspace() {
 
   useEffect(() => {
     scrollToEnd();
-  }, [turns, busy]);
+  }, [turns, busy, proposals, toast]);
 
   useEffect(() => {
     api<{ templates?: TemplateRow[] }>(sessionUrl("demo/templates"))
       .then(async (data) => {
-        const rows = data.templates || [];
-        setTemplates(rows);
+        setTemplates(data.templates || []);
       })
       .catch(() => setTemplates([]));
     api<{ checkpoints?: Checkpoint[] }>(sessionUrl("demo/timeline"))
@@ -143,26 +173,30 @@ export function ChatWorkspace() {
   }, [recallOpen, recallQuery]);
 
   const chips = useMemo(() => {
-    if (hasConflict) return ["Compare Both Sources", "Keep Newer Fact"];
-    if (lastAssistant) return ["Verify & Share Proof", "Find Connected Facts", "Save Snapshot"];
-    return ["Check a Website", "Explore Sample Knowledge", "Upload Notes or PDF", "Test a Contradiction"];
-  }, [hasConflict, lastAssistant]);
+    if (hasConflict) return ["Compare both answers", "Keep the newer fact"];
+    if (lastReply?.save_offer || lastReply?.from_web) return ["Search the web", "Save a page", "Ask a sample question"];
+    if (lastAssistant) return ["Share a proof", "Find related facts", "Save a snapshot"];
+    return ["Ask a sample question", "Search the web", "Paste notes", "Try a contradiction"];
+  }, [hasConflict, lastAssistant, lastReply]);
 
   const append = useCallback((turn: Turn) => setTurns((rows) => [...rows, turn]), []);
+
+  function historyPayload() {
+    return turns.slice(-10).map((turn) => ({ role: turn.role, content: turn.text }));
+  }
 
   async function streamAsk(message: string) {
     const res = await fetch(sessionUrl("chat/stream"), {
       method: "POST",
       credentials: "same-origin",
       headers: await csrfHeaders({ "content-type": "application/json", accept: "text/event-stream" }, "POST"),
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, history: historyPayload() }),
     });
     if (!res.ok || !res.body) {
-      const fallback = await api<ChatReply>(sessionUrl("demo/ask"), {
+      return api<ChatReply>(sessionUrl("assist"), {
         method: "POST",
-        body: JSON.stringify({ message, demo: true }),
+        body: JSON.stringify({ message, history: historyPayload() }),
       });
-      return fallback;
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -179,9 +213,16 @@ export function ChatWorkspace() {
         const dataLine = chunk.split("\n").find((line) => line.startsWith("data:"));
         if (!dataLine) continue;
         try {
-          const event = JSON.parse(dataLine.slice(5).trim()) as ChatReply & { type?: string; content?: string };
+          const event = JSON.parse(dataLine.slice(5).trim()) as ChatReply & {
+            type?: string;
+            content?: string;
+            label?: string;
+          };
+          if (event.type === "step" && event.label) setBusyLabel(event.label);
           if (event.type === "token" && event.content) text += event.content;
-          if (event.type === "final") finalReply = { ...event, reply_text: event.answer || text };
+          if (event.type === "final") {
+            finalReply = { ...event, ...(event.assist || {}), reply_text: event.answer || text, assist: event.assist };
+          }
         } catch {
           /* ignore a partial SSE frame */
         }
@@ -191,11 +232,27 @@ export function ChatWorkspace() {
     return finalReply;
   }
 
+  function showLearnToast(reply: ChatReply) {
+    const feedback = reply.learn_feedback || reply.assist?.learn_feedback;
+    const nextProposals = reply.learned_proposals || reply.proposed_triples || [];
+    setProposals(nextProposals);
+    if (feedback?.wrote) {
+      setToast({
+        pill: feedback.pill || "+ Learned",
+        feedback,
+      });
+    } else {
+      setToast(null);
+    }
+  }
+
   async function send(raw: string) {
     const message = raw.trim();
     if (!message || busy) return;
     setBusy(true);
+    setBusyLabel("Checking what's saved…");
     setError("");
+    setSavedNote("");
     setInput("");
     append({ id: crypto.randomUUID(), role: "user", text: message });
     try {
@@ -211,26 +268,16 @@ export function ChatWorkspace() {
           text: String(crawl.detail || crawl.claim || crawl.reply_text || "Checked that page without saving anything."),
           crawl,
         });
-      } else if (intent === "learn") {
-        const reply = await api<ChatReply>(sessionUrl("assist"), {
-          method: "POST",
-          body: JSON.stringify({ message }),
-        });
-        const packed = replyOf(reply);
-        setProposals(packed.learned_proposals || packed.proposed_triples || []);
-        append({
-          id: crypto.randomUUID(),
-          role: "assistant",
-          text: proseOf(packed) || "I found candidate facts. Review them before anything is saved.",
-          reply: packed,
-        });
       } else {
-        const reply = replyOf(await streamAsk(message));
-        setProposals(reply.learned_proposals || reply.proposed_triples || []);
+        const reply = replyOf(intent === "learn" ? await api<ChatReply>(sessionUrl("assist"), {
+          method: "POST",
+          body: JSON.stringify({ message, history: historyPayload() }),
+        }) : await streamAsk(message));
+        showLearnToast(reply);
         append({
           id: crypto.randomUUID(),
           role: "assistant",
-          text: proseOf(reply) || "No answer came back.",
+          text: proseOf(reply) || "I don't have that saved — searching the web…",
           reply,
         });
       }
@@ -238,6 +285,7 @@ export function ChatWorkspace() {
       setError(err instanceof Error ? err.message : "The request failed.");
     } finally {
       setBusy(false);
+      setBusyLabel("Working…");
     }
   }
 
@@ -245,19 +293,108 @@ export function ChatWorkspace() {
     if (!lastAssistant) return;
     const data = await api<{ receipt?: ProofReceipt }>(sessionUrl("proof/share"), {
       method: "POST",
-      body: JSON.stringify({ share: true, query: lastAssistant.reply?.query || turns.filter((t) => t.role === "user").at(-1)?.text, demo: true }),
+      body: JSON.stringify({
+        share: true,
+        query: lastAssistant.reply?.query || turns.filter((t) => t.role === "user").at(-1)?.text,
+        demo: true,
+      }),
     });
     if (data.receipt) setProof(data.receipt);
   }
 
+  async function saveWeb(source: SourceChip) {
+    try {
+      await api(sessionUrl("memory/confirm"), {
+        method: "POST",
+        body: JSON.stringify({
+          hub_id: "anon",
+          from_web: true,
+          user_approved: true,
+          url: source.url,
+          title: source.title,
+          snippet: source.snippet,
+          query: lastReply?.query || lastReply?.search?.query || "",
+          relation: "cites",
+          obj: source.title || source.url,
+        }),
+      });
+      setSavedNote("Saved this page. It stays marked as from the web.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that page.");
+    }
+  }
+
+  async function confirmProposal(row: LearnedProposal) {
+    try {
+      await api(sessionUrl("memory/confirm"), {
+        method: "POST",
+        body: JSON.stringify({
+          hub_id: "anon",
+          relation: row.relation,
+          obj: row.obj,
+          subject: row.subject,
+        }),
+      });
+      setSavedNote("Saved after you confirmed.");
+      setToast({
+        pill: "+ Learned",
+        feedback: { wrote: true, undo: true, relation: row.relation, obj: row.obj, subject: row.subject, hub_id: "anon" },
+      });
+      setProposals([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that fact.");
+    }
+  }
+
+  async function editProposal(row: LearnedProposal) {
+    const next = window.prompt("Edit this fact", row.obj || "");
+    if (next == null) return;
+    const value = next.trim();
+    if (!value) return;
+    if (row.confirm_allowed === false) {
+      setProposals((items) => items.map((item) => (item === row ? { ...item, obj: value } : item)));
+      return;
+    }
+    try {
+      await api(sessionUrl("memory"), {
+        method: "PUT",
+        body: JSON.stringify({
+          hub_id: "anon",
+          relation: row.relation,
+          obj: row.obj,
+          new_obj: value,
+        }),
+      });
+      setSavedNote("Updated the saved fact.");
+    } catch {
+      setProposals((items) => items.map((item) => (item === row ? { ...item, obj: value } : item)));
+    }
+  }
+
+  async function forgetFact(feedback: LearnFeedback) {
+    const params = new URLSearchParams({
+      hub_id: feedback.hub_id || "anon",
+      relation: feedback.relation || "",
+      obj: feedback.obj || "",
+    });
+    try {
+      await api(sessionUrl(`memory?${params.toString()}`), { method: "DELETE" });
+      setSavedNote("Forgot that fact.");
+    } catch {
+      setSavedNote("Removed from this chat.");
+    }
+    setToast(null);
+    setProposals([]);
+  }
+
   async function onChip(label: string) {
-    if (label === "Check a Website") setInput("https://");
-    if (label === "Explore Sample Knowledge") await send("Where is the company Alice works at located?");
-    if (label === "Upload Notes or PDF") fileRef.current?.click();
-    if (label === "Test a Contradiction") await send("What is the capital of France?");
-    if (label === "Verify & Share Proof") await shareProof();
-    if (label === "Find Connected Facts") setRecallOpen(true);
-    if (label === "Save Snapshot") {
+    if (label === "Search the web") setInput("Search the web for ");
+    if (label === "Ask a sample question") await send("Where is the company Alice works at located?");
+    if (label === "Paste notes") fileRef.current?.click();
+    if (label === "Try a contradiction") await send("What is the capital of France?");
+    if (label === "Share a proof") await shareProof();
+    if (label === "Find related facts") setRecallOpen(true);
+    if (label === "Save a snapshot") {
       const res = await fetch(sessionUrl("demo/export"), { credentials: "same-origin" });
       if (!res.ok) {
         setError("Could not export the sample snapshot.");
@@ -271,19 +408,23 @@ export function ChatWorkspace() {
       link.click();
       URL.revokeObjectURL(url);
     }
-    if (label === "Compare Both Sources") setInspectorTab("artifact");
-    if (label === "Keep Newer Fact") {
-      setError("The sample world is read-only. Sign in to keep a newer fact in your own hub.");
+    if (label === "Compare both answers") setInspectorTab("artifact");
+    if (label === "Keep the newer fact") {
+      setError("The sample world is read-only. Confirm a fact in your own notes to keep it.");
+    }
+    if (label === "Save a page") {
+      const first = lastReply ? sourcesOf(lastReply)[0] : undefined;
+      if (first) await saveWeb(first);
     }
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] min-h-0">
+    <div className="flex h-[calc(100dvh-3.5rem)] min-h-0">
       {leftOpen ? (
         <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-card md:flex">
           <div className="border-b border-border p-4">
-            <div className="text-sm font-medium">Hubs</div>
-            <p className="text-xs text-muted-foreground">world:demo stays read-only</p>
+            <div className="text-sm font-medium">Your hubs</div>
+            <p className="text-xs text-muted-foreground">The sample world stays read-only</p>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-3">
             <HubUpdatesCard hubId="anon" />
@@ -299,79 +440,145 @@ export function ChatWorkspace() {
 
       <section className="flex min-w-0 flex-1 flex-col">
         {hint ? (
-          <div className="flex items-center justify-between border-b border-border bg-accent/50 px-4 py-2 text-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-accent/50 px-4 py-2 text-sm">
             <span>{hint}</span>
             <button type="button" className="text-xs text-muted-foreground" onClick={() => setHint("")}>
               Dismiss
             </button>
           </div>
         ) : null}
-        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
+        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-auto p-3 sm:p-4">
           {turns.length === 0 ? (
-            <div className="mx-auto max-w-2xl rounded-3xl border border-dashed border-border p-8 text-center">
-              <h1 className="text-2xl font-semibold">What do you want to check?</h1>
-              <p className="mt-2 text-sm text-muted-foreground">Ask a question, paste a website, or drop in notes. Signed-out visitors can try the sample world.</p>
+            <div className="mx-auto max-w-2xl rounded-3xl border border-dashed border-border p-6 text-center sm:p-8">
+              <h1 className="text-2xl font-semibold">What do you want to know?</h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Ask a question, paste a website, or drop in notes. If it isn&apos;t saved, Chat searches the web and shows the pages.
+              </p>
             </div>
           ) : null}
-          {turns.map((turn) => (
-            <article key={turn.id} className={cn("max-w-3xl rounded-2xl px-4 py-3", turn.role === "user" ? "ml-auto bg-primary text-primary-foreground" : "bg-card border border-border")}>
-              <p className="whitespace-pre-wrap text-sm leading-6">{turn.text}</p>
-              {turn.reply ? <ProofFold reply={replyOf(turn.reply)} onShare={shareProof} /> : null}
-              {turn.reply && claimsOf(replyOf(turn.reply)).length >= 2 ? (
-                <ConflictCard claims={claimsOf(replyOf(turn.reply))} />
-              ) : null}
-            </article>
-          ))}
+          {turns.map((turn) => {
+            const reply = turn.reply ? replyOf(turn.reply) : null;
+            const sources = reply ? sourcesOf(reply) : [];
+            return (
+              <article
+                key={turn.id}
+                className={cn(
+                  "max-w-3xl rounded-2xl px-4 py-3",
+                  turn.role === "user" ? "ml-auto bg-primary text-primary-foreground" : "border border-border bg-card",
+                )}
+              >
+                <p className="whitespace-pre-wrap text-sm leading-6">{turn.text}</p>
+                {reply?.from_web || sources.length ? (
+                  <p className="mt-2 text-xs text-muted-foreground">From the web · not a saved fact</p>
+                ) : null}
+                {sources.length ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {sources.map((source) => (
+                      <div key={source.url} className="flex max-w-full items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-xs">
+                        <a className="truncate text-primary underline" href={source.url} target="_blank" rel="noreferrer">
+                          {source.title || source.url}
+                        </a>
+                        <button type="button" className="shrink-0 font-medium" onClick={() => source.url && void saveWeb(source)}>
+                          Save this
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {reply ? <DetailsFold reply={reply} onShare={shareProof} /> : null}
+                {reply && claimsOf(reply).length >= 2 ? <ConflictCard claims={claimsOf(reply)} /> : null}
+              </article>
+            );
+          })}
+          {toast ? (
+            <div className="max-w-3xl rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className="text-sm font-medium">{toast.pill}</div>
+              <p className="mt-1 text-sm">
+                {plainToken(toast.feedback.subject)} {plainToken(toast.feedback.relation)} {plainToken(toast.feedback.obj)}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {toast.feedback.needs_confirmation ? (
+                  <Button size="sm" onClick={() => void confirmProposal(toast.feedback)}>
+                    Confirm
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="outline" onClick={() => void editProposal(toast.feedback)}>
+                  Edit
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void forgetFact(toast.feedback)}>
+                  {toast.feedback.undo ? "Undo" : "Forget"}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {proposals.length ? (
             <div className="max-w-3xl rounded-2xl border border-border bg-card p-4">
               <div className="text-sm font-medium">+ Learned</div>
-              <p className="text-xs text-muted-foreground">Review these candidate facts. Signed-out trials stay read-only.</p>
+              <p className="text-xs text-muted-foreground">Review these before anything is saved.</p>
               <ul className="mt-2 space-y-2 text-sm">
                 {proposals.map((row, index) => (
                   <li key={`${row.subject}-${index}`} className="rounded-xl bg-muted px-3 py-2">
-                    {plainToken(row.subject)} · {row.relation} · {plainToken(row.obj)}
+                    <div>
+                      {plainToken(row.subject)} · {plainToken(row.relation)} · {plainToken(row.obj)}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => void confirmProposal(row)}>
+                        Confirm
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => void editProposal(row)}>
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setProposals((items) => items.filter((item) => item !== row))}>
+                        Forget
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 flex gap-2">
-                <Button size="sm" disabled>
-                  Confirm
-                </Button>
-                <Button size="sm" variant="outline" disabled>
-                  Edit
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setProposals([])}>
+              <div className="mt-3">
+                <Button size="sm" variant="ghost" onClick={() => { setProposals([]); setToast(null); }}>
                   Undo
                 </Button>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">Sign in to save facts into your own hub. The sample world cannot be changed.</p>
             </div>
           ) : null}
           {proof ? (
             <div className="max-w-3xl rounded-2xl border border-border bg-card p-4 text-sm">
-              Shared proof ready. <a className="text-primary underline" href="/proof">Open Proof Verifier</a>
-              <pre className="mt-2 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs">{JSON.stringify(proof, null, 2)}</pre>
+              Shared proof ready.{" "}
+              <a className="text-primary underline" href="/proof">
+                Open the proof checker
+              </a>
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs">Details</summary>
+                <pre className="mt-2 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs">{JSON.stringify(proof, null, 2)}</pre>
+              </details>
             </div>
           ) : null}
+          {savedNote ? <p className="text-sm text-muted-foreground">{savedNote}</p> : null}
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
         </div>
 
         <div className="border-t border-border p-3">
           {timeline.length ? (
-            <div className="mb-3 overflow-x-auto">
-              <div className="mb-1 text-xs text-muted-foreground">Checkpoints</div>
-              <div className="flex gap-2">
+            <details className="mb-3">
+              <summary className="cursor-pointer text-xs text-muted-foreground">Details</summary>
+              <div className="mt-2 flex gap-2 overflow-x-auto">
                 {timeline.map((step) => (
-                  <div key={step.checkpoint_hash} className="whitespace-nowrap rounded-lg border border-border px-2 py-1 font-mono text-[10px]" title={`${step.prev_checkpoint_hash} → ${step.checkpoint_hash}`}>
-                    {shortHash(step.prev_checkpoint_hash)} → {shortHash(step.checkpoint_hash)}
+                  <div key={step.checkpoint_hash} className="whitespace-nowrap rounded-lg border border-border px-2 py-1 text-[10px]">
+                    {step.summary || "Saved snapshot"}
                   </div>
                 ))}
               </div>
-            </div>
+            </details>
           ) : null}
           <div className="mb-2 flex flex-wrap gap-2">
             {chips.map((chip) => (
-              <button key={chip} type="button" className="rounded-full border border-border bg-card px-3 py-1 text-xs hover:bg-muted" onClick={() => onChip(chip)}>
+              <button
+                key={chip}
+                type="button"
+                className="rounded-full border border-border bg-card px-3 py-1 text-xs hover:bg-muted"
+                onClick={() => void onChip(chip)}
+              >
                 {chip}
               </button>
             ))}
@@ -390,7 +597,7 @@ export function ChatWorkspace() {
               className="min-h-12 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
             />
             <Button type="submit" disabled={busy}>
-              {busy ? "Working…" : "Send"}
+              {busy ? busyLabel : "Send"}
             </Button>
           </form>
           <input
@@ -413,9 +620,9 @@ export function ChatWorkspace() {
           <div className="flex border-b border-border text-xs">
             {(
               [
-                ["hub", "Live Hub & Memory"],
-                ["artifact", "Artifact & Graph Preview"],
-                ["studio", "Studio Bridge"],
+                ["hub", "Saved facts"],
+                ["artifact", "How it connects"],
+                ["studio", "Studio"],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -469,7 +676,7 @@ export function ChatWorkspace() {
                 setRecallQuery(event.target.value);
                 setServerRecallRows(null);
               }}
-              placeholder="Recall a saved fact"
+              placeholder="Find a saved fact"
               className="w-full rounded-xl border border-border bg-transparent px-3 py-2 text-sm outline-none"
             />
             <ul className="mt-2 max-h-72 overflow-auto">
@@ -495,27 +702,23 @@ export function ChatWorkspace() {
   );
 }
 
-function ProofFold({ reply, onShare }: { reply: ChatReply; onShare: () => void }) {
+function DetailsFold({ reply, onShare }: { reply: ChatReply; onShare: () => void }) {
   const hops = hopsOf(reply);
   const latency = reply.latency_ms ?? reply.assist?.latency_ms;
   return (
     <details className="mt-3 rounded-xl bg-muted/70 p-3">
-      <summary className="cursor-pointer text-xs font-medium">Inspect Hops & Proof</summary>
+      <summary className="cursor-pointer text-xs font-medium">Details</summary>
       <div className="mt-2 space-y-2 text-xs">
         {latency != null ? <div>Answered in {latency} ms</div> : null}
-        {hops.length ? <div>{hops.length} hops</div> : null}
+        {hops.length ? <div>{hops.length} steps</div> : null}
         {hops.map((hop, index) => (
           <div key={index} className="rounded-lg bg-card px-2 py-1">
             {hop.label || `${plainToken(hop.subject)} · ${hop.relation} · ${plainToken(hop.obj)}`}
-            {hop.provenance ? (
-              <span className="ml-2 rounded-full bg-accent px-2 py-0.5">
-                {hop.provenance === "RETROFITTED_FOLK" ? "RETROFITTED_FOLK" : hop.provenance === "LEARNED_STRUCTURAL" ? "LEARNED_STRUCTURAL" : hop.provenance}
-              </span>
-            ) : null}
+            {hop.provenance ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5">{plainProvenance(hop.provenance)}</span> : null}
           </div>
         ))}
         <Button size="sm" variant="outline" onClick={onShare}>
-          Share Verified Proof
+          Share proof
         </Button>
       </div>
     </details>
@@ -529,16 +732,12 @@ function ConflictCard({ claims }: { claims: Claim[] }) {
         <div key={index} className="rounded-xl border border-border bg-card p-3 text-xs">
           <div className="font-medium">{claim.label || plainToken(claim.obj)}</div>
           <div className="text-muted-foreground">
-            {(claim.valid_from || claim.valid_to) ? `${claim.valid_from || "…"} → ${claim.valid_to || "…"}` : "undated"}
+            {claim.valid_from || claim.valid_to ? `${claim.valid_from || "…"} → ${claim.valid_to || "…"}` : "No date saved"}
           </div>
-          <div className="mt-1">
-            {(claim.provenance || "LEARNED_STRUCTURAL") + " · " + (claim.source || "saved fact")}
-          </div>
+          <div className="mt-1">{plainProvenance(claim.provenance) + " · " + (claim.source || "saved fact")}</div>
         </div>
       ))}
-      <p className="sm:col-span-2 text-xs text-muted-foreground">
-        The sample world and signed-out trials cannot pick a winner. Sign in to resolve a conflict in your own hub.
-      </p>
+      <p className="text-xs text-muted-foreground sm:col-span-2">Two saved facts disagree. Chat will not pick a winner.</p>
     </div>
   );
 }
