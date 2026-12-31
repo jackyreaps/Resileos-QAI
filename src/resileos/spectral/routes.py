@@ -221,7 +221,14 @@ def register_spectral_routes(
         report = channel.run_dream_cycle(
             target_frame=req.target_frame, band_k=req.band_k, as_of=req.as_of
         )
-        return {"regime": channel.regime.value, "report": _jsonable(report)}
+        payload = _jsonable(report)
+        try:
+            from resileos.improve.signals import note_temporal_report
+
+            note_temporal_report(payload if isinstance(payload, dict) else {})
+        except Exception:
+            pass
+        return {"regime": channel.regime.value, "report": payload}
 
     @app.post("/api/v1/spectral/temporal/wake", dependencies=deps)
     def temporal_wake(

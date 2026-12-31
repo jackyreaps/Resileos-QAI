@@ -598,6 +598,12 @@ async def titanos_chat(payload: ChatRequest):
             titanos_singleton.save(STATE_FILE)
         except Exception as exc:
             log.warning("chat learned but state save failed: %s", exc)
+    try:
+        from resileos.improve.signals import note_chat_result
+
+        note_chat_result(result, hub_id=payload.hub_id)
+    except Exception:
+        pass
     feedback = learn_feedback(result)
     if feedback:
         result["learn_feedback"] = feedback
@@ -1454,6 +1460,11 @@ def _mount_surfaces() -> None:
     from resileos.api.routes.social_share import register_social_share_routes
 
     register_social_share_routes(app, verify_api_key)
+    from resileos.improve.routes import register_improve_routes
+    from resileos.improve.signals import install_improve_hooks
+
+    register_improve_routes(app, verify_api_key)
+    install_improve_hooks(app)
 
 
 _mount_surfaces()

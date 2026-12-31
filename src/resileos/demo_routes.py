@@ -54,9 +54,15 @@ class DemoCrawlBody(BaseModel):
 
 class MemoryConfirmBody(BaseModel):
     hub_id: str = "anon"
-    relation: str
-    obj: str
+    relation: str = ""
+    obj: str = ""
     subject: str | None = None
+    from_web: bool = False
+    url: str = Field(default="", max_length=2048)
+    title: str = Field(default="", max_length=300)
+    snippet: str = Field(default="", max_length=800)
+    query: str = Field(default="", max_length=500)
+    user_approved: bool = False
 
 
 class TemplateAskBody(BaseModel):
@@ -441,7 +447,37 @@ def register_demo_routes(
 
     @app.post("/api/v1/memory/confirm", dependencies=deps)
     def memory_confirm(body: MemoryConfirmBody, request: Request):
-        if not request_signed_in(request):
+        if str(body.hub_id or "").startswith("world:") or str(body.hub_id or "") in {"demo", "world:demo"}:
+            raise HTTPException(403, "The demo sample is read-only.")
+        if body.from_web:
+            if not body.user_approved:
+                raise HTTPException(403, "Tap Save this to keep a web page.")
+            from resileos.chat.live_search import save_web_result
+            from resileos.storage.rslz_gate import ApprovalRequired, BoundaryViolation, TaintViolation
+
+            try:
+                saved = save_web_result(
+                    hub_id=body.hub_id or "anon",
+                    url=body.url,
+                    title=body.title or body.obj,
+                    snippet=body.snippet,
+                    query=body.query,
+                    user_approved=True,
+                )
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            except (ApprovalRequired, BoundaryViolation, TaintViolation) as exc:
+                raise HTTPException(403, str(exc)) from exc
+            return {
+                "wrote": True,
+                "confirmed": True,
+                "from_web": True,
+                "attestation": "UNVERIFIED_EXTERNAL",
+                "learned_structural": False,
+                "hub_id": body.hub_id or "anon",
+                **saved,
+            }
+        if not request_signed_in(request) and str(body.hub_id or "anon") not in {"anon", ""}:
             raise HTTPException(
                 401,
                 detail={"detail": "Sign in to save a proposed fact.", "error": "sign_in_required"},
@@ -450,8 +486,6 @@ def register_demo_routes(
         obj = (body.obj or "").strip()
         if not relation or not obj:
             raise HTTPException(400, "relation and obj are required")
-        if str(body.hub_id or "").startswith("world:") or str(body.hub_id or "") in {"demo", "world:demo"}:
-            raise HTTPException(403, "The demo sample is read-only.")
         titan = get_titanos()
         try:
             subject = user_subject(body.hub_id)

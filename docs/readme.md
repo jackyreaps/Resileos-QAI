@@ -11,6 +11,8 @@ referenced_by: [RES-100]
 **Status vocabulary.** `draft`, `stable`, `deprecated`, `conditional`,
 `conjectural`, `candidate`, `proposal`, `heuristic`.
 
+Owner runbook: [Self-improvement loop](self-improvement.md)
+
 ## Reading order
 
 Foundations:

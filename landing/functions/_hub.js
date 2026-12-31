@@ -14,7 +14,7 @@ import {
 import { isAdminEmail } from "./_admin.js";
 import { accountApiAllowed } from "./_tiers.js";
 
-const HUB_PREFIXES = new Set(["souls", "chiron", "guilds", "agents", "sectors", "hub", "social"]);
+const HUB_PREFIXES = new Set(["souls", "chiron", "guilds", "agents", "sectors", "hub", "social", "improve", "telemetry"]);
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const PASS_HEADERS = [
   "content-type",
@@ -65,7 +65,8 @@ export async function handleHubProxy({ request, env, prefix, parts, fetchImpl, n
 
   const secret = String((env && env.RESILEOS_PROXY_SECRET) || "").trim();
   if (session) {
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && !csrfOk(request, session.record)) {
+    const skipCsrf = prefix === "telemetry";
+    if (!skipCsrf && ["POST", "PUT", "PATCH", "DELETE"].includes(method) && !csrfOk(request, session.record)) {
       return detail("This page is out of date. Refresh it and try again.", 403);
     }
     const sendProgrammaticKey = Boolean(session.account.key_digest) && accountApiAllowed(session.account);
