@@ -149,6 +149,8 @@ uvicorn asgi:app --port 8000 --reload
 
 `asgi:app` installs `middleware/auth.py`. `app:app` fails closed unless `RESILEOS_AUTH_BYPASS=1`. Use that bypass only on a local machine. Hosting, the tunnel, and the key file are in [HOSTING.md](HOSTING.md). The public marketing site is [https://resileosai.fun](https://resileosai.fun); see [landing/README.md](landing/README.md).
 
+The backend keeps an improvement queue for bugs and tuning ideas. Sinks are optional. The owner runbook is [docs/self-improvement.md](docs/self-improvement.md).
+
 ## Roadmap
 
 These three are in the tree. `register_studio_legions` attaches each one to a single Kin.
@@ -166,6 +168,7 @@ A near miss on `ask` or `chain` can return `CANDIDATE` with a null value. That i
 ## Documentation
 
 - [docs/readme.md](docs/readme.md) — index
+- [docs/self-improvement.md](docs/self-improvement.md) — owner runbook for the improvement queue
 - [docs/320-titanos/demigods.md](docs/320-titanos/demigods.md) — RES-343
 - [docs/320-titanos/legions.md](docs/320-titanos/legions.md) — RES-345
 - [docs/320-titanos/temporal.md](docs/320-titanos/temporal.md) — RES-332

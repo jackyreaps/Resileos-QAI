@@ -117,6 +117,19 @@ export RESILEOS_PROXY_SECRET='...'         # same value as the Pages secret
 export RESILEOS_TRIAL_DAILY_LIMIT='20'     # optional, per IP per UTC day
 ```
 
+Optional self-improvement sinks (any one can stay unset; see [docs/self-improvement.md](docs/self-improvement.md)):
+
+```bash
+export RESEND_API_KEY='...'
+export RESEND_WEBHOOK_SECRET='...'
+export RESILEOS_IMPROVE_EMAIL='james@resileosai.fun,summitstork33+resileos@mail.grokbot.com'
+export RESILEOS_IMPROVE_FROM='reports@resileosai.fun'
+export GITHUB_TOKEN='...'
+export GITHUB_REPOSITORY='jackyreaps/Resileos-QAI'
+export RESILEOS_IMPROVE_WEBHOOK_URL='...'
+export RESILEOS_IMPROVE_WEBHOOK_SECRET='...'
+```
+
 `RESILEOS_PROXY_SECRET` must match the Pages project. Without it, anonymous trial requests are rejected and visitors are asked to sign in.
 
 Rebuild and restart so the container picks up the variables. No host ports are published:

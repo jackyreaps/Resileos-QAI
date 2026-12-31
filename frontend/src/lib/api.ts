@@ -27,6 +27,18 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       body && typeof body === "object" && "detail" in body
         ? String((body as { detail: unknown }).detail)
         : `Request failed (${res.status})`;
+    if (typeof window !== "undefined" && !path.includes("/api/telemetry/error")) {
+      void import("@/lib/telemetry").then(({ reportClientError }) => {
+        reportClientError({
+          kind: "failed_api",
+          name: "ApiError",
+          message: detail,
+          path,
+          status: res.status,
+          where: path,
+        });
+      });
+    }
     throw new ApiError(detail, res.status, body);
   }
   return body as T;
