@@ -47,6 +47,11 @@ BOUNDARY_ALLOW = [
     ("chiron", "trial:soul:trial_01_memory_hall"),
     ("guild", "sector:"),
     ("guild", "sector:agent_sdk:commons"),
+    ("shard_dispatcher", "compute:"),
+    ("merit_settlement", "compute:settlement"),
+    ("load_shedder", "compute:pause"),
+    ("residual_guard", "guard:"),
+    ("dream_tuner", "dream:tuner"),
 ]
 
 BOUNDARY_DENY = [
@@ -68,6 +73,9 @@ BOUNDARY_DENY = [
     ("guild", "trial:"),
     ("guild", "world:"),
     ("guild", "soul:skills"),
+    ("shard_dispatcher", "world:"),
+    ("residual_guard", "compute:"),
+    ("dream_tuner", "visual:"),
     ("unknown_agent", "world:"),
     ("", "world:"),
 ]

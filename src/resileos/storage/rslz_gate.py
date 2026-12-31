@@ -99,6 +99,16 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "trial:")
     if src == "guild":
         return _ns_matches(ns, "sector:")
+    if src == "shard_dispatcher":
+        return _ns_matches(ns, "compute:")
+    if src == "merit_settlement":
+        return _ns_matches(ns, "compute:")
+    if src == "load_shedder":
+        return _ns_matches(ns, "compute:")
+    if src == "residual_guard":
+        return _ns_matches(ns, "guard:")
+    if src == "dream_tuner":
+        return _ns_matches(ns, "dream:")
     return False
 
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { APPS } from "@/lib/apps";
 import { HomePulse } from "@/components/home-pulse";
+import { ReliabilityDock } from "@/components/reliability/ReliabilityDock";
 import { Button } from "@/components/ui/button";
 
 export default function HomePage() {
@@ -30,6 +31,10 @@ export default function HomePage() {
           <h2 className="mb-4 text-sm font-medium">Live sample world</h2>
           <HomePulse />
         </div>
+      </section>
+
+      <section className="below-fold">
+        <ReliabilityDock />
       </section>
 
       <section className="below-fold space-y-4">

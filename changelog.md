@@ -6,6 +6,8 @@ are stable and never reused.
 ## [Unreleased]
 
 ### Added
+- Reliability layer: compute shard dispatcher, 50-shard merit settlement, 10% decay, residual guard with 15-minute anomaly reports, and a 7-day dream-cycle parameter tuner with human approval.
+- Spectral `/api/v1/spectral/*` Pages proxy, HTTP crawl client, and a real Omni upscale USD price so the budget gate fires.
 - Packet 4 Guild Mastery: four artifact-graded Academy guilds, `guild`→`sector:` commons writes, Styx-scrubbed publish, and `/academy/guilds`.
 - Commons attestations sign with the active guild-system registry key; Packet 3 badges and Packet 4 crests share one skill-id lookup.
 - 3-pane Frontier workspace on `/chat`: hub rail, starter `.rslz`

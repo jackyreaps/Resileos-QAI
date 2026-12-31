@@ -7,9 +7,12 @@ beside those roles; it does not replace ``HermesBudget`` or
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any, Callable, Optional, Protocol, Sequence
+from urllib.parse import urlparse
+from urllib.robotparser import RobotFileParser
 
 from resileos.spectral.types_and_proxy import (
     AxisType,
@@ -687,3 +690,88 @@ def step_crawler(
         return replace(c, budget=c.budget - 1), slc
 
     raise ValueError(f"Unsupported axis: {axis}")
+
+
+HTTP_USER_AGENT = "ResileosBot/1.0 (+https://resileosai.fun)"
+HTTP_TIMEOUT_SECONDS = 8.0
+UNVERIFIED_EXTERNAL = "UNVERIFIED_EXTERNAL"
+
+
+def _robots_url(url: str) -> str:
+    parsed = urlparse(url)
+    return f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+
+
+def robots_allows(url: str, robots_txt: str, *, user_agent: str = HTTP_USER_AGENT) -> bool:
+    parser = RobotFileParser()
+    parser.parse(str(robots_txt or "").splitlines())
+    return bool(parser.can_fetch(user_agent, url))
+
+
+def fetch_http_page(
+    url: str,
+    *,
+    timeout: float = HTTP_TIMEOUT_SECONDS,
+    fetch_fn: Callable[..., dict[str, Any]] | None = None,
+    robots_txt: str | None = None,
+) -> dict[str, Any]:
+    """Fetch one public page. Honors robots.txt, timeouts, and SSRF guards.
+
+    The body is always tagged ``UNVERIFIED_EXTERNAL``. This path never
+    calls Titanos.learn and never writes a residual.
+    """
+    target = str(url or "").strip()
+    started = time.time()
+    base = {
+        "url": target,
+        "attestation": UNVERIFIED_EXTERNAL,
+        "taint": UNVERIFIED_EXTERNAL,
+        "verified": False,
+        "timeout_seconds": float(timeout),
+    }
+    parsed = urlparse(target)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return {**base, "status": "BLOCKED", "reason": "url must be public http(s)", "content": ""}
+
+    def _call(href: str) -> dict[str, Any]:
+        if fetch_fn is not None:
+            return dict(fetch_fn(href, timeout=timeout) or {})
+        from resileos.chat.assist import public_url
+
+        if not public_url(href):
+            return {"status": "BLOCKED", "content": "", "reason": "ssrf"}
+        import httpx
+
+        try:
+            with httpx.Client(timeout=float(timeout), follow_redirects=False, trust_env=False) as client:
+                resp = client.get(href, headers={"User-Agent": HTTP_USER_AGENT, "Accept": "text/html,text/plain"})
+        except httpx.TimeoutException:
+            return {"status": "TIMEOUT", "content": "", "reason": "timeout"}
+        except httpx.HTTPError as exc:
+            return {"status": "ERROR", "content": "", "reason": type(exc).__name__}
+        if resp.status_code >= 400:
+            return {"status": "ERROR", "content": "", "reason": f"http_{resp.status_code}"}
+        return {"status": "SUCCESS", "content": resp.text[:400_000], "url": str(resp.url)}
+
+    robots_body = robots_txt
+    if robots_body is None:
+        robots_page = _call(_robots_url(target))
+        if robots_page.get("status") == "TIMEOUT":
+            return {**base, "status": "TIMEOUT", "reason": "robots timeout", "content": ""}
+        robots_body = str(robots_page.get("content") or "")
+        if robots_page.get("status") == "BLOCKED":
+            return {**base, "status": "BLOCKED", "reason": "robots blocked", "content": ""}
+    if robots_body and not robots_allows(target, robots_body):
+        return {**base, "status": "BLOCKED", "reason": "robots.txt disallows this path", "content": ""}
+    page = _call(target)
+    elapsed = time.time() - started
+    status = str(page.get("status") or "ERROR")
+    return {
+        **base,
+        "status": status,
+        "reason": page.get("reason") or "",
+        "content": str(page.get("content") or "") if status == "SUCCESS" else "",
+        "final_url": page.get("url") or target,
+        "elapsed_seconds": round(elapsed, 4),
+        "robots_checked": True,
+    }

@@ -1451,6 +1451,9 @@ def _mount_surfaces() -> None:
     from resileos.api.routes.guilds import register_guild_routes
 
     register_guild_routes(app, verify_api_key)
+    from resileos.api.routes.reliability import register_reliability_routes
+
+    register_reliability_routes(app, verify_api_key)
 
 
 _mount_surfaces()

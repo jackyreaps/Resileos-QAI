@@ -43,6 +43,7 @@ def test_upscale_happy_path():
     assert result.raw_meta["upstream_genie_session_id"] == "ix-1"
     assert sdk.calls[0]["input"]["task"] == "upscale"
     assert "verified" not in result.raw_meta
+    assert result.compute_cost["usd_est"] > 0.0
 
 
 def test_upscale_rejects_clip_too_long():
