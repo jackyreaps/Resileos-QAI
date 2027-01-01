@@ -43,6 +43,17 @@ export async function proxyHubApi({
   try {
     upstream = await fetchImpl(target, init);
   } catch {
+    void fetchImpl(`${origin}/api/telemetry/error`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        kind: "failed_api",
+        name: "ProxyError",
+        message: "Hub proxy failed",
+        path,
+        status: 503,
+      }),
+    }).catch(() => undefined);
     return detail("The backend is temporarily unavailable. Try again in a moment.", 503);
   }
   const body = await upstream.arrayBuffer();

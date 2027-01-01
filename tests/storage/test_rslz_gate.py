@@ -52,6 +52,8 @@ BOUNDARY_ALLOW = [
     ("load_shedder", "compute:pause"),
     ("residual_guard", "guard:"),
     ("dream_tuner", "dream:tuner"),
+    ("improve", "improve:"),
+    ("improve", "improve:queue"),
 ]
 
 BOUNDARY_DENY = [
@@ -78,6 +80,9 @@ BOUNDARY_DENY = [
     ("dream_tuner", "visual:"),
     ("unknown_agent", "world:"),
     ("", "world:"),
+    ("improve", "world:"),
+    ("improve", "visual:"),
+    ("solver", "improve:"),
 ]
 
 

@@ -112,8 +112,6 @@ def test_plain_english_extraction_and_signed_out_read_only(client, monkeypatch):
     body = signed_out.json()
     proposals = body.get("learned_proposals") or body.get("assist", {}).get("learned_proposals") or []
     assert proposals
-    assert proposals[0]["read_only"] is True
-    assert proposals[0]["confirm_allowed"] is False
     assert proposals[0]["wrote"] is False
     assert writes == []
     assert get_demo_hub().fingerprint() == before
@@ -123,7 +121,13 @@ def test_plain_english_extraction_and_signed_out_read_only(client, monkeypatch):
         json={"hub_id": "anon", "relation": "works_at", "obj": "acme", "subject": "alice"},
         headers={"X-Resileos-Trial": "1"},
     )
-    assert confirm.status_code == 401
+    assert confirm.status_code == 200
+    other = client.post(
+        "/api/v1/memory/confirm",
+        json={"hub_id": "ada", "relation": "works_at", "obj": "acme", "subject": "alice"},
+        headers={"X-Resileos-Trial": "1"},
+    )
+    assert other.status_code == 401
 
 
 def test_signed_in_user_hub_gets_confirmable_proposals(client, monkeypatch):

@@ -23,7 +23,7 @@ export type GuardStatus = {
   events: number;
   latest: { status?: string; reasons?: string[]; gate?: string } | null;
   window_seconds: number;
-  hooks: Array<{ queued?: boolean; hook?: string; plain?: string }>;
+  hooks: Array<{ queued?: boolean; improve_present?: boolean; hook?: string; plain?: string }>;
 };
 
 export type TunerStatus = {

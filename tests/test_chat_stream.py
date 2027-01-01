@@ -84,7 +84,7 @@ def test_verified_reply_streams_tokens_only_when_mouth_allows(client, monkeypatc
 def test_abstain_is_explicit(client, monkeypatch):
     monkeypatch.setattr(A, "run_assist", _fake({"status": "NO_ROWS", "reply_text": "Nothing saved.", "verified": False}))
     events = parse(client.post("/api/v1/chat/stream", json={"message": "x"}).text)
-    assert any(e["type"] == "abstain" and e["label"] == "Nothing saved about that" for e in events)
+    assert any(e["type"] == "abstain" and e["label"] == "I don't have that saved" for e in events)
 
 
 def test_resume_replays_after_a_given_part(client, monkeypatch):

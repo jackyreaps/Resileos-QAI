@@ -110,11 +110,15 @@ def test_residual_guard_abstains_and_reports_window():
     assert subset_check({12: {9}, 9: {1}, 3: {1}}) is False
 
 
-def test_residual_guard_hook_when_improve_queue_absent():
+def test_residual_guard_feeds_improve_queue():
+    from resileos.improve.queue import default_queue, reset_queue
+
+    reset_queue(fanout=False, batch_sec=0, cooldown_sec=0)
     guard = ResidualGuard()
-    hooked = guard.report_anomaly({"title": "x", "summary": "y", "fingerprint": "z"})
-    assert hooked["queued"] is False
-    assert hooked["hook"] == "improve_queue_absent"
+    hooked = guard.report_anomaly({"title": "Residual anomaly", "summary": "hash mismatch", "fingerprint": "z"})
+    assert hooked["queued"] is True
+    items = default_queue().list_items()
+    assert any("Residual" in str(item.get("title") or "") or "hash mismatch" in str(item.get("summary") or "") for item in items)
 
 
 def test_reliability_http_routes_accept_json_bodies(monkeypatch):

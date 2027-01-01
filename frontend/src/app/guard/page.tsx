@@ -54,7 +54,7 @@ export default function GuardPage() {
       <header>
         <h1 className="text-3xl font-semibold">Residual guard</h1>
         <p className="mt-2 text-muted-foreground">
-          Incomplete residuals ABSTAIN. A 15-minute report lists defense anomalies and keeps AgentEye honest.
+          Incomplete residuals ABSTAIN. A 15-minute report lists defense anomalies, feeds the improvement queue, and keeps AgentEye honest.
         </p>
       </header>
       <ReliabilityDock />
@@ -67,7 +67,11 @@ export default function GuardPage() {
           Last gate: {status?.latest?.gate || "none yet"}. Window: {report?.window_minutes ?? 15} minutes.
           Abstain events: {report?.abstain ?? 0}.
         </p>
-        {status?.hooks[0]?.plain ? <p className="mt-2 text-sm text-muted-foreground">{status.hooks[0].plain}</p> : null}
+        {status?.hooks[0]?.queued ? (
+          <p className="mt-2 text-sm text-muted-foreground">Latest anomaly was queued for self-improvement review.</p>
+        ) : status?.hooks[0]?.plain ? (
+          <p className="mt-2 text-sm text-muted-foreground">{status.hooks[0].plain}</p>
+        ) : null}
       </section>
     </main>
   );

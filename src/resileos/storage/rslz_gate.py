@@ -109,6 +109,8 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "guard:")
     if src == "dream_tuner":
         return _ns_matches(ns, "dream:")
+    if src == "improve":
+        return _ns_matches(ns, "improve:")
     return False
 
 

@@ -51,6 +51,8 @@ PUBLIC_PATHS = {
     "/openapi.json",
     "/redoc",
     "/favicon.ico",
+    "/api/telemetry/error",
+    "/api/improve/inbound",
 }
 
 _USAGE_READ = {"/api/v1/usage"}
