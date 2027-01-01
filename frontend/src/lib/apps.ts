@@ -6,6 +6,7 @@ export const APPS = [
   { href: "/studio", name: "Studio", blurb: "Pictures, graphs, and panels" },
   { href: "/academy", name: "Academy", blurb: "Four practice trials for a Soul" },
   { href: "/academy/guilds", name: "Guilds", blurb: "Mastery tracks and shared kits" },
+  { href: "/commons", name: "Commons", blurb: "Share short looks and remix a hub" },
   { href: "/characters", name: "Characters", blurb: "Agents, vault keys, and approvals" },
   { href: "/game", name: "Play", blurb: "Walk a small world" },
   { href: "/video", name: "Video", blurb: "Plan a short clip" },

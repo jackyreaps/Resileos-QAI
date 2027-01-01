@@ -49,6 +49,12 @@ BOUNDARY_ALLOW = [
     ("guild", "sector:agent_sdk:commons"),
     ("improve", "improve:"),
     ("improve", "improve:queue"),
+    ("moniker", "social:moniker"),
+    ("moniker", "social:moniker:soul"),
+    ("commons", "social:post"),
+    ("consensus", "social:consensus"),
+    ("hub_dream", "social:hub"),
+    ("legion", "social:legion"),
 ]
 
 BOUNDARY_DENY = [
@@ -75,6 +81,19 @@ BOUNDARY_DENY = [
     ("improve", "world:"),
     ("improve", "visual:"),
     ("solver", "improve:"),
+    ("moniker", "world:"),
+    ("moniker", "social:post"),
+    ("commons", "social:moniker"),
+    ("commons", "soul:skills"),
+    ("consensus", "visual:"),
+    ("consensus", "soul:skills"),
+    ("hub_dream", "visual:"),
+    ("hub_dream", "social:consensus"),
+    ("legion", "sector:"),
+    ("dream_cycle", "social:consensus"),
+    ("dream_cycle", "social:hub"),
+    ("improve", "social:consensus"),
+    ("moniker", "improve:"),
 ]
 
 
