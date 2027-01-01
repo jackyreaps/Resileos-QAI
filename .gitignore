@@ -77,4 +77,10 @@ frontend/.dev.vars
 frontend/.dev.vars.*
 frontend/out/
 frontend/src/app/_api_runtime/
+frontend/.pages-build.lock
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/playwright/.auth/
+frontend/.lighthouseci/
 landing/dist/

@@ -1,0 +1,25 @@
+---
+title: API overview
+description: Browser calls stay on this site. The Python API sits behind it.
+---
+
+The live site is a static app plus Pages Functions. The browser talks to `/api/*` on this origin. Those functions talk to the Python API. The browser never calls the Python host directly.
+
+## Two layers
+
+1. **This site** — `/api/session/*`, `/api/souls`, `/api/chiron/*`, `/api/guilds/*`, `/api/create-checkout-session`, `/api/proof`, `/api/health`.
+2. **Python API** — `https://api.resileosai.fun/api/v1/...` with an `X-API-Key` for programmatic use.
+
+## Auth
+
+- Signed-out Chat uses a daily trial. The proxy proves the client IP. It is not a shared key.
+- Signed-in browsers send the session cookie. The proxy attaches the sealed key.
+- Scripts use `X-API-Key` or `Authorization: Bearer`. Pro API is the plan that unlocks a programmatic key.
+
+Never commit keys. Never paste them into Chat.
+
+## Health
+
+`GET /api/health` on this site returns `{ "ok": true }` when the Pages function is up.
+
+`GET https://api.resileosai.fun/api/v1/ready` is the Python readiness check.

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 
 import { GlassNav } from "@/components/glass-nav";
@@ -17,6 +17,7 @@ import { readUiState } from "@/lib/ui-state";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [aiHint, setAiHint] = useState("");
@@ -26,6 +27,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (pathname?.startsWith("/docs")) return;
         event.preventDefault();
         setOpen((value) => !value);
       }
@@ -40,7 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resileos:cmdk", onPadSearch);
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,6 +143,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 onSelect={() => go("/chat?recall=1")}
               >
                 Search saved facts in Chat
+              </Command.Item>
+              <Command.Item
+                value="Cinema"
+                className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"
+                onSelect={() => go("/studio/cinema")}
+              >
+                Cinema timeline and mix
               </Command.Item>
               {query.trim() ? (
                 <Command.Item
