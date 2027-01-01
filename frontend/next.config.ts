@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import { createMDX } from "fumadocs-mdx/next";
 
 const pagesExport = process.env.PAGES_STATIC_EXPORT === "1";
+const withMDX = createMDX();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -48,7 +50,7 @@ const nextConfig: NextConfig = {
       }),
 };
 
-export default nextConfig;
+export default withMDX(nextConfig);
 
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 initOpenNextCloudflareForDev();

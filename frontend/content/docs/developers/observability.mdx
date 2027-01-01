@@ -1,0 +1,28 @@
+---
+title: Observability
+description: Workers logs and traces, plus Pages Function tailing.
+---
+
+## Workers (OpenNext preview / Worker deploy)
+
+`frontend/wrangler.jsonc` turns on:
+
+- Logs at 100% sampling
+- Traces at 10% sampling
+- Workers Issues for grouped failures
+
+That config applies when the app is deployed as a Worker. OTLP export stays off unless a paid collector is configured outside git.
+
+## Cloudflare Pages (live site)
+
+The live site is a Pages project. Pages Functions support real-time logs:
+
+```bash
+npx wrangler pages deployment tail --project-name resileos
+```
+
+Pages does not persist Workers Logs, Traces, or Issues. Those need a Worker. Dashboard real-time logs still work for Functions.
+
+## Agents
+
+Connect `https://mcp.cloudflare.com/mcp` with Notifications Write and Workers Observability Write if you want issue events. No tokens belong in `.mcp.json`.

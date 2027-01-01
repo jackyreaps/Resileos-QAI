@@ -1,0 +1,16 @@
+---
+title: Agents
+description: AGENTS.md, MCP servers, and local debugging.
+---
+
+Read the repo-root `AGENTS.md` before changing this project.
+
+Project MCP servers live in `.mcp.json`:
+
+- `next-devtools-mcp` for the running Next.js app
+- `@playwright/mcp` for browser checks
+- Cloudflare MCP at `https://mcp.cloudflare.com/mcp`
+
+No secrets are stored in that file. Sign in to Cloudflare from the agent when you need logs.
+
+`CLAUDE.md` points at `AGENTS.md`.

@@ -21,5 +21,11 @@ Signed-out visitors can open `/chat`, `/hubs`, `/studio`, `/kin`, and `/proof` w
 npm run typecheck
 npm run lint
 npm test
+npm run test:unit
 npm run build
+npm run pages:build
+npm run e2e
+npm run lhci
 ```
+
+Public docs are served at `/docs` from the same static export.

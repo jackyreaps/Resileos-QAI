@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 
 import { GlassNav } from "@/components/glass-nav";
@@ -9,11 +9,13 @@ import { APPS } from "@/lib/apps";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (pathname?.startsWith("/docs")) return;
         event.preventDefault();
         setOpen((value) => !value);
       }
@@ -21,7 +23,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [pathname]);
 
   return (
     <div className="flex min-h-full flex-col">

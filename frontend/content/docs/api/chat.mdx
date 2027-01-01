@@ -1,0 +1,40 @@
+---
+title: Chat API
+description: Ask, stream, crawl, and share a proof from the browser.
+---
+
+Chat uses the session proxy. You can try the same shapes from a signed-in script against the Python API with a Pro API key.
+
+## Stream an answer
+
+`POST /api/session/v1/chat/stream`
+
+```json
+{ "message": "Where is the company Alice works at located?" }
+```
+
+The reply is `text/event-stream`. Token events carry pieces of the answer. A final event carries the finished reply.
+
+## Ask without streaming
+
+`POST /api/session/v1/demo/ask`
+
+```json
+{ "message": "What is the capital of France?", "demo": true }
+```
+
+## Check a website
+
+`POST /api/session/v1/demo/crawl`
+
+```json
+{ "url": "https://example.com" }
+```
+
+This reads the page. It does not save it into the sample world.
+
+## Share a proof
+
+`POST /api/session/v1/proof/share`
+
+Then verify the receipt with `POST /api/proof`. Hash lookup is forbidden.
