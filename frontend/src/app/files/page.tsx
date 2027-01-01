@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { GoldenSpiral } from "@/components/visual/GoldenSpiral";
 import { csrfHeaders, loadSession } from "@/lib/session";
 
 type FileRow = { id: string; name: string; kind?: string; size?: number; created_at?: string };
@@ -87,7 +88,10 @@ export default function FilesPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
       <header>
-        <h1 className="text-3xl font-semibold">My files</h1>
+        <div className="flex items-center gap-3">
+          <GoldenSpiral className="h-12 w-12" />
+          <h1 className="font-display text-3xl font-semibold">My files</h1>
+        </div>
         <p className="mt-2 text-muted-foreground">
           Pictures, short videos, PDFs, and notes you uploaded. Only you can see them. Reuse one in Chat or Studio, download it, or delete it.
         </p>

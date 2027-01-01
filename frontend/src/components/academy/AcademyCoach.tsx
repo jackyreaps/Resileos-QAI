@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { QuestChain } from "@/components/progress/QuestChain";
 import { api } from "@/lib/api";
 import { readAcademySession, rememberAcademySession, type TrialsPayload } from "@/lib/chiron";
 import { stateChange } from "@/lib/overlay/bus";
@@ -76,13 +77,7 @@ export function AcademyCoach() {
   }, [room, showGuide, intro, pathname]);
 
   if (!intro && !showGuide) {
-    return (
-      <div className="fixed bottom-3 right-3 z-40">
-        <Button asChild size="sm" variant="outline" data-coach="learn-app">
-          <Link href={`/academy?learn=${encodeURIComponent(pathname)}`}>Learn this app</Link>
-        </Button>
-      </div>
-    );
+    return <QuestChain />;
   }
 
   return (

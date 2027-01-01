@@ -26,7 +26,7 @@ export function TaskPlanApprovalCard({
   const minutes = Math.floor(remaining / 60);
   const seconds = String(remaining % 60).padStart(2, "0");
   return (
-    <article className="rounded-2xl border border-amber-300 bg-card p-4" style={{ zIndex: 10 }}>
+    <article className="rounded-2xl border border-amber-300 bg-gradient-to-br from-card to-amber-50 p-4 shadow-sm" style={{ zIndex: 10 }}>
       <h2 className="text-sm font-medium">Approval needed</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {action} is gated. This approval expires in {minutes}:{seconds}.

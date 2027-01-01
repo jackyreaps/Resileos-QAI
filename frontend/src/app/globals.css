@@ -17,6 +17,8 @@
   --ring: #1a73e8;
   --glass: rgba(255, 255, 255, 0.72);
   --radius: 1rem;
+  --bronze: #d4a359;
+  --cyan: #2dd4bf;
 }
 
 .dark {
@@ -32,6 +34,8 @@
   --accent: #1b283d;
   --ring: #8ab4f8;
   --glass: rgba(12, 14, 20, 0.72);
+  --bronze: #d4a359;
+  --cyan: #2dd4bf;
 }
 
 @theme inline {
@@ -48,6 +52,7 @@
   --color-ring: var(--ring);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains);
+  --font-display: var(--font-instrument);
   --radius-lg: var(--radius);
 }
 
@@ -89,6 +94,171 @@ body {
 @keyframes marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
+}
+
+button,
+a,
+[data-press] {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+button:hover,
+a:hover {
+  transform: translateY(-1px);
+}
+
+button:active,
+a:active {
+  transform: scale(0.98);
+}
+
+html[data-quality="low"] .marquee-track {
+  animation: none;
+}
+
+.aurora-fallback,
+.aurora-live {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.45), transparent 42%),
+    radial-gradient(circle at 80% 10%, rgba(212, 163, 89, 0.35), transparent 40%),
+    #0b1220;
+}
+
+.aurora-live {
+  animation: aurora-shift 12s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-shift {
+  from { filter: hue-rotate(0deg); transform: scale(1); }
+  to { filter: hue-rotate(24deg); transform: scale(1.04); }
+}
+
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+.hero-parallax {
+  animation: hero-rise linear both;
+  animation-timeline: scroll();
+  animation-range: 0 40vh;
+}
+
+@keyframes hero-rise {
+  to { transform: translateY(-24px) scale(1.04); }
+}
+
+.font-display {
+  font-family: var(--font-instrument), ui-serif, Georgia, serif;
+}
+
+.extrude-stage {
+  position: relative;
+  perspective: 1200px;
+}
+
+.extrude-stage .extrude-depth,
+.extrude-stage.is-2d .extrude-depth {
+  display: none;
+}
+
+.extrude-stage.is-3d .extrude-flat {
+  display: none;
+}
+
+.extrude-stage.is-3d .extrude-depth {
+  display: block;
+}
+
+.extrude-stage.is-extruding .extrude-depth,
+.extrude-stage.is-collapsing .extrude-flat {
+  display: block;
+  animation: extrude-in 1.5s ease-in-out both;
+}
+
+.extrude-stage.is-collapsing .extrude-depth {
+  display: block;
+  animation: extrude-out 1.5s ease-in-out both;
+}
+
+@keyframes extrude-in {
+  0% { transform: rotateX(68deg) translateZ(-40px) scale(0.92); filter: saturate(0.7); opacity: 0.4; }
+  55% { transform: rotateX(28deg) translateZ(18px) scale(1.02); }
+  100% { transform: rotateX(12deg) translateZ(0) scale(1); filter: none; opacity: 1; }
+}
+
+@keyframes extrude-out {
+  0% { transform: rotateX(12deg) scale(1); opacity: 1; }
+  100% { transform: rotateX(68deg) scale(0.92); opacity: 0; }
+}
+
+.scene-wipe {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+
+.scene-wipe-speed {
+  background: repeating-linear-gradient(180deg, rgba(15, 23, 42, 0.0), rgba(45, 212, 191, 0.18) 8px, rgba(15, 23, 42, 0.35) 16px);
+  animation: speed-wipe 0.5s ease-out both;
+  backdrop-filter: blur(8px);
+}
+
+.scene-wipe-fog {
+  background: radial-gradient(circle at 50% 50%, transparent, rgba(15, 23, 42, 0.72));
+  animation: fog-wipe 0.7s ease-in-out both;
+}
+
+.scene-wipe-spiral {
+  background: conic-gradient(from 0deg, transparent, rgba(212, 163, 89, 0.45), transparent);
+  animation: spiral-wipe 0.9s ease-in-out both;
+}
+
+@keyframes speed-wipe {
+  from { transform: translateY(-12%); opacity: 0.9; }
+  to { transform: translateY(12%); opacity: 0; }
+}
+
+@keyframes fog-wipe {
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+}
+
+@keyframes spiral-wipe {
+  from { transform: rotate(0deg) scale(1.2); opacity: 0.9; }
+  to { transform: rotate(80deg) scale(1); opacity: 0; }
+}
+
+.hud-bar {
+  transform: skewX(-12deg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.72);
+  color: white;
+  padding: 0.35rem 0.7rem;
+  font-size: 11px;
+  box-shadow: 0 0 16px rgba(45, 212, 191, 0.18);
+}
+
+.right-menu {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 45;
+  height: 100%;
+  width: min(20rem, 86vw);
+  transform: translateX(110%);
+  background: rgba(15, 23, 42, 0.88);
+  color: white;
+  padding: 5.5rem 1rem 1rem;
+  transition: transform 0.28s ease;
+}
+
+.right-menu.is-open {
+  transform: translateX(0);
+}
+
+.tether-diorama {
+  perspective: 900px;
 }
 
 .below-fold {

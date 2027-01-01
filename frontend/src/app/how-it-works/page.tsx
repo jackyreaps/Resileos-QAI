@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { TextReveal } from "@/components/ui/text-reveal";
+import { Accordion } from "@/components/ui/accordion";
+import { MathExplainer } from "@/components/visual/MathExplainer";
 import { capabilitiesByGroup } from "@/lib/capabilities";
 
 export default function HowItWorksPage() {
@@ -8,7 +11,9 @@ export default function HowItWorksPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
       <header className="space-y-3">
         <p className="text-sm font-medium text-primary">How it works</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Souls learn. Worlds open. Checks stay nearby.</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">
+          <TextReveal text="Souls learn. Worlds open. Checks stay nearby." />
+        </h1>
         <p className="text-muted-foreground">
           Resileos is a workspace of characters, rooms, and tools. A Soul can talk, remember, and practice. Studio and
           Play let you make and walk small worlds. Agents can take steps, and risky ones wait for you. Saved facts and
@@ -31,6 +36,13 @@ export default function HowItWorksPage() {
         </section>
       ))}
 
+      <MathExplainer label="A golden spiral, drawn here as a native explainer." />
+      <Accordion
+        items={[
+          { title: "What a Soul is", body: "A character that can talk, remember, and practice." },
+          { title: "What a receipt is", body: "A check you can open when you need to trust an answer." },
+        ]}
+      />
       <section id="titanos" className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-medium">The memory engine</h2>
         <p className="mt-2 text-sm text-muted-foreground">

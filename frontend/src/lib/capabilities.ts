@@ -89,6 +89,14 @@ export const CAPABILITIES: Capability[] = [
     status: "live",
   },
   {
+    id: "codex",
+    title: "Fill the Codex",
+    blurb: "Skills, costumes, worlds, receipts, and rooms unlock as you use them.",
+    href: "/codex",
+    group: "Learn and grow",
+    status: "live",
+  },
+  {
     id: "studio",
     title: "Build in Studio",
     blurb: "Rearrange panels, swap picture styles, share costume packs, and keep layers you want to keep.",

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import { Input } from "@/components/ui/input";
 import { csrfHeaders, loadSession, rememberCsrf } from "@/lib/session";
 
 export default function AccountPage() {
@@ -43,6 +45,11 @@ export default function AccountPage() {
         <h1 className="text-3xl font-semibold">Account</h1>
         <p className="mt-2 text-sm text-muted-foreground">{signedIn ? email : message}</p>
       </header>
+      <label className="flex items-center justify-between gap-3 text-sm">
+        Compact room hints
+        <Toggle checked={false} onCheckedChange={() => undefined} label="Compact room hints" />
+      </label>
+      <Input readOnly value={email || "Signed out"} aria-label="Account email" />
       {signedIn ? (
         <Button type="button" variant="outline" onClick={logout}>
           Sign out

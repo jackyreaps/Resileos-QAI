@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 
+import { HudMeters } from "@/components/dimension/HudMeters";
+import { RightMenu } from "@/components/dimension/RightMenu";
+import { SceneWipe } from "@/components/dimension/SceneWipe";
+import { GamepadHost } from "@/components/input/GamepadHost";
 import { TelemetryListener } from "@/components/improve/telemetry-listener";
+import { SetPieceHost } from "@/components/motion/SetPieceHost";
+import { QualityBoot } from "@/components/quality/QualityBoot";
 import { Shell } from "@/components/shell";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -17,6 +23,12 @@ const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
 });
 
+const instrument = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-instrument",
+});
+
 export const metadata: Metadata = {
   title: "Resileos — Souls, worlds, and work you can check",
   description: "Talk with Souls that learn, train them, build worlds and pictures, and check a receipt when you need to.",
@@ -24,10 +36,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrains.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrains.variable} ${instrument.variable} h-full antialiased`}>
       <body className="min-h-full">
         <ThemeProvider>
           <TelemetryListener />
+          <QualityBoot />
+          <GamepadHost />
+          <SetPieceHost />
+          <SceneWipe />
+          <HudMeters />
+          <RightMenu />
           <Shell>{children}</Shell>
         </ThemeProvider>
       </body>

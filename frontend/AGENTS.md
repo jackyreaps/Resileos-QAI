@@ -1,17 +1,8 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Frontend agent notes
 
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
+- Keep existing routes, Pages Functions, Stripe, auth, and proxy paths.
+- Heavy shaders stay lazy, one active shader per view, with CSS fallbacks on phones and when reduced motion is on.
+- Fumadocs belongs to PR #81. Do not add a second docs system here. `/docs` is a pointer page only.
+- Remotion, Manim, and Blender previews should reuse PR #83 interfaces when that packet is merged. Until then, VideoRoom renders a native timeline.
+- Optional transitions.dev skill: page changes can use the View Transitions helper in `lib/view-transition.ts`. Do not add `.mcp.json` unless the team asks for that MCP server.
+- Whisper setup: `node scripts/setup-whisper.mjs` places same-origin `/wasm/stream.wasm` and `/models/base.en.q5_1.bin` when those files are available.

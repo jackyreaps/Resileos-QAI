@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { MedallionAvatar } from "@/components/souls/MedallionAvatar";
+import { SpotlightCard } from "@/components/ui/spotlight-card";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { listSouls, type SoulRecord } from "@/lib/souls";
 
@@ -30,10 +31,13 @@ export default function SoulsPage() {
       </header>
       <div className="flex gap-6 overflow-x-auto pb-4" data-coach="souls-talk">
         {souls.map((soul) => (
-          <Link key={soul.soul_id} href={`/souls/${soul.soul_id}`} className="flex min-w-28 flex-col items-center gap-2">
-            <MedallionAvatar state="idle" micLevel={0} size={88} label={`Talk to ${soul.name}`} />
-            <span className="text-sm font-medium">{soul.name}</span>
-          </Link>
+          <SpotlightCard key={soul.soul_id} className="min-w-36">
+            <Link href={`/souls/${soul.soul_id}`} className="flex flex-col items-center gap-2">
+              <MedallionAvatar state="idle" micLevel={0} size={88} label={`Talk to ${soul.name}`} />
+              <span className="text-sm font-medium">{soul.name}</span>
+              <span className="text-xs text-primary">Talk</span>
+            </Link>
+          </SpotlightCard>
         ))}
       </div>
     </main>

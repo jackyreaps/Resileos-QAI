@@ -37,10 +37,13 @@ export function MedallionAvatar({
         transform: `scale(${scale})`,
         transition: "transform 100ms linear",
         background: COLORS[state][2],
+        boxShadow: "inset 0 0 18px rgba(255,255,255,0.18), 0 0 0 1px rgba(212,163,89,0.35)",
       }}
     >
       <MeshBackdrop colors={COLORS[state]} speed={state === "thinking" ? 0.8 : 0.22} className="absolute inset-0" />
       <span className="absolute inset-0 rounded-full ring-2 ring-white/20" />
+      {state === "speaking" ? <span className="absolute inset-[-8px] animate-ping rounded-full border border-cyan-300/40" /> : null}
+      {state === "thinking" ? <span className="absolute inset-2 animate-spin rounded-full border border-dashed border-violet-300/50" /> : null}
     </button>
   );
 }

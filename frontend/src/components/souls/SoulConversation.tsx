@@ -154,7 +154,7 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
       ) : null}
       <p className="max-w-md text-center text-xs text-muted-foreground">
         {live ? "This Soul is loaded from the live list." : "Showing a local stand-in because the Soul list is offline."}{" "}
-        {sttHonesty(sttEngine)} {ttsHonesty(ttsEngine)}
+        Voice engine: {sttEngine === "whisper_stream" ? "on-device Whisper" : sttEngine === "web_speech" ? "browser speech" : "typing"}. {sttHonesty(sttEngine)} {ttsHonesty(ttsEngine)}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => setShowType((value) => !value)}>

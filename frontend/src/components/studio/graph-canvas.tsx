@@ -48,7 +48,7 @@ export function GraphCanvas({ triples }: { triples: Array<{ subject?: string; re
       if (!a || !b) continue;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 18, b.x, b.y);
       ctx.stroke();
     }
     for (const node of list) {

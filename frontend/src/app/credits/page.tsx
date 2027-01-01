@@ -1,3 +1,5 @@
+import { NumberTicker } from "@/components/ui/number-ticker";
+
 const CREDITS = [
   { file: "zeus.webp", figure: "Zeus Ammon", reference: "The Met, object 257864, CC0" },
   { file: "apollo.webp", figure: "Apollo", reference: "The Met, object 255057, CC0" },
@@ -30,6 +32,9 @@ export default function CreditsPage() {
       <header className="space-y-3">
         <p className="text-sm font-medium text-primary">Credits</p>
         <h1 className="text-3xl font-semibold">Site art, named honestly.</h1>
+        <p className="text-sm text-muted-foreground">
+          <NumberTicker value={CREDITS.length} /> credited portraits
+        </p>
         <p className="text-muted-foreground">
           Every portrait on this site is an AI-generated composition. Where a public-domain museum photograph was the identity
           reference, that photograph is credited below. The portrait on the page is not the photograph. Light sweeps are site

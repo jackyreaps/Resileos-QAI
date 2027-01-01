@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { AgentEye } from "@/components/characters/AgentEye";
+import { LiquidSurface } from "@/components/visual/LiquidSurface";
 import { subscribeOverlay } from "@/lib/overlay/bus";
 import {
   EMPTY_OVERLAY,
@@ -28,10 +29,10 @@ export function OverlayHost() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]">
-      <div className="pointer-events-auto absolute right-3 top-28 flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 shadow-md">
+      <LiquidSurface className="pointer-events-auto absolute right-3 top-28 flex items-center gap-2 rounded-full border border-border px-3 py-1.5 shadow-md">
         <AgentEye blink={overlay.eye.blink} widen={overlay.eye.widen} red={overlay.eye.red} />
         {overlay.hint ? <span className="max-w-[9rem] truncate text-[11px] text-muted-foreground">{overlay.hint}</span> : null}
-      </div>
+      </LiquidSurface>
       <div className="pointer-events-auto absolute bottom-4 right-3 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-2">
         {overlay.toasts.map((toast) => (
           <button

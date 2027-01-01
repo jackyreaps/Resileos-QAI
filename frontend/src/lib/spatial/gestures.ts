@@ -1,3 +1,5 @@
+import { snapByVelocity } from "@/lib/motion";
+
 export type GestureHandlers = {
   onZoom: (dir: "in" | "out") => void;
   onSwipe: (dir: "left" | "right" | "down") => void;
@@ -15,6 +17,7 @@ export function bindSpatialGestures(target: HTMLElement, handlers: GestureHandle
   let pinchArmed = false;
   let startX = 0;
   let startY = 0;
+  let startT = 0;
   let lastTap = 0;
   let tracking = false;
 
@@ -28,6 +31,7 @@ export function bindSpatialGestures(target: HTMLElement, handlers: GestureHandle
     if (event.touches.length === 1) {
       startX = event.touches[0].clientX;
       startY = event.touches[0].clientY;
+      startT = Date.now();
       tracking = true;
     }
   };
@@ -59,7 +63,8 @@ export function bindSpatialGestures(target: HTMLElement, handlers: GestureHandle
       lastTap = now;
       return;
     }
-    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy)) {
+    const velocity = dx / Math.max(16, Date.now() - startT);
+    if (snapByVelocity(dx, velocity) && Math.abs(dx) > Math.abs(dy)) {
       handlers.onSwipe(dx < 0 ? "left" : "right");
       return;
     }

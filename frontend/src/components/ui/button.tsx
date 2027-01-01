@@ -13,6 +13,7 @@ const buttonVariants = cva(
         secondary: "bg-muted text-foreground hover:bg-accent",
         outline: "border border-border bg-card hover:bg-muted",
         ghost: "hover:bg-muted",
+        glow: "bg-[var(--cyan)] text-slate-950 shadow-[0_0_24px_rgba(45,212,191,0.45)] hover:shadow-[0_0_32px_rgba(212,163,89,0.45)]",
       },
       size: {
         default: "h-10 px-4 py-2",

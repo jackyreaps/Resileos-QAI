@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
+import { CausticPrism } from "@/components/caustic/CausticPrism";
 import { MedallionAvatar } from "@/components/souls/MedallionAvatar";
 import { Button } from "@/components/ui/button";
+import { LiquidMetalBadge } from "@/components/visual/LiquidMetalBadge";
 import { api } from "@/lib/api";
 import { loadCommitment, renderCap } from "@/lib/commitment";
 import { learningToast } from "@/lib/overlay/bus";
@@ -98,8 +100,13 @@ export function VisualRigPanel({ soulId }: { soulId?: string }) {
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4" data-coach="studio-rig">
+    <section className="relative overflow-hidden rounded-2xl border border-border bg-card p-4" data-coach="studio-rig">
+      <CausticPrism className="pointer-events-none absolute inset-0 h-full w-full opacity-30" />
+      <div className="relative">
       <h2 className="text-sm font-medium">Picture style and costumes</h2>
+      <div className="mt-2">
+        <LiquidMetalBadge label={current?.default_tier || "Picture style"} />
+      </div>
       <p className="mt-1 text-xs text-muted-foreground">
         Hot-swap the visual rig. Costume packs share a Styx-safe descriptor: no pixels and no secrets.
       </p>
@@ -171,6 +178,29 @@ export function VisualRigPanel({ soulId }: { soulId?: string }) {
         </Button>
       ) : null}
       {share ? <pre className="mt-3 overflow-auto rounded-xl bg-muted p-2 text-[10px]">{share}</pre> : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            const design = {
+              soul: current?.soul_id,
+              tier: current?.default_tier,
+              costume: current?.equipped_costume,
+            };
+            const blob = new Blob([`# Studio design\n\n\`\`\`json\n${JSON.stringify(design, null, 2)}\n\`\`\`\n`], { type: "text/markdown" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "design.md";
+            link.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          Export design
+        </Button>
+      </div>
       {error ? (
         <p className="mt-2 text-xs text-red-600">
           {error}{" "}
@@ -179,6 +209,7 @@ export function VisualRigPanel({ soulId }: { soulId?: string }) {
           </button>
         </p>
       ) : null}
+      </div>
     </section>
   );
 }

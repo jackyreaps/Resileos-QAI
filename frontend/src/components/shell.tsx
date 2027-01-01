@@ -31,8 +31,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
       }
       if (event.key === "Escape") setOpen(false);
     }
+    function onPadSearch() {
+      setOpen(true);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("resileos:cmdk", onPadSearch);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resileos:cmdk", onPadSearch);
+    };
   }, []);
 
   useEffect(() => {

@@ -2,6 +2,8 @@
 
 import { motion } from "motion/react";
 
+import { GradientAscii } from "@/components/visual/GradientAscii";
+
 const ROLES = [
   { name: "Titanos", blurb: "The exact-memory engine. It answers from stored facts, lists every match, or says it does not know." },
   { name: "Hercules", blurb: "Keeps live telemetry for verified truths and helical cycles. It does not replace Titanos." },
@@ -13,6 +15,7 @@ const ROLES = [
 export default function KinPage() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10">
+      <GradientAscii className="rounded-2xl bg-slate-950 p-3" />
       <header>
         <h1 className="text-3xl font-semibold">Helpers</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">

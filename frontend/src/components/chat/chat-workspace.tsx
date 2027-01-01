@@ -3,8 +3,17 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { AnimatePresence, motion } from "motion/react";
+import NumberFlow from "@number-flow/react";
+
+import { MessageScroller } from "@/components/chat/MessageScroller";
+import { LiveAppWindow } from "@/components/spatial/LiveAppWindow";
 import { TrialBanner } from "@/components/trial-banner";
 import { Button } from "@/components/ui/button";
+import { LiquidSurface } from "@/components/visual/LiquidSurface";
+import { GoldenSpiral } from "@/components/visual/GoldenSpiral";
+import { PulseLottie } from "@/components/visual/PulseLottie";
+import { TetherDiorama } from "@/components/dimension/TetherDiorama";
 import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
 import { csrfHeaders, loadSession } from "@/lib/session";
@@ -449,9 +458,13 @@ export function ChatWorkspace() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] min-h-0">
+    <div className="relative flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col md:flex-row">
+      <div className="flex gap-2 border-b border-border p-2 md:hidden">
+        <Button size="sm" variant="outline" type="button" onClick={() => setLeftOpen((value) => !value)}>Chats</Button>
+        <Button size="sm" variant="outline" type="button" onClick={() => setRightOpen((value) => !value)}>Inspector</Button>
+      </div>
       {leftOpen ? (
-        <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-card md:flex">
+        <aside className={`${leftOpen ? "flex" : "hidden"} w-72 shrink-0 flex-col border-r border-border bg-card max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 md:flex`}>
           <div className="border-b border-border p-4">
             <div className="text-sm font-medium">Your hubs</div>
             <p className="text-xs text-muted-foreground">The sample world stays read-only</p>
@@ -489,7 +502,7 @@ export function ChatWorkspace() {
             </button>
           </div>
         ) : null}
-        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-auto p-3 sm:p-4">
+        <MessageScroller>
           {turns.length === 0 ? (
             <div className="mx-auto max-w-2xl rounded-3xl border border-dashed border-border p-6 text-center sm:p-8">
               <h1 className="text-2xl font-semibold">What do you want to know?</h1>
@@ -498,12 +511,16 @@ export function ChatWorkspace() {
               </p>
             </div>
           ) : null}
+          <AnimatePresence initial={false}>
           {turns.map((turn) => {
             const reply = turn.reply ? replyOf(turn.reply) : null;
             const sources = reply ? sourcesOf(reply) : [];
             return (
-              <article
+              <motion.article
                 key={turn.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
                 className={cn(
                   "max-w-3xl rounded-2xl px-4 py-3",
                   turn.role === "user" ? "ml-auto bg-primary text-primary-foreground" : "border border-border bg-card",
@@ -529,9 +546,11 @@ export function ChatWorkspace() {
                 ) : null}
                 {reply ? <DetailsFold reply={reply} onShare={shareProof} /> : null}
                 {reply && claimsOf(reply).length >= 2 ? <ConflictCard claims={claimsOf(reply)} /> : null}
-              </article>
+              </motion.article>
             );
           })}
+          </AnimatePresence>
+          {busy ? <PulseLottie label={busyLabel} /> : null}
           {toast ? (
             <div className="max-w-3xl rounded-2xl border border-border bg-card p-4 shadow-sm">
               <div className="text-sm font-medium">{toast.pill}</div>
@@ -602,7 +621,7 @@ export function ChatWorkspace() {
           ) : null}
           {savedNote ? <p className="text-sm text-muted-foreground">{savedNote}</p> : null}
           {error ? <TrialBanner message={error} /> : null}
-        </div>
+        </MessageScroller>
 
         <div className="border-t border-border p-3">
           {timeline.length ? (
@@ -610,9 +629,14 @@ export function ChatWorkspace() {
               <summary className="cursor-pointer text-xs text-muted-foreground">Details</summary>
               <div className="mt-2 flex gap-2 overflow-x-auto">
                 {timeline.map((step) => (
-                  <div key={step.checkpoint_hash} className="whitespace-nowrap rounded-lg border border-border px-2 py-1 text-[10px]">
+                  <button
+                    key={step.checkpoint_hash}
+                    type="button"
+                    className="whitespace-nowrap rounded-lg border border-border px-2 py-1 text-[10px]"
+                    onClick={() => setHint(`Checkpoint ${step.summary || "saved snapshot"}. Rewind keeps the sample world read-only.`)}
+                  >
                     {step.summary || "Saved snapshot"}
-                  </div>
+                  </button>
                 ))}
               </div>
             </details>
@@ -629,6 +653,7 @@ export function ChatWorkspace() {
               </button>
             ))}
           </div>
+          <LiquidSurface>
           <form
             className="glass flex items-end gap-2 rounded-2xl border border-border p-2"
             onSubmit={(event) => {
@@ -643,10 +668,11 @@ export function ChatWorkspace() {
               data-coach="chat-ask"
               className="min-h-12 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
             />
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" variant="glow" disabled={busy}>
               {busy ? busyLabel : "Send"}
             </Button>
           </form>
+          </LiquidSurface>
           <input
             ref={fileRef}
             type="file"
@@ -663,7 +689,7 @@ export function ChatWorkspace() {
       </section>
 
       {rightOpen ? (
-        <aside className="hidden w-80 shrink-0 flex-col border-l border-border bg-card lg:flex">
+        <aside className="flex w-80 shrink-0 flex-col border-l border-border bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 lg:flex">
           <div className="flex border-b border-border text-xs">
             {(
               [
@@ -684,13 +710,31 @@ export function ChatWorkspace() {
           </div>
           <div className="flex-1 overflow-auto p-3 text-sm">
             {inspectorTab === "hub" ? (
-              <ul className="space-y-2">
-                {triples.map((row, index) => (
-                  <li key={index} className="rounded-xl bg-muted px-3 py-2 text-xs">
-                    {plainToken(row.subject)} · {row.relation} · {plainToken(row.obj)}
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <GoldenSpiral className="h-8 w-8" />
+                  <NumberFlow value={triples.length} /> saved facts
+                </div>
+                <LiveAppWindow kind="chat" title="Chat" detail="near" />
+                <TetherDiorama
+                  title="Evidence chain"
+                  steps={[
+                    { id: "residual", label: "residual hash" },
+                    { id: "scene", label: "scene graph hash" },
+                    { id: "render", label: "render hash" },
+                  ]}
+                />
+                <ul className="space-y-2">
+                  {triples.map((row, index) => (
+                    <li key={index} className="rounded-xl bg-muted px-3 py-2 text-xs">
+                      <label className="flex items-start gap-2">
+                        <input type="checkbox" defaultChecked />
+                        <span>{plainToken(row.subject)} · {row.relation} · {plainToken(row.obj)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
             {inspectorTab === "artifact" ? (
               <div className="space-y-2">
@@ -753,7 +797,7 @@ function DetailsFold({ reply, onShare }: { reply: ChatReply; onShare: () => void
   const hops = hopsOf(reply);
   const latency = reply.latency_ms ?? reply.assist?.latency_ms;
   return (
-    <details className="mt-3 rounded-xl bg-muted/70 p-3">
+    <details className="mt-3 rounded-xl bg-muted/70 p-3 transition-[height] duration-300">
       <summary className="cursor-pointer text-xs font-medium">Details</summary>
       <div className="mt-2 space-y-2 text-xs">
         {latency != null ? <div>Answered in {latency} ms</div> : null}
@@ -773,6 +817,7 @@ function DetailsFold({ reply, onShare }: { reply: ChatReply; onShare: () => void
 }
 
 function ConflictCard({ claims }: { claims: Claim[] }) {
+  const [picked, setPicked] = useState("");
   return (
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       {claims.slice(0, 2).map((claim, index) => (
@@ -782,9 +827,14 @@ function ConflictCard({ claims }: { claims: Claim[] }) {
             {claim.valid_from || claim.valid_to ? `${claim.valid_from || "…"} → ${claim.valid_to || "…"}` : "No date saved"}
           </div>
           <div className="mt-1">{plainProvenance(claim.provenance) + " · " + (claim.source || "saved fact")}</div>
+          <Button size="sm" variant="outline" className="mt-2" type="button" onClick={() => setPicked(claim.label || plainToken(claim.obj) || `claim-${index}`)}>
+            Keep this one
+          </Button>
         </div>
       ))}
-      <p className="text-xs text-muted-foreground sm:col-span-2">Two saved facts disagree. Chat will not pick a winner.</p>
+      <p className="text-xs text-muted-foreground sm:col-span-2">
+        Two saved facts disagree. Chat will not pick a winner.{picked ? ` You marked “${picked}” to review.` : ""}
+      </p>
     </div>
   );
 }

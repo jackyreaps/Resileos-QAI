@@ -16,7 +16,7 @@ export default function StudioLayout({
   return (
     <div>
       <ChironTrialHudBanner surface="studio" />
-      <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl gap-4 px-4 py-6 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
+      <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl gap-4 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)_280px]">
         <div>{sidebar}</div>
         <div className="space-y-4">
           {children}

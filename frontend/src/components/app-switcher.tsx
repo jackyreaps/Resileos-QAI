@@ -27,7 +27,7 @@ export function AppSwitcher() {
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 grid w-[min(22rem,calc(100vw-2rem))] grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-3 shadow-xl"
+          className="absolute right-0 z-50 mt-2 grid w-[min(22rem,calc(100vw-2rem))] origin-top-right grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-3 shadow-xl animate-in fade-in zoom-in-95"
         >
           {APPS.map((app) => (
             <Link

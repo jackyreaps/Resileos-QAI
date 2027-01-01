@@ -12,7 +12,15 @@ import { MedallionAvatar } from "@/components/souls/MedallionAvatar";
 import { CapabilityMarquee } from "@/components/home/CapabilityMarquee";
 import { LiveProbeSandbox } from "@/components/home/LiveProbeSandbox";
 import { PulseLottie } from "@/components/visual/PulseLottie";
+import { ExtrudeStage } from "@/components/dimension/ExtrudeStage";
+import { TetherDiorama } from "@/components/dimension/TetherDiorama";
+import { LivingHub } from "@/components/world/LivingHub";
 import { SpatialCanvas } from "@/components/spatial/SpatialCanvas";
+import { Aurora } from "@/components/visual/Aurora";
+import { ScrollProvider } from "@/components/visual/ScrollProvider";
+import { ScrollReveal } from "@/components/visual/ScrollReveal";
+import { BentoCard, BentoGrid } from "@/components/ui/bento-grid";
+import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { LazyHeroScene } from "@/components/visual/LazyHeroScene";
 import { LiquidSurface } from "@/components/visual/LiquidSurface";
 import { MeshBackdrop } from "@/components/visual/MeshBackdrop";
@@ -33,6 +41,7 @@ export function HomeShowcase() {
   const router = useRouter();
   const [level, setLevel] = useState(0);
   const groups = capabilitiesByGroup();
+  const featured = groups.flatMap((group) => group.items).slice(0, 6);
 
   useEffect(() => {
     const routes: Record<string, string> = {
@@ -62,9 +71,10 @@ export function HomeShowcase() {
   }, []);
 
   return (
-    <>
-      <section className="relative overflow-hidden">
-        <MeshBackdrop colors={["#1e1b4b", "#312e81", "#0b1220", "#7c3aed"]} speed={0.22} className="absolute inset-0" />
+    <ScrollProvider>
+      <section className="hero-parallax relative overflow-hidden" data-hero-zoom>
+        <Aurora className="absolute inset-0" />
+        <MeshBackdrop colors={["#1e1b4b", "#312e81", "#0b1220", "#7c3aed"]} speed={0.22} className="absolute inset-0 opacity-70" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/35 to-[var(--background)]" />
         <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="space-y-6 text-white">
@@ -72,15 +82,13 @@ export function HomeShowcase() {
               <PulseLottie label="Live workspace" />
               Souls that learn. Worlds you can enter. Work you can check.
             </p>
-            <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">A living workspace, not a search box.</h1>
+            <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-6xl">A living workspace, not a search box.</h1>
             <p className="max-w-xl text-lg text-slate-100/90">
               Talk with a Soul, train it in the Academy, build pictures and worlds, and let agents take careful steps.
               When you need to trust an answer, a receipt is there. That check is a support, not the whole product.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Button asChild>
-                <Link href="/souls">Talk to a Soul</Link>
-              </Button>
+              <ShimmerButton onClick={() => router.push("/souls")}>Talk to a Soul</ShimmerButton>
               <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
                 <Link href="/everything">See everything it can do</Link>
               </Button>
@@ -114,15 +122,27 @@ export function HomeShowcase() {
       </section>
 
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-12">
+        <ScrollReveal>
         <section className="space-y-4">
-          <h2 className="text-2xl font-semibold">Move through the living map</h2>
-          <p className="text-sm text-muted-foreground">Souls, hubs, rooms, and the sample world sit in one space. Drag, zoom, and fly.</p>
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Opening the living map…</p>}>
-            <SpatialCanvas />
-          </Suspense>
+          <h2 className="text-2xl font-semibold">Fly through the living hub</h2>
+          <p className="text-sm text-muted-foreground">Rooms are places in a 3D world. Fly to one, read its live window, then open the full app. Flip back to the classic 2D map at any time.</p>
+          <ExtrudeStage
+            flat={
+              <Suspense fallback={<p className="text-sm text-muted-foreground">Opening the living map…</p>}>
+                <SpatialCanvas />
+              </Suspense>
+            }
+            depth={
+              <Suspense fallback={<p className="text-sm text-muted-foreground">Opening the living hub…</p>}>
+                <LivingHub />
+              </Suspense>
+            }
+          />
         </section>
+        </ScrollReveal>
 
-        <section className="space-y-4">
+        <ScrollReveal>
+        <section className="space-y-4" data-zoom-levels>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-2xl font-semibold">Zoom in until the work is close</h2>
@@ -137,6 +157,7 @@ export function HomeShowcase() {
               <button
                 key={item.label}
                 type="button"
+                data-zoom-level
                 onClick={() => setLevel(index)}
                 className={`rounded-full px-3 py-1.5 text-sm ${level === index ? "bg-primary text-primary-foreground" : "bg-muted"}`}
               >
@@ -152,9 +173,34 @@ export function HomeShowcase() {
             </Button>
           </div>
         </section>
+        </ScrollReveal>
 
         <CapabilityMarquee />
+        <ScrollReveal>
+        <section className="space-y-4">
+          <h2 className="text-2xl font-semibold">What you can do</h2>
+          <BentoGrid>
+            {featured.map((item, index) => (
+              <BentoCard key={item.id} wide={index < 2}>
+                <Link href={item.href}>
+                  <h3 className="font-medium">{item.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">{item.blurb}</p>
+                </Link>
+              </BentoCard>
+            ))}
+          </BentoGrid>
+          <Link href="/everything" className="text-sm text-primary underline">See everything</Link>
+        </section>
+        </ScrollReveal>
         <LiveProbeSandbox />
+        <TetherDiorama
+          title="From a page to saved facts"
+          steps={[
+            { id: "source", label: "Source text" },
+            { id: "facts", label: "Extracted facts" },
+            { id: "save", label: "You choose what to save" },
+          ]}
+        />
 
         <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="rounded-3xl border border-border bg-card p-5">
@@ -176,28 +222,20 @@ export function HomeShowcase() {
           </div>
         </section>
 
-        {groups.map(({ group, items }) => (
-          <section key={group} className="space-y-4">
-            <h2 className="text-2xl font-semibold">{group}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((item) => (
-                <Link key={item.id} href={item.href} className="rounded-2xl border border-border bg-card p-5 hover:border-primary/40">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-medium">{item.title}</h3>
-                    {item.status !== "live" ? (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                        {item.status === "soon" ? "Coming soon" : "Preview"}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 text-sm text-muted-foreground">{item.blurb}</p>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ))}
+        <section className="rounded-3xl border border-border bg-card p-8 text-center">
+          <h2 className="font-display text-2xl font-semibold">Start in a room</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Talk, ask, train, or make. The full list stays on Everything.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            <Button asChild>
+              <Link href="/souls">Talk to a Soul</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/everything">Everything it can do</Link>
+            </Button>
+          </div>
+        </section>
       </main>
       <HomeFooter />
-    </>
+    </ScrollProvider>
   );
 }

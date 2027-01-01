@@ -103,7 +103,11 @@ export function SpatialShell({ children }: { children: React.ReactNode }) {
       <div className="relative z-10 pb-36">
         <ZoomHud />
         <ScaleZoom level={level}>
-          <ParallaxLayer depth={level >= 3 ? 2 : 0}>{children}</ParallaxLayer>
+          <ParallaxLayer depth={0}>
+            <ParallaxLayer depth={1}>
+              <ParallaxLayer depth={2}>{children}</ParallaxLayer>
+            </ParallaxLayer>
+          </ParallaxLayer>
         </ScaleZoom>
         <ToolDock />
       </div>

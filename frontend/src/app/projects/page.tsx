@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LivingHub } from "@/components/world/LivingHub";
 import { SpatialCanvas } from "@/components/spatial/SpatialCanvas";
 import { PROJECTS } from "@/lib/spatial/routes";
 
@@ -13,6 +14,9 @@ export default function ProjectsPage() {
         <h1 className="text-3xl font-semibold">Projects</h1>
         <p className="mt-2 text-muted-foreground">Open a card to go closer. Souls is the talk room. Chat is the fact room.</p>
       </header>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Opening the living hub…</p>}>
+        <LivingHub />
+      </Suspense>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Opening the living map…</p>}>
         <SpatialCanvas />
       </Suspense>

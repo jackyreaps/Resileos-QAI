@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { TetherDiorama } from "@/components/dimension/TetherDiorama";
 import { api } from "@/lib/api";
 
 type VerifyResult = {
@@ -40,6 +41,14 @@ export default function ProofPage() {
         <h1 className="text-3xl font-semibold">Proof Verifier</h1>
         <p className="mt-2 text-muted-foreground">Paste a shared receipt. A changed receipt is reported as tampered. Private hubs cannot be looked up by hash.</p>
       </header>
+      <TetherDiorama
+        title="Receipt evidence"
+        steps={[
+          { id: "claim", label: "The answer" },
+          { id: "sign", label: "The signature" },
+          { id: "check", label: "Verified or tampered" },
+        ]}
+      />
       <textarea
         value={raw}
         onChange={(event) => setRaw(event.target.value)}

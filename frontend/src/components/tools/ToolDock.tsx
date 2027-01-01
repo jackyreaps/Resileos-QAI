@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { LiquidSurface } from "@/components/visual/LiquidSurface";
 import { toolsForPath } from "@/lib/tools/registry";
 import { localSuggestions } from "@/lib/ai";
 import { stateChange } from "@/lib/overlay/bus";
@@ -38,7 +39,7 @@ export function ToolDock() {
 
   return (
     <aside className="pointer-events-none fixed bottom-3 left-3 z-40 max-w-[min(22rem,calc(100vw-1.5rem))]">
-      <div className="pointer-events-auto rounded-2xl border border-border bg-card/95 p-3 shadow-lg">
+      <LiquidSurface className="pointer-events-auto rounded-2xl border border-border p-3 shadow-lg">
         <div className="flex items-center justify-between gap-2">
           <div className="text-xs font-medium">Tools for this room</div>
           <button type="button" className="text-xs text-muted-foreground" onClick={() => setOpen((value) => !value)}>
@@ -66,7 +67,7 @@ export function ToolDock() {
           </ul>
           </>
         ) : null}
-      </div>
+      </LiquidSurface>
     </aside>
   );
 }

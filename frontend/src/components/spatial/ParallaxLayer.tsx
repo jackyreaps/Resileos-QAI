@@ -9,9 +9,12 @@ export function ParallaxLayer({
   children: React.ReactNode;
   className?: string;
 }) {
-  const shift = depth === 0 ? 8 : depth === 1 ? 16 : 24;
+  const shift = depth === 0 ? 20 : depth === 1 ? 40 : 60;
   return (
-    <div className={`layer-${depth} ${className}`} style={{ transform: `translate3d(0,0,0)`, ["--parallax" as string]: `${shift}px` }}>
+    <div
+      className={`layer-${depth} ${className}`}
+      style={{ transform: `translate3d(0, ${shift * 0.08}px, 0)`, ["--parallax" as string]: `${shift}px` }}
+    >
       {children}
     </div>
   );

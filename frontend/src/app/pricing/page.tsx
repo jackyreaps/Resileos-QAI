@@ -3,6 +3,7 @@
 import { useState } from "react";
 import NumberFlow from "@number-flow/react";
 
+import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
 import { csrfHeaders } from "@/lib/session";
 
@@ -63,25 +64,28 @@ export default function PricingPage() {
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-3">
-        {PLANS.map((plan) => (
-          <article key={plan.name} className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="text-lg font-medium">{plan.name}</h2>
-            <div className="mt-3 flex items-end gap-1 text-4xl font-semibold">
-              $<NumberFlow value={plan.price} />
-              <span className="pb-1 text-sm font-normal text-muted-foreground">{plan.period}</span>
-            </div>
-            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-              {plan.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            {plan.checkout ? (
-              <Button className="mt-4" type="button" onClick={() => checkout(plan.checkout)}>
-                Checkout with Stripe
-              </Button>
-            ) : null}
-          </article>
-        ))}
+        {PLANS.map((plan) => {
+          const card = (
+            <article className="rounded-2xl border border-border bg-card p-5">
+              <h2 className="text-lg font-medium">{plan.name}</h2>
+              <div className="mt-3 flex items-end gap-1 text-4xl font-semibold">
+                $<NumberFlow value={plan.price} />
+                <span className="pb-1 text-sm font-normal text-muted-foreground">{plan.period}</span>
+              </div>
+              <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+                {plan.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              {plan.checkout ? (
+                <Button className="mt-4" type="button" onClick={() => checkout(plan.checkout)}>
+                  Checkout with Stripe
+                </Button>
+              ) : null}
+            </article>
+          );
+          return plan.name === "Plus" ? <BorderBeam key={plan.name}>{card}</BorderBeam> : <div key={plan.name}>{card}</div>;
+        })}
       </div>
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-medium">$5 credit pack</h2>

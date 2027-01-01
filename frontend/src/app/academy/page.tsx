@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
+import { Aurora } from "@/components/visual/Aurora";
+import { LiquidMetalBadge } from "@/components/visual/LiquidMetalBadge";
+import { TetherDiorama } from "@/components/dimension/TetherDiorama";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { rememberAcademySession, type TrialsPayload } from "@/lib/chiron";
@@ -123,6 +126,18 @@ export default function AcademyPage() {
         </div>
       </header>
 
+      <div className="relative h-24 overflow-hidden rounded-2xl">
+        <Aurora className="absolute inset-0" />
+      </div>
+      <LiquidMetalBadge label="Academy practice" />
+      <TetherDiorama
+        title="Learn this app"
+        steps={[
+          { id: "room", label: "This room" },
+          { id: "step", label: "The next practice step" },
+          { id: "reward", label: "A saved stamp" },
+        ]}
+      />
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
       <section className="rounded-2xl border border-border bg-card p-5">
@@ -163,7 +178,7 @@ export default function AcademyPage() {
           <AcademyKonvaLayers keepCount={payload?.trials.find((row) => row.trial.trial_id === "trial_02_studio_forge")?.progress.objectives_met.length || 0} />
           <ol className="grid gap-3" data-coach="academy-trials">
             {(payload?.trials || []).map((row) => (
-              <li key={row.trial.trial_id} className="rounded-2xl border border-border bg-card p-4">
+              <li key={row.trial.trial_id} className="rounded-2xl border border-border bg-card p-4 shadow-[0_0_0_1px_rgba(212,163,89,0.15)]">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="text-xs text-muted-foreground">Trial {row.trial.order_index}</div>
