@@ -2,6 +2,7 @@ export const APPS = [
   { href: "/chat", name: "Chat", blurb: "Ask, check, and save facts" },
   { href: "/hubs", name: "Hubs & Templates", blurb: "Browse sample memory" },
   { href: "/studio", name: "Studio", blurb: "Explore graphs and frames" },
+  { href: "/studio/cinema", name: "Cinema", blurb: "Timeline, mix, and preview" },
   { href: "/proof", name: "Proof Verifier", blurb: "Check a shared receipt" },
   { href: "/characters", name: "Characters", blurb: "Souls, credentials, and approvals" },
   { href: "/academy", name: "Chiron Academy", blurb: "Four sandboxed Soul trials" },
@@ -13,6 +14,7 @@ export const APPS = [
   { href: "/tuner", name: "Tuner", blurb: "Dream-cycle suggestions with human approval" },
   { href: "/kin", name: "Kin", blurb: "How the roles fit together" },
   { href: "/how-it-works", name: "How It Works", blurb: "What the engine does and does not do" },
+  { href: "/docs", name: "Docs", blurb: "Plain-language guides and the API" },
   { href: "/pricing", name: "Pricing", blurb: "Plans and credit pack" },
   { href: "/login", name: "Sign In", blurb: "Email, password, or a one-time link" },
 ] as const;

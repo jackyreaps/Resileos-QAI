@@ -10,7 +10,7 @@ from resileos.agents.digest import canonical_json
 from resileos.visual.keyframe_gen import generate as generate_keyframes
 from resileos.visual.overlay_compositor import compose
 from resileos.visual.schematic_solver import solve_layout
-from resileos.visual.truth_renderer import render
+from resileos.visual.truth_renderer import render as truth_paint
 from resileos.world.collision import physics_step
 from resileos.world.diff import apply_diff, diff
 from resileos.world.lighting import bake_lighting
@@ -105,7 +105,7 @@ def layout_solve(payload: Any) -> list[dict[str, Any]]:
 
 
 def truth_render(payload: Any) -> dict[str, Any]:
-    return render(_as_dict(payload))
+    return truth_paint(_as_dict(payload))
 
 
 def overlay_compose(payload: Any) -> dict[str, Any]:
@@ -169,6 +169,64 @@ def world_light(payload: Any) -> dict[str, tuple[float, float, float]]:
         int(data.get("resolution", 32)),
     )
     return baked
+
+
+def math_animate(payload: Any) -> dict[str, Any]:
+    from resileos.visual.manim_renderer import render_proof_animation
+
+    data = _as_dict(payload)
+    out_path = str(data.get("out_path") or "data/files/cinema/proof.mp4")
+    return render_proof_animation(data, out_path)
+
+
+def compose_video(payload: Any) -> dict[str, Any]:
+    from resileos.visual.ffmpeg_composer import compose_final
+
+    data = _as_dict(payload)
+    return compose_final(
+        str(data.get("video") or ""),
+        str(data.get("voiceover") or ""),
+        str(data.get("music") or ""),
+        str(data.get("captions") or ""),
+        str(data.get("out") or "data/files/cinema/compose.mp4"),
+        sfx=str(data.get("sfx") or "") or None,
+    )
+
+
+def detect_cuts(payload: Any) -> dict[str, Any]:
+    import numpy as np
+
+    from resileos.visual.cut_detector import detect_cuts as _detect
+
+    data = _as_dict(payload)
+    audio = np.asarray(data.get("audio") or [], dtype=np.float64)
+    cuts = _detect(audio, sr=int(data.get("sr") or 16000))
+    return {"cuts": cuts, "count": len(cuts)}
+
+
+def find_highlights(payload: Any) -> dict[str, Any]:
+    from resileos.visual.highlight_detector import find_highlights as _find
+
+    data = _as_dict(payload)
+    spans = _find(list(data.get("transcript") or []), list(data.get("engagement") or []))
+    return {"highlights": spans}
+
+
+def remotion_batch(payload: Any) -> dict[str, Any]:
+    from resileos.visual.remotion_batch import generate_batch
+
+    data = _as_dict(payload)
+    return generate_batch(
+        str(data.get("template_id") or "cinema-beat"),
+        list(data.get("variables") or []),
+        str(data.get("out_dir") or "data/files/cinema/remotion"),
+    )
+
+
+def cinema_build(payload: Any) -> dict[str, Any]:
+    from resileos.visual.cinema_pipeline import build_cinema
+
+    return build_cinema(_as_dict(payload))
 
 
 def world_diff(payload: Any) -> dict[str, Any]:

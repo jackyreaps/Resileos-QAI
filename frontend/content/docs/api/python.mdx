@@ -1,0 +1,38 @@
+---
+title: Python API
+description: Programmatic fact memory on api.resileosai.fun.
+---
+
+The hosted API origin is `https://api.resileosai.fun`. Send `X-API-Key` or `Authorization: Bearer` on protected routes.
+
+## Ready
+
+`GET /api/v1/ready` is public.
+
+## Learn a fact
+
+`POST /api/v1/learn`
+
+```json
+{ "subject": "alice", "relation": "works_at", "obj": "acme" }
+```
+
+## Query
+
+`POST /api/v1/query`
+
+```json
+{ "subject": "alice", "relation": "works_at" }
+```
+
+Statuses you will see: `ACCEPTED`, `ABSTAINED`, `CONFLICT`.
+
+## Chat
+
+`POST /api/v1/chat` is the programmatic chat route. Browser Chat uses the session proxy instead.
+
+## More routes
+
+The Python app also exposes learn batch, SPARQL, chain, save, usage, and operator routes. See the repository `docs/customer/onboarding.md` for a five-minute walkthrough.
+
+Pro API is the plan that unlocks a programmatic key. Free and Plus stay in the signed-in browser session.

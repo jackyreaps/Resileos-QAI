@@ -11,6 +11,11 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "e2e/**",
+    "public/mockServiceWorker.js",
     "next-env.d.ts",
   ]),
 ]);
