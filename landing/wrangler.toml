@@ -1,6 +1,9 @@
 name = "resileos"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-10"
+# Pages Functions expose real-time logs (`wrangler pages deployment tail`).
+# Persistent Workers Logs, Traces, and Issues apply to the Worker config in
+# frontend/wrangler.jsonc, not to this Pages project.
 
 [vars]
 RESILEOS_SITE_URL = "https://resileosai.fun"

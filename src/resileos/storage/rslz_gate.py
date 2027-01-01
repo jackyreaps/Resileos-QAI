@@ -101,6 +101,18 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "sector:")
     if src == "world_forge":
         return _ns_matches(ns, "world:")
+    if src == "improve":
+        return _ns_matches(ns, "improve:")
+    if src == "moniker":
+        return _ns_matches(ns, "social:moniker")
+    if src == "commons":
+        return _ns_matches(ns, "social:post")
+    if src == "consensus":
+        return _ns_matches(ns, "social:consensus")
+    if src == "hub_dream":
+        return _ns_matches(ns, "social:hub")
+    if src == "legion":
+        return _ns_matches(ns, "social:legion")
     return False
 
 

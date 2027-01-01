@@ -1,0 +1,28 @@
+---
+title: Testing
+description: Unit tests, browser journeys, and Lighthouse scores.
+---
+
+## Unit and component tests
+
+- `npm test` runs the existing Node BFF tests and the Vitest suite.
+- Vitest covers helpers, login, pricing, and mocked API calls through MSW 2.15.
+- Async Server Components and full navigation stay in Playwright.
+
+## Browser journeys
+
+```bash
+npx playwright install
+npm run e2e
+```
+
+Playwright covers home, Chat search, Studio, Academy trials, Pricing checkout preview, Sign in, and Docs search. CI serves the static Pages export.
+
+## Lighthouse
+
+```bash
+npm run pages:build
+npm run lhci
+```
+
+Day-one thresholds warn and print scores. They do not fail the build on a first-run performance dip. Tighten them after the scores settle.

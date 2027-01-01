@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 
 import { GlassNav } from "@/components/glass-nav";
@@ -10,11 +10,13 @@ import { WORLDS_COMMANDS } from "@/lib/worlds/commands";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (pathname?.startsWith("/docs")) return;
         event.preventDefault();
         setOpen((value) => !value);
       }
@@ -22,7 +24,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [pathname]);
 
   return (
     <div className="flex min-h-full flex-col">
@@ -77,6 +79,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   {command.label}
                 </Command.Item>
               ))}
+              <Command.Item
+                value="Cinema"
+                className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"
+                onSelect={() => {
+                  setOpen(false);
+                  router.push("/studio/cinema");
+                }}
+              >
+                Cinema timeline and mix
+              </Command.Item>
             </Command.List>
           </Command>
         </div>

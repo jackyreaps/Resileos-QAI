@@ -15,6 +15,7 @@ from typing import Any, Mapping, Protocol, runtime_checkable
 
 from resileos.visual.overlay_compositor import compose
 from resileos.visual.residual_render import emit_abstain_event
+from resileos.visual.tooling import gpu_available
 from resileos.visual.truth_renderer import render as truth_render
 from resileos.visual.upscale_policy import validate_upscale
 
@@ -152,6 +153,78 @@ class TruthFallback:
         return header + b"".join(frames)
 
 
+class NeuralPainter:
+    """Layered CPU painter. Richer than TruthFallback, still hash-conditioned.
+
+    Never receives Titanos logic, checkpoint chains, Soul credentials, or
+    Hades lessons. GPU workers stay optional; this backend is the labeled
+    CPU path for 3D and cinema when no worker is configured.
+    """
+
+    width = 256
+    height = 256
+    metered_steps = 0
+
+    def supports(self, tier: str) -> bool:
+        name = str(tier or "")
+        return bool(name)
+
+    def render_frame(self, conditioning: ConditioningMap) -> bytes:
+        if not isinstance(conditioning, ConditioningMap):
+            raise TypeError("conditioning must be a ConditioningMap")
+        _assert_styx_safe(conditioning)
+        digest = conditioning.digest()
+        paint = truth_render(
+            {
+                "abstained": False,
+                "confidence": 1.0,
+                "entities": [conditioning.character_seed or "anchor"],
+                "edges": [],
+            }
+        )
+        compose(
+            [{"id": "neural", "z": 0, "opacity": 1.0, "blend": "normal"}],
+            self.width,
+            self.height,
+        )
+        bg = _color_from_digest(digest, 11)
+        light = _color_from_digest(conditioning.lighting_bake or digest, 12)
+        pose = _color_from_digest(conditioning.pose_skeleton or digest, 13)
+        costume = _color_from_digest(conditioning.costume_patch or digest, 14)
+        accent = (0x38, 0xBD, 0xF8) if paint["nodes"] else (0xF5, 0x9E, 0x0B)
+        pixels = bytearray(self.width * self.height * 3)
+        cx, cy = 128, 150
+        for y in range(self.height):
+            for x in range(self.width):
+                idx = (y * self.width + x) * 3
+                t = y / float(self.height - 1)
+                color = (
+                    int(bg[0] * (1 - t) + light[0] * t),
+                    int(bg[1] * (1 - t) + light[1] * t),
+                    int(bg[2] * (1 - t) + light[2] * t),
+                )
+                dx = x - cx
+                dy = y - cy
+                if dx * dx + (dy + 40) * (dy + 40) < 28 * 28:
+                    color = pose
+                elif abs(dx) < 18 and 90 <= y <= 190:
+                    color = costume
+                elif abs(dx) < 46 and 188 <= y <= 214:
+                    color = accent
+                if x < 6 or y < 6 or x >= 250 or y >= 250:
+                    color = accent
+                pixels[idx : idx + 3] = bytes(color)
+        return _png_rgb(self.width, self.height, bytes(pixels))
+
+    def render_clip(self, frames: list[bytes], duration: float) -> bytes:
+        digest = hashlib.sha3_256()
+        digest.update(b"neural")
+        digest.update(str(float(duration)).encode("utf-8"))
+        for frame in frames:
+            digest.update(frame)
+        return b"RSLZCLIP" + digest.digest() + b"".join(frames)
+
+
 class GpuDiffusion:
     """Pluggable GPU adapter. CPU-only CI never invokes a missing worker."""
 
@@ -195,6 +268,22 @@ def get_backend(
     name = str(tier or "")
     if gpu_available and name in GPU_TIERS and model_path:
         return GpuDiffusion(model_path=model_path, device="cuda")
+    return TruthFallback()
+
+
+def get_painter(
+    tier: str,
+    gpu_ok: bool | None = None,
+    model_path: str | None = None,
+    gpu_worker: Any = None,
+) -> MediaBackend:
+    """Cinema/3D painter. GPU worker when present, otherwise NeuralPainter."""
+    name = str(tier or "")
+    available = gpu_available() if gpu_ok is None else bool(gpu_ok)
+    if available and name in GPU_TIERS and model_path and gpu_worker is not None:
+        return GpuDiffusion(model_path=model_path, device="cuda", gpu_worker=gpu_worker)
+    if name in GPU_TIERS or name == "cinema":
+        return NeuralPainter()
     return TruthFallback()
 
 

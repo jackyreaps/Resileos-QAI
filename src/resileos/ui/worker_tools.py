@@ -182,7 +182,7 @@ def record_merit(
         "obj": f"{member}:{artifact}",
         "attestation": {
             "issuer_guild": guild_id,
-            "issuer_moniker": member,
+            "issuer_moniker": str(member or "").replace("_", "-"),
             "artifact_ref": artifact,
             "verification_evidence": evidence,
             "score": int(score),

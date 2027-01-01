@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { Moon, Search, Sun } from "lucide-react";
 
 import { AppSwitcher } from "@/components/app-switcher";
+import { ReportProblem } from "@/components/improve/report-problem";
 import { Button } from "@/components/ui/button";
 
 export function GlassNav({ onQuickRecall }: { onQuickRecall?: () => void }) {
@@ -27,6 +28,9 @@ export function GlassNav({ onQuickRecall }: { onQuickRecall?: () => void }) {
           </Link>
           <Link href="/pricing" className="text-muted-foreground hover:text-foreground">
             Pricing
+          </Link>
+          <Link href="/docs" className="text-muted-foreground hover:text-foreground">
+            Docs
           </Link>
           <Link href="/login" className="text-muted-foreground hover:text-foreground">
             Sign In
@@ -54,6 +58,7 @@ export function GlassNav({ onQuickRecall }: { onQuickRecall?: () => void }) {
             <Sun className="h-4 w-4 dark:hidden" />
             <Moon className="hidden h-4 w-4 dark:block" />
           </Button>
+          <ReportProblem />
           <AppSwitcher />
         </div>
       </div>
