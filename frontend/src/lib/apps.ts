@@ -6,6 +6,7 @@ export const APPS = [
   { href: "/characters", name: "Characters", blurb: "Souls, credentials, and approvals" },
   { href: "/academy", name: "Chiron Academy", blurb: "Four sandboxed Soul trials" },
   { href: "/academy/guilds", name: "Guilds & Sectors", blurb: "Mastery trials and shared kits" },
+  { href: "/commons", name: "Commons", blurb: "Share short looks and remix a hub" },
   { href: "/crawler", name: "Crawler", blurb: "Read archive scrolls" },
   { href: "/compute", name: "Compute", blurb: "Shard dispatch, settlement, and pause state" },
   { href: "/guard", name: "Guard", blurb: "Residual ABSTAIN and 15-minute anomalies" },

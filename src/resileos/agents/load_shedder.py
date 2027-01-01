@@ -10,11 +10,34 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from resileos.agents.contracts import LOCKED_INVARIANTS, RELIABILITY_PARAMS
+from resileos.agents.contracts import (
+    LOCKED_INVARIANTS,
+    RELIABILITY_PARAMS,
+    SOCIAL_CONSENSUS_PARAMS,
+    SOCIAL_INVARIANTS,
+)
+
+
+def _pause_threshold() -> float:
+    if "pause_invalid_ratio" in RELIABILITY_PARAMS:
+        return float(RELIABILITY_PARAMS["pause_invalid_ratio"])
+    return float(SOCIAL_CONSENSUS_PARAMS["pause_invalid_ratio"])
+
+
+def _pause_window() -> float:
+    if "pause_window_seconds" in RELIABILITY_PARAMS:
+        return float(RELIABILITY_PARAMS["pause_window_seconds"])
+    return float(SOCIAL_CONSENSUS_PARAMS["pause_window_seconds"])
+
+
+def _no_auto_resume() -> bool:
+    if "no_auto_resume" in LOCKED_INVARIANTS:
+        return bool(LOCKED_INVARIANTS["no_auto_resume"])
+    return bool(SOCIAL_INVARIANTS["no_auto_resume"])
 
 
 class LoadShedder:
-    """Deterministic pause of NEW dispatch. Resume stays human."""
+    """Deterministic pause of NEW dispatch. In-flight work is never cancelled."""
 
     def __init__(self) -> None:
         self.reset()
@@ -38,8 +61,8 @@ class LoadShedder:
         stamp = float(time.time() if now is None else now)
         ratio = float(invalid_ratio)
         self._nodes[ident] = {"invalid_ratio": ratio, "observed_at": stamp}
-        threshold = float(RELIABILITY_PARAMS["pause_invalid_ratio"])
-        window = float(RELIABILITY_PARAMS["pause_window_seconds"])
+        threshold = _pause_threshold()
+        window = _pause_window()
         if ratio > threshold:
             self._paused_nodes.add(ident)
         recent = [
@@ -50,7 +73,11 @@ class LoadShedder:
         all_breach = (
             bool(self._nodes)
             and len(recent) == len(self._nodes)
-            and all(float(row["invalid_ratio"]) > threshold for row in self._nodes.values())
+            and all(
+                float(row["invalid_ratio"]) > threshold
+                and stamp - float(row["observed_at"]) <= window
+                for row in self._nodes.values()
+            )
         )
         if all_breach:
             self._global_pause = True
@@ -79,7 +106,7 @@ class LoadShedder:
         node_id: str | None = None,
         quorum: bool = False,
     ) -> dict[str, Any]:
-        if LOCKED_INVARIANTS["no_auto_resume"] and not human:
+        if _no_auto_resume() and not human:
             raise PermissionError("resume always requires a human")
         if self._global_pause and node_id is None:
             if not quorum:
@@ -100,8 +127,8 @@ class LoadShedder:
             "nodes": dict(self._nodes),
             "reports": list(self._reports[-20:]),
             "dispatcher_wired": True,
-            "threshold": float(RELIABILITY_PARAMS["pause_invalid_ratio"]),
-            "window_seconds": int(RELIABILITY_PARAMS["pause_window_seconds"]),
+            "threshold": _pause_threshold(),
+            "window_seconds": int(_pause_window()),
         }
 
 

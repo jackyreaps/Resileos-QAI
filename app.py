@@ -1460,6 +1460,9 @@ def _mount_surfaces() -> None:
     from resileos.api.routes.reliability import register_reliability_routes
 
     register_reliability_routes(app, verify_api_key)
+    from resileos.api.routes.social import register_social_routes
+
+    register_social_routes(app, verify_api_key)
     from resileos.improve.routes import register_improve_routes
     from resileos.improve.signals import install_improve_hooks
 

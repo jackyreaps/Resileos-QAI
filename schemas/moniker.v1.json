@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jackyreaps/guild-system/schemas/moniker.v1.json",
+  "title": "Guild System Per-Hub Moniker v1",
+  "description": "Per-hub Soul moniker and sharing settings. Canonical alias charset lives in resileos.agents.contracts.MONIKER_ALIAS_PATTERN and must stay aligned with this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "moniker_id",
+    "alias",
+    "soul_ref",
+    "hub_id",
+    "share_individual",
+    "share_group",
+    "legion"
+  ],
+  "properties": {
+    "moniker_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,12}$"
+    },
+    "alias": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{2,32}$"
+    },
+    "display_alias": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "soul_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hub_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,64}$"
+    },
+    "share_individual": {
+      "type": "string",
+      "enum": ["anonymous", "alias", "full"]
+    },
+    "share_group": {
+      "type": "string",
+      "enum": ["private", "contribute", "open"]
+    },
+    "legion": {
+      "enum": ["cinema", "code", "world", "open", null]
+    }
+  }
+}
