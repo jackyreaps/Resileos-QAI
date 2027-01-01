@@ -14,6 +14,7 @@ export const PROJECTS = [
   { id: "studio", name: "Studio", blurb: "Pictures and panels", href: "/studio" },
   { id: "academy", name: "Academy", blurb: "Trials and guilds", href: "/academy" },
   { id: "hubs", name: "Hubs", blurb: "Starter memories", href: "/hubs" },
+  { id: "commons", name: "Commons", blurb: "Share and remix looks", href: "/commons" },
   { id: "video", name: "Video", blurb: "Plan a short clip", href: "/video" },
   { id: "game", name: "Play", blurb: "A small world you can walk", href: "/game" },
   { id: "characters", name: "Characters", blurb: "Agents and approvals", href: "/characters" },

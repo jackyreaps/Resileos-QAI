@@ -13,6 +13,7 @@ import { summarizeLines } from "@/lib/ai";
 import { api, sessionUrl } from "@/lib/api";
 import { readAcademySession, type TrialsPayload } from "@/lib/chiron";
 import type { GuildTracksPayload } from "@/lib/guilds";
+import type { CommonsPost, ConsensusPattern } from "@/lib/social";
 import type { HubUpdatesPayload, TemplateRow, Triple } from "@/lib/types";
 
 export type LiveKind =
@@ -135,7 +136,19 @@ export function LiveAppWindow({
         } else if (kind === "video") {
           nextLines = ["Storyboard preview is ready.", "Full clip generation is coming soon."];
         } else if (kind === "social") {
-          nextLines = ["Hub sharing is ready: person and group choices.", "The commons feed is still landing."];
+          const [feed, consensus] = await Promise.all([
+            api<{ posts?: CommonsPost[] }>("/api/social/feed?hub_id=studio").catch(() => null),
+            api<{ patterns?: ConsensusPattern[]; plain_english?: string; agent_eye?: string }>(
+              "/api/social/consensus?hub_id=studio",
+            ).catch(() => null),
+          ]);
+          const posts = feed?.posts || [];
+          const patterns = consensus?.patterns || [];
+          nextLines = [
+            posts.length ? `${posts.length} shared looks in this hub` : "No shared looks yet. Open Commons to post one.",
+            ...posts.slice(0, 3).map((post) => post.caption || post.asset_ref || "Shared look"),
+            consensus?.plain_english || (patterns.length ? `${patterns.length} shared starting points` : "Shared starting points show up after creators agree."),
+          ];
         } else if (kind === "studio" || kind === "game") {
           nextLines = [kind === "studio" ? "Live picture layers" : "Live play world"];
         } else if (kind === "improve") {
@@ -172,7 +185,7 @@ export function LiveAppWindow({
           {kind === "characters" || kind === "souls" ? <AgentEye /> : null}
           <h3 className="text-xs font-medium">{title}</h3>
         </div>
-        <span className="text-[10px] text-slate-300">{kind === "social" ? "soon" : "live"}</span>
+        <span className="text-[10px] text-slate-300">live</span>
       </header>
       {showBody ? (
         <div className="space-y-2 p-3">

@@ -82,11 +82,11 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     id: "social",
-    title: "Shared social learning",
-    blurb: "Per-hub sharing is ready: anonymous, alias, or full, plus private, contribute, or open. The commons feed is still landing.",
-    href: "/hubs",
+    title: "Share and remix in Commons",
+    blurb: "Post a short look, remix someone else’s change, and see where a hub is agreeing. You still choose how your name and the group share.",
+    href: "/commons",
     group: "Learn and grow",
-    status: "preview",
+    status: "live",
   },
   {
     id: "studio",

@@ -59,9 +59,9 @@ export function ShareAxes({ hubId = "anon", soulId = "anon" }: { hubId?: string;
     const frame = window.requestAnimationFrame(() => {
       const local = readLocal(hubId);
       if (local) setMoniker(local);
-      api<{ moniker?: Moniker }>(`/api/social/moniker?hub_id=${encodeURIComponent(hubId)}&soul_id=${encodeURIComponent(soulId)}`)
+      api<{ moniker?: Moniker | null }>(`/api/social/moniker?hub_id=${encodeURIComponent(hubId)}&soul_id=${encodeURIComponent(soulId)}`)
         .then((data) => {
-          const row = data.moniker || (data as unknown as Moniker);
+          const row = data.moniker;
           if (row?.share_individual) {
             setMoniker(row);
             writeLocal(row);
@@ -79,7 +79,7 @@ export function ShareAxes({ hubId = "anon", soulId = "anon" }: { hubId?: string;
     try {
       const saved = await api<{ moniker?: Moniker }>("/api/social/moniker", {
         method: "PUT",
-        body: JSON.stringify(next),
+        body: JSON.stringify({ ...next, alias: next.alias || "creator", display_alias: next.alias || "creator" }),
       });
       if (saved.moniker) setMoniker(saved.moniker);
       learningToast("Sharing saved", "These two choices stay independent.");

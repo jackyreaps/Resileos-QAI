@@ -59,6 +59,11 @@ export default function HubsPage() {
       <header>
         <h1 className="text-3xl font-semibold">Hubs & Templates</h1>
         <p className="mt-2 text-muted-foreground">Browse the read-only sample world and four starter memories. Forking needs a signed-in account.</p>
+        <p className="mt-2 text-sm">
+          <Link href="/commons" className="text-primary underline">Open Commons</Link>
+          {" · "}
+          <Link href="/commons/consensus" className="text-primary underline">See hub agreement</Link>
+        </p>
       </header>
       <ShareAxes hubId="anon" soulId="anon" />
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

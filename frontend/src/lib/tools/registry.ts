@@ -43,6 +43,8 @@ export const APP_TOOLS: AppTool[] = [
   { id: "hubs-browse", app: "hubs", name: "Browse starter hubs", blurb: "Open sample memories.", href: "/hubs", api: "GET /api/session/v1/demo/templates", status: "live" },
   { id: "hubs-fork", app: "hubs", name: "Fork a starter hub", blurb: "Copy a starter memory after sign-in.", href: "/hubs", api: "POST /api/session/v1/demo/templates/{id}/fork", status: "live" },
   { id: "hubs-share", app: "hubs", name: "Set hub sharing", blurb: "Choose how this hub shares a person and a group.", href: "/hubs", api: "PUT /api/social/moniker", status: "live" },
+  { id: "commons-feed", app: "commons", name: "Open Commons", blurb: "See shared looks and remix one.", href: "/commons", api: "GET /api/social/feed", status: "live" },
+  { id: "commons-consensus", app: "commons", name: "See hub agreement", blurb: "Read shared starting points for this hub.", href: "/commons/consensus", api: "GET /api/social/consensus", status: "live" },
   { id: "proof-verify", app: "proof", name: "Check a receipt", blurb: "Verify a shared proof.", href: "/proof", api: "POST /api/proof", status: "live" },
   { id: "files-list", app: "files", name: "Open my files", blurb: "List private uploads.", href: "/files", api: "GET /api/session/v1/files", status: "live" },
   { id: "play-world", app: "game", name: "Play the small world", blurb: "Move and gather stars.", href: "/game", status: "live" },
@@ -50,6 +52,7 @@ export const APP_TOOLS: AppTool[] = [
   { id: "learn-app", app: "all", name: "Learn this app", blurb: "Start the Academy guide for this room.", href: "/academy", shortcut: "L", status: "live" },
   { id: "improve-queue", app: "all", name: "Open improvements", blurb: "See the owner improvement queue.", href: "/improve", api: "GET /api/improve/queue", status: "live" },
   { id: "social-share", app: "all", name: "Hub sharing", blurb: "Choose how a person and a group share on Hubs.", href: "/hubs", status: "live" },
+  { id: "commons-open", app: "all", name: "Open Commons", blurb: "Share a short look or remix one from a hub.", href: "/commons", status: "live" },
 ];
 
 /** Other packets register a tool-dock action here. */
@@ -76,6 +79,7 @@ export function toolsForPath(pathname: string): AppTool[] {
     : path.startsWith("/characters") ? "characters"
     : path.startsWith("/souls") ? "souls"
     : path.startsWith("/hubs") ? "hubs"
+    : path.startsWith("/commons") ? "commons"
     : path.startsWith("/proof") ? "proof"
     : path.startsWith("/files") ? "files"
     : path.startsWith("/game") ? "game"

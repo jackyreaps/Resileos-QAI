@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from resileos.agents.soul_store import SoulStore, set_soul_store
 from resileos.api.routes.agents import reset_agent_runtime
-from resileos.api.routes.social_share import reset_share_store
+from resileos.agents.moniker import default_moniker_registry, set_moniker_registry
 
 
 @pytest.fixture
@@ -18,11 +18,12 @@ def client(monkeypatch):
     store.seed_defaults()
     set_soul_store(store)
     reset_agent_runtime()
-    reset_share_store()
+    set_moniker_registry(None)
+    default_moniker_registry().reset()
     yield TestClient(app_module.app)
     set_soul_store(None)
     reset_agent_runtime()
-    reset_share_store()
+    set_moniker_registry(None)
 
 
 def test_commitment_snapshot_is_not_pay_to_win(client):

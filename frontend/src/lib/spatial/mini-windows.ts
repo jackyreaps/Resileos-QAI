@@ -12,7 +12,7 @@ export type MiniWindowSpec = {
 
 const extras: MiniWindowSpec[] = [];
 
-/** Packet order: Genesis, vault/research, Chiron, guilds, social share, world/cinema, then later main work. */
+/** Packet order: Genesis, vault/research, Chiron, guilds, social Commons, world/cinema, then later main work. */
 export const CORE_WINDOWS: MiniWindowSpec[] = [
   { id: "app:chat", label: "Chat", kind: "chat", href: "/chat", x: -260, y: -40, packet: "genesis" },
   { id: "app:proof", label: "Receipts", kind: "proof", href: "/proof", x: -360, y: 40, packet: "genesis" },
@@ -23,7 +23,7 @@ export const CORE_WINDOWS: MiniWindowSpec[] = [
   { id: "app:academy", label: "Academy", kind: "academy", href: "/academy", x: 280, y: -40, packet: "chiron" },
   { id: "app:crawler", label: "Archive", kind: "crawler", href: "/crawler", x: 300, y: 120, packet: "chiron" },
   { id: "app:guilds", label: "Guilds", kind: "guilds", href: "/academy/guilds", x: 160, y: 180, packet: "guilds" },
-  { id: "app:social", label: "Shared learning", kind: "social", href: "/hubs", x: 360, y: 40, packet: "social" },
+  { id: "app:social", label: "Commons", kind: "social", href: "/commons", x: 360, y: 40, packet: "social" },
   { id: "app:studio", label: "Studio", kind: "studio", href: "/studio", x: 40, y: -160, packet: "world" },
   { id: "app:video", label: "Video", kind: "video", href: "/video", x: 200, y: -180, packet: "world" },
   { id: "app:game", label: "Play", kind: "game", href: "/game", x: 80, y: 40, packet: "world" },
