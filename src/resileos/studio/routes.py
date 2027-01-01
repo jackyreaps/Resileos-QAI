@@ -18,7 +18,7 @@ import os
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from resileos.harness.tools import risk_classify
@@ -124,6 +124,21 @@ class VideoCheckpointBody(BaseModel):
 
 class SceneBody(BaseModel):
     script: str = Field(default="", max_length=8000)
+
+
+class CinemaBody(BaseModel):
+    prompt: str = Field(default="", max_length=2000)
+    voice_text: str = Field(default="", max_length=2000)
+    soul_id: str = Field(default="", max_length=120)
+    character_anchor: str = Field(default="", max_length=120)
+    residual_hash: str = Field(default="resid:studio-cinema", max_length=200)
+    hub_id: str = Field(default="anon", max_length=120)
+    sfx_db: float = -12.0
+    remaining_steps: int | None = None
+    triples: list[Any] | None = None
+    proof: dict[str, Any] | None = None
+    muse: bool = False
+    style: str = "cinema"
 
 
 def _image(data: list[Any]) -> Any:
@@ -388,3 +403,87 @@ def register_studio_routes(
         from resileos.kin.scene_legions import run_scene_workflow
 
         return to_jsonable(run_scene_workflow(body.script))
+
+    @app.get("/studio/cinema", response_class=HTMLResponse)
+    def studio_cinema_page() -> HTMLResponse:
+        from resileos.studio.cinema_page import CINEMA_HTML
+
+        return HTMLResponse(CINEMA_HTML)
+
+    @app.get("/api/v1/studio/cinema", dependencies=deps)
+    def studio_cinema_status() -> dict[str, Any]:
+        from resileos.agents.contracts import STEP_COSTS
+        from resileos.visual.cinema_pipeline import BUILD_STEPS
+        from resileos.visual.sfx_map import SFX_TABLE
+        from resileos.visual.tooling import capabilities
+
+        return {
+            "status": "OK",
+            "steps": list(BUILD_STEPS),
+            "costs": {
+                "render_3d": int(STEP_COSTS["render_3d"]),
+                "cinema_sequence": int(STEP_COSTS["cinema_sequence"]),
+            },
+            "capabilities": capabilities(),
+            "sfx": SFX_TABLE,
+        }
+
+    @app.post("/api/v1/studio/cinema", dependencies=deps)
+    def studio_cinema_build(body: CinemaBody) -> dict[str, Any]:
+        from resileos.visual.cinema_pipeline import build_cinema
+
+        try:
+            return to_jsonable(
+                build_cinema(
+                    {
+                        "prompt": body.prompt,
+                        "voice_text": body.voice_text or body.prompt,
+                        "soul_id": body.soul_id,
+                        "character_anchor": body.character_anchor or body.soul_id or "soul:local",
+                        "residual_hash": body.residual_hash,
+                        "hub_id": body.hub_id,
+                        "sfx_db": body.sfx_db,
+                        "remaining_steps": body.remaining_steps,
+                        "triples": body.triples,
+                        "proof": body.proof,
+                        "muse": body.muse,
+                        "style": body.style,
+                    }
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/v1/studio/cinema/queue", dependencies=deps)
+    def studio_cinema_queue() -> dict[str, Any]:
+        from resileos.visual.cinema_pipeline import queue_snapshot
+
+        return {"jobs": queue_snapshot()}
+
+    @app.get("/api/v1/studio/cinema/frame/{artifact_id}/{scene_id}", dependencies=deps)
+    def studio_cinema_frame(artifact_id: str, scene_id: str) -> FileResponse:
+        from resileos.visual.cinema_pipeline import artifact_file
+
+        path = artifact_file(artifact_id, "frame", scene_id)
+        if path is None:
+            raise HTTPException(404, "frame not found")
+        return FileResponse(path, media_type="image/png")
+
+    @app.get("/api/v1/studio/cinema/mix/{artifact_id}", dependencies=deps)
+    def studio_cinema_mix(artifact_id: str) -> FileResponse:
+        from resileos.visual.cinema_pipeline import artifact_file
+
+        path = artifact_file(artifact_id, "mix")
+        if path is None:
+            raise HTTPException(404, "mix not found")
+        return FileResponse(path, media_type="audio/wav")
+
+    @app.get("/api/v1/studio/cinema/preview/{artifact_id}", dependencies=deps)
+    def studio_cinema_preview(artifact_id: str) -> FileResponse:
+        from resileos.visual.cinema_pipeline import artifact_file
+
+        path = artifact_file(artifact_id, "preview")
+        if path is None:
+            raise HTTPException(404, "preview not found")
+        media = "video/mp4" if path.suffix == ".mp4" else "image/gif"
+        return FileResponse(path, media_type=media)

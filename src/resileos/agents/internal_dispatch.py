@@ -22,6 +22,12 @@ INTERNAL_ACTIONS = frozenset(
         "world_path",
         "world_light",
         "world_diff",
+        "math_animate",
+        "compose_video",
+        "detect_cuts",
+        "find_highlights",
+        "remotion_batch",
+        "cinema_build",
     }
 )
 
@@ -62,4 +68,10 @@ def default_engines() -> dict[str, Callable]:
         "world_path": solvers.world_path,
         "world_light": solvers.world_light,
         "world_diff": solvers.world_diff,
+        "math_animate": solvers.math_animate,
+        "compose_video": solvers.compose_video,
+        "detect_cuts": solvers.detect_cuts,
+        "find_highlights": solvers.find_highlights,
+        "remotion_batch": solvers.remotion_batch,
+        "cinema_build": solvers.cinema_build,
     }
