@@ -81,13 +81,21 @@ export function HomeShowcase() {
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild>
-                <a href="/chat">Open Chat</a>
+                <Link
+                  href="/chat"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    window.location.assign("/chat");
+                  }}
+                >
+                  Open Chat
+                </Link>
               </Button>
               <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
-                <a href="/souls">Talk to a Soul</a>
+                <Link href="/souls">Talk to a Soul</Link>
               </Button>
               <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
-                <a href="/everything">See everything it can do</a>
+                <Link href="/everything">See everything it can do</Link>
               </Button>
             </div>
           </div>
