@@ -66,8 +66,8 @@ export function HomeShowcase() {
   return (
     <>
       <section className="relative overflow-hidden">
-        <MeshBackdrop colors={["#1e1b4b", "#312e81", "#0b1220", "#7c3aed"]} speed={0.22} className="absolute inset-0" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/35 to-[var(--background)]" />
+        <MeshBackdrop colors={["#1e1b4b", "#312e81", "#0b1220", "#7c3aed"]} speed={0.22} className="pointer-events-none absolute inset-0" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-black/35 to-[var(--background)]" />
         <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="space-y-6 text-white">
             <p className="flex items-center gap-2 text-sm font-medium text-sky-200">
@@ -81,13 +81,13 @@ export function HomeShowcase() {
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild>
-                <Link href="/chat">Open Chat</Link>
+                <a href="/chat">Open Chat</a>
               </Button>
               <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
-                <Link href="/souls">Talk to a Soul</Link>
+                <a href="/souls">Talk to a Soul</a>
               </Button>
               <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
-                <Link href="/everything">See everything it can do</Link>
+                <a href="/everything">See everything it can do</a>
               </Button>
             </div>
           </div>

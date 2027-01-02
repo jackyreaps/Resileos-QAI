@@ -11,6 +11,8 @@ test("academy trial flow opens Chat", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Chiron Academy" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Academy Guide" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ask a first question" })).toBeVisible();
-  await page.getByRole("button", { name: "Start this trial" }).click();
-  await expect(page).toHaveURL(/\/chat\/?/);
+  const start = page.getByRole("button", { name: "Start this trial" });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page).toHaveURL(/\/chat\/?/, { timeout: 15000 });
 });

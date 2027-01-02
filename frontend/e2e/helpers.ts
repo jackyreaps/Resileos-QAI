@@ -57,6 +57,10 @@ export async function mockAppApis(page: Page) {
     });
   });
   await page.route("**/api/chiron/**/trials", async (route) => {
+    if (route.request().url().includes("/start")) {
+      await route.fallback();
+      return;
+    }
     await route.fulfill({
       json: {
         soul_id: "soul-academy",

@@ -32,7 +32,7 @@ export function ToolDock() {
   if (!tools.length && !cinema) return null;
 
   return (
-    <aside className="pointer-events-none fixed bottom-3 left-3 z-40 max-w-[min(22rem,calc(100vw-1.5rem))] space-y-2">
+    <aside className="pointer-events-none fixed bottom-16 right-3 z-40 max-w-[min(22rem,calc(100vw-1.5rem))] space-y-2">
       {cinema ? (
         <div className="pointer-events-auto">
           <CinemaToolDock compact />
