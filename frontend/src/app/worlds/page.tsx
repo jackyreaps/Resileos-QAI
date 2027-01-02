@@ -254,6 +254,36 @@ function WorldsLobby() {
                 <Button type="button" variant="ghost" onClick={() => copyShare(world.world_id)}>
                   Share
                 </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={Boolean(busy)}
+                  onClick={() =>
+                    api(`/api/worlds/${encodeURIComponent(world.world_id)}/like`, {
+                      method: "POST",
+                      body: JSON.stringify({ soul_id: soulId }),
+                    })
+                      .then(() => setCopied("Liked"))
+                      .catch((err: Error) => setError(err.message))
+                  }
+                >
+                  Like
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={Boolean(busy)}
+                  onClick={() =>
+                    api(`/api/worlds/${encodeURIComponent(world.world_id)}/showcase`, {
+                      method: "POST",
+                      body: JSON.stringify({ soul_id: soulId, hub_id: "studio" }),
+                    })
+                      .then(() => setCopied("Showcased in Commons"))
+                      .catch((err: Error) => setError(err.message))
+                  }
+                >
+                  Showcase
+                </Button>
               </div>
             </div>
           </article>

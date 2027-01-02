@@ -12,4 +12,6 @@ export const WORLDS_TOOL_DOCK: WorldsDockEntry[] = [
   { id: "worlds.fork", label: "Fork & Remix", href: "/worlds", description: "Clone a public .rslz world" },
   { id: "worlds.publish", label: "Publish Across Styx", href: "/worlds?build=1", description: "Scrub and list a world" },
   { id: "worlds.assist", label: "Assist from a brief", href: "/worlds?build=1", description: "Compile locations and quests" },
+  { id: "worlds.presence", label: "Live presence", href: "/worlds", description: "See who is in the world" },
+  { id: "worlds.csg", label: "Dig, cut, combine", href: "/worlds", description: "Edit geometry as scene-graph ops" },
 ];

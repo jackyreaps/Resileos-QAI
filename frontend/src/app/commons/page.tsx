@@ -37,6 +37,7 @@ export default function CommonsPage() {
   const [alias, setAlias] = useState("Ash");
   const [moniker, setMoniker] = useState<Moniker | null>(null);
   const [posts, setPosts] = useState<CommonsPost[]>([]);
+  const [showcases, setShowcases] = useState<CommonsPost[]>([]);
   const [caption, setCaption] = useState("amber rim");
   const [eye, setEye] = useState<"green" | "yellow" | "red">("green");
   const [error, setError] = useState("");
@@ -47,6 +48,8 @@ export default function CommonsPage() {
   const loadFeed = useCallback(async (hub: string) => {
     const feed = await api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hub)}`);
     setPosts(feed.posts || []);
+    const worlds = await api<{ posts?: CommonsPost[] }>(`/api/worlds/showcases?hub_id=${encodeURIComponent(hub)}`);
+    setShowcases(worlds.posts || []);
     const consensus = await api<{ agent_eye?: "green" | "yellow" | "red" }>(
       `/api/social/consensus?hub_id=${encodeURIComponent(hub)}`,
     );
@@ -90,6 +93,15 @@ export default function CommonsPage() {
       .then((feed) => {
         if (cancelled) return;
         setPosts(feed.posts || []);
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message);
+      });
+    api<{ posts?: CommonsPost[] }>(`/api/worlds/showcases?hub_id=${encodeURIComponent(hubId)}`)
+      .then((feed) => {
+        if (cancelled) return;
+        setShowcases(feed.posts || []);
       })
       .catch((err: Error) => {
         if (cancelled) return;
@@ -304,6 +316,22 @@ export default function CommonsPage() {
             <Link href="/commons/consensus">See shared starting points</Link>
           </Button>
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">World showcases</h2>
+        {showcases.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No worlds showcased yet. Open World Forge and showcase a build.</p>
+        ) : (
+          showcases.map((post) => (
+            <article key={post.post_id} className="rounded-2xl border border-border bg-card p-4">
+              <p className="text-sm">{post.caption || "World showcase"}</p>
+              <Link href={`/worlds/play?id=${encodeURIComponent(post.asset_ref)}`} className="text-xs underline">
+                Visit world
+              </Link>
+            </article>
+          ))
+        )}
       </section>
 
       <section className="space-y-3">

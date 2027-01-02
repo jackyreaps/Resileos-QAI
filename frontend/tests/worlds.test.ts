@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { WORLDS_COMMANDS } from "../src/lib/worlds/commands";
 import { WORLDS_TOOL_DOCK } from "../src/lib/worlds/dock";
+import { WORLDS_HUB_MOUNTS } from "../src/lib/worlds/hub";
 import { GENRE_LABELS, emptyDraft, integrityLabel, integrityPct } from "../src/lib/worlds";
 
 test("world forge genres and integrity labels stay readable", () => {
@@ -28,4 +29,6 @@ test("PR 79 plug-in exports include lobby, builder, and dock actions", () => {
   assert.ok(WORLDS_COMMANDS.some((item) => item.id === "worlds.build"));
   assert.ok(WORLDS_TOOL_DOCK.some((item) => item.id === "worlds.enter"));
   assert.ok(WORLDS_TOOL_DOCK.some((item) => item.id === "worlds.fork"));
+  assert.ok(WORLDS_HUB_MOUNTS.some((item) => item.id === "worlds.presence"));
+  assert.ok(WORLDS_TOOL_DOCK.some((item) => item.id === "worlds.csg"));
 });

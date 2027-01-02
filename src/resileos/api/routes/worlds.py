@@ -7,6 +7,7 @@ from resileos.agents.rslz_exporter import ExportRejected
 from resileos.agents.soul_store import default_soul_store
 from resileos.agents.styx_ferry import StyxError
 from resileos.storage.rslz_gate import BoundaryViolation, ConflictViolation, TaintViolation
+from resileos.worlds.presence import PresenceError
 from resileos.worlds.world_engine import IsolationError, default_world_engine
 from resileos.worlds.world_store import default_world_catalog
 
@@ -22,7 +23,7 @@ def register_world_routes(app: Any, auth_dep: Any) -> None:
     def _http_error(exc: Exception) -> HTTPException:
         if isinstance(exc, KeyError):
             return HTTPException(404, str(exc).strip("'") or "not found")
-        if isinstance(exc, (PermissionError, IsolationError, StyxError, BoundaryViolation, TaintViolation)):
+        if isinstance(exc, (PermissionError, IsolationError, PresenceError, StyxError, BoundaryViolation, TaintViolation)):
             return HTTPException(403, str(exc))
         if isinstance(exc, (ValueError, ConflictViolation, ExportRejected)):
             return HTTPException(400, str(exc))
@@ -39,6 +40,14 @@ def register_world_routes(app: Any, auth_dep: Any) -> None:
     @app.get("/api/worlds/mine", dependencies=deps)
     def list_my_worlds(owner_id: str = Query(default="anon")) -> dict[str, Any]:
         return {"owner_id": owner_id, "worlds": _engine().list_mine(owner_id)}
+
+    @app.get("/api/worlds/runtime", dependencies=deps)
+    def world_runtime_status() -> dict[str, Any]:
+        return {"runtime": _engine().runtime_status(), "photo_backends": _engine().photo_backends()}
+
+    @app.get("/api/worlds/showcases", dependencies=deps)
+    def list_world_showcases(hub_id: str = Query(default="studio")) -> dict[str, Any]:
+        return {"hub_id": hub_id, "posts": _engine().list_showcases(hub_id)}
 
     @app.post("/api/worlds/assist", dependencies=deps)
     def assist_world_draft(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
@@ -170,5 +179,121 @@ def register_world_routes(app: Any, auth_dep: Any) -> None:
             soul_id = soul_id or str(state.get("soul_id") or "")
             soul = store.get(soul_id)
             return _engine().check_and_award_quest_clear(session_id, soul, world_id, trigger_id)
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.get("/api/worlds/{world_id}/presence", dependencies=deps)
+    def world_presence(world_id: str, soul_id: str = Query(default="")) -> dict[str, Any]:
+        return _engine().presence_snapshot(world_id, soul_id)
+
+    @app.post("/api/worlds/{world_id}/presence", dependencies=deps)
+    def world_presence_heartbeat(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().heartbeat_presence(
+                world_id,
+                str(body.get("soul_id") or ""),
+                body.get("cursor") if isinstance(body.get("cursor"), dict) else {},
+                str(body.get("note") or ""),
+            )
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/roles", dependencies=deps)
+    def world_set_role(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().set_world_role(
+                world_id,
+                str(body.get("soul_id") or ""),
+                str(body.get("role") or "visitor"),
+                str(body.get("actor_soul_id") or ""),
+            )
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/sharing", dependencies=deps)
+    def world_update_sharing(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().update_sharing(
+                world_id,
+                str(body.get("soul_id") or ""),
+                share_individual=str(body.get("share_individual") or "alias"),
+                share_group=str(body.get("share_group") or "contribute"),
+                alias=str(body.get("alias") or "visitor"),
+            )
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/csg", dependencies=deps)
+    def world_csg(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().apply_scene_op(world_id, str(body.get("soul_id") or ""), body)
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/import-photo", dependencies=deps)
+    def world_import_photo(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        raw = str(body.get("image_b64") or body.get("image") or "placeholder")
+        try:
+            return _engine().import_photo(
+                world_id,
+                str(body.get("soul_id") or ""),
+                raw.encode("utf-8"),
+                backend_name=str(body.get("backend") or "cpu_placeholder"),
+                hint=str(body.get("hint") or ""),
+            )
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/npc-step", dependencies=deps)
+    def world_npc_step(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().move_npc(world_id, str(body.get("npc_id") or ""), str(body.get("goal_node") or ""))
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/like", dependencies=deps)
+    def world_like(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().like_world(world_id, str(body.get("soul_id") or "anon"))
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/showcase", dependencies=deps)
+    def world_showcase(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().showcase_world(
+                world_id,
+                str(body.get("soul_id") or ""),
+                hub_id=str(body.get("hub_id") or "studio"),
+            )
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/coop/start", dependencies=deps)
+    def world_coop_start(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().start_coop_quest(world_id, str(body.get("trigger_id") or ""), list(body.get("party") or []))
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/api/worlds/{world_id}/coop/contribute", dependencies=deps)
+    def world_coop_contribute(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        body = dict(payload or {})
+        try:
+            return _engine().contribute_coop(
+                world_id,
+                str(body.get("trigger_id") or ""),
+                str(body.get("soul_id") or ""),
+                list(body.get("conclusions") or []),
+            )
         except Exception as exc:
             raise _http_error(exc) from exc

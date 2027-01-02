@@ -9,8 +9,14 @@ from resileos.agents.schemas import LEARNED_STRUCTURAL, AgentSoulManifest, Hades
 from resileos.agents.soul_store import SoulStore, default_soul_store
 from resileos.agents.styx_ferry import StyxError, StyxFerryBoundary
 from resileos.world.hub_session import HubSession
+from resileos.agents.moniker import default_moniker_registry
+from resileos.agents.remix_chain import RemixError, default_remix_chain
 from resileos.worlds.assist import draft_from_brief
 from resileos.worlds.compiler import compile_world_scene
+from resileos.worlds.csg import apply_csg_op
+from resileos.worlds.npc_runtime import runtime_labels, step_npc
+from resileos.worlds.photo3d import import_photo_mesh, list_photo3d_backends
+from resileos.worlds.presence import PresenceError, default_world_presence
 from resileos.worlds.schemas import (
     VerifiableCreatorMetrics,
     WorldGameManifest,
@@ -95,12 +101,19 @@ class WorldForgeEngine:
         self.metering_ledger = metering_ledger
         self._hubs: dict[str, HubSession] = {}
         self._session_rev: dict[str, int] = {}
+        self._scenes: dict[str, dict[str, Any]] = {}
+        self._likes: dict[str, set[str]] = {}
+        self._coop: dict[str, dict[str, Any]] = {}
         self._seeded = False
 
     def reset(self) -> None:
         self.rslz_store.reset()
         self._hubs.clear()
         self._session_rev.clear()
+        self._scenes.clear()
+        self._likes.clear()
+        self._coop.clear()
+        default_world_presence().reset()
         self._seeded = False
 
     def ensure_seeds(self) -> None:
@@ -229,11 +242,29 @@ class WorldForgeEngine:
             isolate_private_user_hub=True,
             block_vault_hydration=True,
         )
-        preview = self.compile_preview(world_bundle)
-        hub = HubSession(hub_id=f"world:{world_id}", tier="SPECIALIST")
+        preview = self._scenes.get(world_id) or self.compile_preview(world_bundle)
+        self._scenes[world_id] = preview
+        hub = self._hubs.get(f"world:{world_id}") or HubSession(hub_id=f"world:{world_id}", tier="SPECIALIST")
         hub.enter(soul_manifest.soul_id)
         self._hubs[session_id] = hub
+        self._hubs[f"world:{world_id}"] = hub
         self._session_rev[session_id] = 0
+        creator_id = str((world_bundle.get("manifest") or {}).get("creator_id") or "")
+        existing_owner = any(
+            actor.get("role") == "owner" for actor in default_world_presence().list_actors(world_id)
+        )
+        role = (
+            "owner"
+            if (not existing_owner) or soul_manifest.soul_id == creator_id or player_id == creator_id
+            else "visitor"
+        )
+        default_world_presence().join(
+            world_id=world_id,
+            soul_id=soul_manifest.soul_id,
+            role=role,
+            alias="visitor",
+            soul_ref=soul_manifest.character_anchor,
+        )
         return {
             "session_id": session_id,
             "world_id": world_id,
@@ -257,7 +288,7 @@ class WorldForgeEngine:
             raise KeyError(session_id)
         world_id = str(meta.get("world_id") or "")
         bundle = self.rslz_store.get_public_world(world_id) or {}
-        preview = self.compile_preview(bundle) if bundle else {}
+        preview = self._scenes.get(world_id) or (self.compile_preview(bundle) if bundle else {})
         soul_name = ""
         try:
             soul_name = self.soul_store.get(str(meta.get("soul_id") or "")).name
@@ -538,6 +569,162 @@ class WorldForgeEngine:
 
     def list_mine(self, owner_id: str) -> list[dict[str, Any]]:
         return self.rslz_store.list_user_worlds(owner_id)
+
+    def presence_snapshot(self, world_id: str, viewer_soul_id: str) -> dict[str, Any]:
+        return default_world_presence().snapshot(world_id, viewer_soul_id)
+
+    def heartbeat_presence(self, world_id: str, soul_id: str, cursor: dict[str, Any] | None, note: str = "") -> dict[str, Any]:
+        point = {"x": float((cursor or {}).get("x") or 0.0), "y": float((cursor or {}).get("y") or 0.0)}
+        return default_world_presence().heartbeat(world_id=world_id, soul_id=soul_id, cursor=point, note=note)
+
+    def set_world_role(self, world_id: str, soul_id: str, role: str, actor_soul_id: str) -> dict[str, Any]:
+        return default_world_presence().set_role(world_id, soul_id, role, actor_soul_id=actor_soul_id)
+
+    def update_sharing(
+        self,
+        world_id: str,
+        soul_id: str,
+        *,
+        share_individual: str,
+        share_group: str,
+        alias: str = "visitor",
+    ) -> dict[str, Any]:
+        actor = default_world_presence().get_actor(world_id, soul_id)
+        role = str((actor or {}).get("role") or "visitor")
+        return default_world_presence().join(
+            world_id=world_id,
+            soul_id=soul_id,
+            role=role,
+            alias=alias,
+            share_individual=share_individual,
+            share_group=share_group,
+        )
+
+    def apply_scene_op(self, world_id: str, soul_id: str, op: dict[str, Any]) -> dict[str, Any]:
+        if not default_world_presence().can_edit(world_id, soul_id):
+            raise PresenceError("this role or sharing setting cannot edit the world")
+        scene = self._scenes.get(world_id)
+        if scene is None:
+            bundle = self.rslz_store.get_public_world(world_id)
+            if not bundle:
+                raise KeyError(world_id)
+            scene = self.compile_preview(bundle)
+        updated = apply_csg_op(scene, op)
+        self._scenes[world_id] = updated
+        default_world_presence().record_activity(world_id, soul_id, "csg", str(op.get("op") or "edit"))
+        return updated
+
+    def photo_backends(self) -> list[dict[str, Any]]:
+        return list_photo3d_backends()
+
+    def import_photo(
+        self,
+        world_id: str,
+        soul_id: str,
+        image_bytes: bytes,
+        *,
+        backend_name: str = "cpu_placeholder",
+        hint: str = "",
+    ) -> dict[str, Any]:
+        if not default_world_presence().can_edit(world_id, soul_id):
+            raise PresenceError("this role or sharing setting cannot import meshes")
+        result = import_photo_mesh(
+            world_id=world_id,
+            image_bytes=image_bytes,
+            backend_name=backend_name,
+            hint=hint,
+        )
+        scene = self._scenes.get(world_id)
+        if scene is not None:
+            live = dict(scene)
+            live_nodes = dict(live.get("nodes") or {})
+            live_nodes[result["node"]["node_id"]] = result["node"]
+            live["nodes"] = live_nodes
+            self._scenes[world_id] = live
+        default_world_presence().record_activity(world_id, soul_id, "import", result["backend"]["label"])
+        return result
+
+    def move_npc(self, world_id: str, npc_id: str, goal_node: str) -> dict[str, Any]:
+        scene = self._scenes.get(world_id)
+        if scene is None:
+            bundle = self.rslz_store.get_public_world(world_id)
+            if not bundle:
+                raise KeyError(world_id)
+            scene = self.compile_preview(bundle)
+            self._scenes[world_id] = scene
+        return step_npc(scene, npc_id=npc_id, goal_node=goal_node)
+
+    def like_world(self, world_id: str, soul_id: str) -> dict[str, Any]:
+        self.ensure_seeds()
+        if self.rslz_store.get_public_world(world_id) is None:
+            raise KeyError(world_id)
+        liked = self._likes.setdefault(world_id, set())
+        liked.add(soul_id)
+        self.rslz_store.record_chain_step(
+            world_id=world_id,
+            soul_id=soul_id,
+            session_id=f"like:{soul_id}",
+            conclusion="like",
+            attestation="LEARNED_STRUCTURAL",
+            checkpoint_hash=self.rslz_store.current_checkpoint_hash(soul_id),
+        )
+        return {"world_id": world_id, "likes": len(liked), "liked": True}
+
+    def showcase_world(self, world_id: str, soul_id: str, hub_id: str = "studio") -> dict[str, Any]:
+        bundle = self.rslz_store.get_public_world(world_id)
+        if not bundle:
+            raise KeyError(world_id)
+        registry = default_moniker_registry()
+        moniker = registry.get(hub_id, soul_id) or registry.get(world_id, soul_id)
+        if moniker is None:
+            moniker = registry.upsert(
+                hub_id=hub_id,
+                soul_id=soul_id,
+                alias="creator",
+                display_alias="creator",
+                soul_ref=f"anchor:{soul_id}",
+                legion="world",
+            )
+        if moniker.share_group == "private":
+            raise PresenceError("private sharing keeps this world off Commons")
+        title = str((bundle.get("manifest") or {}).get("title") or "world")[:24]
+        try:
+            post = default_remix_chain().create_post(
+                hub_id=hub_id,
+                moniker=moniker,
+                asset_type="world",
+                asset_ref=world_id,
+                diff={"kind": "showcase"},
+                caption=title,
+            )
+        except RemixError as exc:
+            raise ValueError(str(exc)) from exc
+        return post
+
+    def list_showcases(self, hub_id: str = "studio") -> list[dict[str, Any]]:
+        return [row for row in default_remix_chain().feed(hub_id, asset_type="world")]
+
+    def start_coop_quest(self, world_id: str, trigger_id: str, party: list[str]) -> dict[str, Any]:
+        members = [str(item) for item in party if str(item).strip()]
+        if len(members) < 2:
+            raise ValueError("co-op quests need at least two party members")
+        key = f"{world_id}:{trigger_id}"
+        self._coop[key] = {"world_id": world_id, "trigger_id": trigger_id, "party": members, "contributed": {}}
+        return dict(self._coop[key])
+
+    def contribute_coop(self, world_id: str, trigger_id: str, soul_id: str, conclusions: list[str]) -> dict[str, Any]:
+        key = f"{world_id}:{trigger_id}"
+        quest = self._coop.get(key)
+        if quest is None:
+            raise KeyError(key)
+        if soul_id not in quest["party"]:
+            raise PresenceError("soul is not in this co-op party")
+        quest["contributed"][soul_id] = [str(item) for item in conclusions]
+        proven = sorted({item for rows in quest["contributed"].values() for item in rows})
+        return {**quest, "party_proven": proven, "ready": len(quest["contributed"]) == len(quest["party"])}
+
+    def runtime_status(self) -> dict[str, str]:
+        return runtime_labels()
 
 
 _ENGINE: WorldForgeEngine | None = None

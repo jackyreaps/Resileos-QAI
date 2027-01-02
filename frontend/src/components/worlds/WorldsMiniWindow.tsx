@@ -52,3 +52,4 @@ export function WorldsMiniWindow() {
 
 export { WORLDS_TOOL_DOCK } from "@/lib/worlds/dock";
 export { WORLDS_COMMANDS } from "@/lib/worlds/commands";
+export { WORLDS_HUB_MOUNTS } from "@/lib/worlds/hub";

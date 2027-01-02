@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 import { WorldPlayCanvas } from "@/components/worlds/WorldPlayCanvas";
+import { WorldPresenceLayer } from "@/components/worlds/WorldPresenceLayer";
+import { WorldRuntimePanel } from "@/components/worlds/WorldRuntimePanel";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { stepDone } from "@/lib/overlay/bus";
@@ -173,6 +175,51 @@ function WorldPlayRoom() {
                 ))}
               </ul>
             </div>
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h2 className="text-sm font-medium">Sharing</h2>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <select
+                  className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  defaultValue="alias"
+                  onChange={(event) =>
+                    api(`/api/worlds/${encodeURIComponent(session.world_id)}/sharing`, {
+                      method: "POST",
+                      body: JSON.stringify({
+                        soul_id: session.soul_id,
+                        share_individual: event.target.value,
+                        share_group: "contribute",
+                        alias: "visitor",
+                      }),
+                    }).catch(() => undefined)
+                  }
+                >
+                  <option value="anonymous">Hide my name</option>
+                  <option value="alias">Show my hub name</option>
+                  <option value="full">Show my full credit</option>
+                </select>
+                <select
+                  className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  defaultValue="contribute"
+                  onChange={(event) =>
+                    api(`/api/worlds/${encodeURIComponent(session.world_id)}/sharing`, {
+                      method: "POST",
+                      body: JSON.stringify({
+                        soul_id: session.soul_id,
+                        share_individual: "alias",
+                        share_group: event.target.value,
+                        alias: "visitor",
+                      }),
+                    }).catch(() => undefined)
+                  }
+                >
+                  <option value="private">Keep my presence private</option>
+                  <option value="contribute">Share presence</option>
+                  <option value="open">Share presence and notes</option>
+                </select>
+              </div>
+            </div>
+            <WorldPresenceLayer worldId={session.world_id} soulId={session.soul_id} />
+            <WorldRuntimePanel worldId={session.world_id} soulId={session.soul_id} biome={session.preview?.genre || "meadow"} />
             <div className="rounded-2xl border border-border bg-card p-4 text-xs text-muted-foreground">
               Evidence {session.preview?.meta?.residual_hash?.slice(0, 8)} → {session.preview?.meta?.scene_graph_hash?.slice(0, 8)} →{" "}
               {session.preview?.meta?.render_hash?.slice(0, 8)}
