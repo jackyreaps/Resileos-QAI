@@ -102,6 +102,7 @@ class WorldForgeEngine:
         self._hubs: dict[str, HubSession] = {}
         self._session_rev: dict[str, int] = {}
         self._scenes: dict[str, dict[str, Any]] = {}
+        self._scene_rev: dict[str, int] = {}
         self._likes: dict[str, set[str]] = {}
         self._coop: dict[str, dict[str, Any]] = {}
         self._seeded = False
@@ -111,6 +112,7 @@ class WorldForgeEngine:
         self._hubs.clear()
         self._session_rev.clear()
         self._scenes.clear()
+        self._scene_rev.clear()
         self._likes.clear()
         self._coop.clear()
         default_world_presence().reset()
@@ -134,6 +136,28 @@ class WorldForgeEngine:
             title=manifest.title,
             genre=manifest.genre,
         )
+
+    def live_scene(self, world_id: str, bundle: dict[str, Any] | None = None) -> dict[str, Any]:
+        cached = self._scenes.get(world_id)
+        if cached is not None:
+            return cached
+        persisted = self.rslz_store.latest_scene(world_id)
+        if persisted is not None:
+            self._scenes[world_id] = persisted
+            self._scene_rev[world_id] = int(persisted.get("revision") or 0)
+            return persisted
+        source = bundle if bundle is not None else (self.rslz_store.get_public_world(world_id) or {})
+        compiled = self.compile_preview(source) if source else {}
+        if compiled:
+            self._scenes[world_id] = compiled
+        return compiled
+
+    def _store_scene(self, world_id: str, scene: dict[str, Any]) -> dict[str, Any]:
+        revision = int(self._scene_rev.get(world_id) or 0) + 1
+        self._scene_rev[world_id] = revision
+        stored = self.rslz_store.save_scene(world_id, scene, revision)
+        self._scenes[world_id] = stored
+        return stored
 
     def publish_world(self, raw_world_bundle: dict[str, Any]) -> dict[str, Any]:
         """Scrub runtime secrets across River Styx before public listing."""
@@ -242,22 +266,25 @@ class WorldForgeEngine:
             isolate_private_user_hub=True,
             block_vault_hydration=True,
         )
-        preview = self._scenes.get(world_id) or self.compile_preview(world_bundle)
-        self._scenes[world_id] = preview
+        preview = self.live_scene(world_id, world_bundle)
         hub = self._hubs.get(f"world:{world_id}") or HubSession(hub_id=f"world:{world_id}", tier="SPECIALIST")
         hub.enter(soul_manifest.soul_id)
         self._hubs[session_id] = hub
         self._hubs[f"world:{world_id}"] = hub
         self._session_rev[session_id] = 0
         creator_id = str((world_bundle.get("manifest") or {}).get("creator_id") or "")
+        existing = default_world_presence().get_actor(world_id, soul_manifest.soul_id)
         existing_owner = any(
             actor.get("role") == "owner" for actor in default_world_presence().list_actors(world_id)
         )
-        role = (
-            "owner"
-            if (not existing_owner) or soul_manifest.soul_id == creator_id or player_id == creator_id
-            else "visitor"
-        )
+        if existing and str(existing.get("role") or "") in {"owner", "builder", "visitor", "npc"}:
+            role = str(existing.get("role"))
+        else:
+            role = (
+                "owner"
+                if (not existing_owner) or soul_manifest.soul_id == creator_id or player_id == creator_id
+                else "visitor"
+            )
         default_world_presence().join(
             world_id=world_id,
             soul_id=soul_manifest.soul_id,
@@ -288,7 +315,7 @@ class WorldForgeEngine:
             raise KeyError(session_id)
         world_id = str(meta.get("world_id") or "")
         bundle = self.rslz_store.get_public_world(world_id) or {}
-        preview = self._scenes.get(world_id) or (self.compile_preview(bundle) if bundle else {})
+        preview = self.live_scene(world_id, bundle) if bundle or world_id in self._scenes else {}
         soul_name = ""
         try:
             soul_name = self.soul_store.get(str(meta.get("soul_id") or "")).name
@@ -512,7 +539,7 @@ class WorldForgeEngine:
             metrics = self.compute_creator_metrics(manifest.world_id, "world_shard")
             preview = bundle.get("preview") or {}
             if not preview:
-                compiled = self.compile_preview(bundle)
+                compiled = self.live_scene(manifest.world_id, bundle)
                 preview = compiled.get("meta") or {}
             cards.append(
                 {
@@ -526,6 +553,7 @@ class WorldForgeEngine:
                     "forked_from_world_id": manifest.forked_from_world_id,
                     "quest_count": len(manifest.quest_triggers),
                     "metrics": metrics.to_dict(),
+                    "likes": len(self._likes.get(manifest.world_id) or []),
                     "preview": preview,
                     "share_path": f"/worlds/play?id={manifest.world_id}",
                 }
@@ -545,7 +573,7 @@ class WorldForgeEngine:
         bundle = self.rslz_store.get_public_world(world_id)
         if not bundle:
             raise KeyError(world_id)
-        preview = self.compile_preview(bundle)
+        preview = self.live_scene(world_id, bundle)
         metrics = self.compute_creator_metrics(world_id, "world_shard")
         return {
             "bundle": bundle,
@@ -589,30 +617,25 @@ class WorldForgeEngine:
         share_group: str,
         alias: str = "visitor",
     ) -> dict[str, Any]:
-        actor = default_world_presence().get_actor(world_id, soul_id)
-        role = str((actor or {}).get("role") or "visitor")
-        return default_world_presence().join(
-            world_id=world_id,
-            soul_id=soul_id,
-            role=role,
-            alias=alias,
+        return default_world_presence().set_sharing(
+            world_id,
+            soul_id,
             share_individual=share_individual,
             share_group=share_group,
+            alias=alias,
         )
 
     def apply_scene_op(self, world_id: str, soul_id: str, op: dict[str, Any]) -> dict[str, Any]:
         if not default_world_presence().can_edit(world_id, soul_id):
             raise PresenceError("this role or sharing setting cannot edit the world")
-        scene = self._scenes.get(world_id)
-        if scene is None:
-            bundle = self.rslz_store.get_public_world(world_id)
-            if not bundle:
-                raise KeyError(world_id)
-            scene = self.compile_preview(bundle)
+        bundle = self.rslz_store.get_public_world(world_id)
+        if not bundle and world_id not in self._scenes:
+            raise KeyError(world_id)
+        scene = self.live_scene(world_id, bundle)
         updated = apply_csg_op(scene, op)
-        self._scenes[world_id] = updated
+        stored = self._store_scene(world_id, updated)
         default_world_presence().record_activity(world_id, soul_id, "csg", str(op.get("op") or "edit"))
-        return updated
+        return stored
 
     def photo_backends(self) -> list[dict[str, Any]]:
         return list_photo3d_backends()
@@ -634,24 +657,22 @@ class WorldForgeEngine:
             backend_name=backend_name,
             hint=hint,
         )
-        scene = self._scenes.get(world_id)
-        if scene is not None:
+        scene = self.live_scene(world_id)
+        if scene:
             live = dict(scene)
             live_nodes = dict(live.get("nodes") or {})
             live_nodes[result["node"]["node_id"]] = result["node"]
             live["nodes"] = live_nodes
-            self._scenes[world_id] = live
+            stored = self._store_scene(world_id, live)
+            result["preview"] = stored
         default_world_presence().record_activity(world_id, soul_id, "import", result["backend"]["label"])
         return result
 
     def move_npc(self, world_id: str, npc_id: str, goal_node: str) -> dict[str, Any]:
-        scene = self._scenes.get(world_id)
-        if scene is None:
-            bundle = self.rslz_store.get_public_world(world_id)
-            if not bundle:
-                raise KeyError(world_id)
-            scene = self.compile_preview(bundle)
-            self._scenes[world_id] = scene
+        bundle = self.rslz_store.get_public_world(world_id)
+        if not bundle and world_id not in self._scenes:
+            raise KeyError(world_id)
+        scene = self.live_scene(world_id, bundle)
         return step_npc(scene, npc_id=npc_id, goal_node=goal_node)
 
     def like_world(self, world_id: str, soul_id: str) -> dict[str, Any]:
@@ -688,6 +709,9 @@ class WorldForgeEngine:
         if moniker.share_group == "private":
             raise PresenceError("private sharing keeps this world off Commons")
         title = str((bundle.get("manifest") or {}).get("title") or "world")[:24]
+        for row in self.list_showcases(hub_id):
+            if str(row.get("asset_ref") or "") == world_id:
+                return row
         try:
             post = default_remix_chain().create_post(
                 hub_id=hub_id,
@@ -702,7 +726,12 @@ class WorldForgeEngine:
         return post
 
     def list_showcases(self, hub_id: str = "studio") -> list[dict[str, Any]]:
-        return [row for row in default_remix_chain().feed(hub_id, asset_type="world")]
+        latest: dict[str, dict[str, Any]] = {}
+        for row in default_remix_chain().feed(hub_id, asset_type="world"):
+            key = str(row.get("asset_ref") or row.get("post_id") or "")
+            if key:
+                latest[key] = row
+        return list(latest.values())
 
     def start_coop_quest(self, world_id: str, trigger_id: str, party: list[str]) -> dict[str, Any]:
         members = [str(item) for item in party if str(item).strip()]
@@ -722,6 +751,12 @@ class WorldForgeEngine:
         quest["contributed"][soul_id] = [str(item) for item in conclusions]
         proven = sorted({item for rows in quest["contributed"].values() for item in rows})
         return {**quest, "party_proven": proven, "ready": len(quest["contributed"]) == len(quest["party"])}
+
+    def coop_state(self, world_id: str, trigger_id: str) -> dict[str, Any]:
+        quest = self._coop.get(f"{world_id}:{trigger_id}")
+        if quest is None:
+            raise KeyError(f"{world_id}:{trigger_id}")
+        return dict(quest)
 
     def runtime_status(self) -> dict[str, str]:
         return runtime_labels()

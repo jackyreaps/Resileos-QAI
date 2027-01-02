@@ -53,6 +53,7 @@ def test_presence_respects_private_and_anonymous(forge):
     assert first.soul_id not in ids
     seen_by_first = engine.presence_snapshot(world_id, first.soul_id)
     assert any(row.get("appearance", {}).get("as") == "anon" or row.get("share_individual") == "anonymous" for row in seen_by_first["actors"])
+    assert any(row.get("soul_id") == first.soul_id for row in seen_by_first["actors"])
 
 
 def test_builder_role_required_for_csg(forge):
@@ -124,8 +125,10 @@ def test_like_showcase_and_coop(forge):
     liked = engine.like_world(world_id, first.soul_id)
     assert liked["likes"] == 1
     post = engine.showcase_world(world_id, first.soul_id, hub_id="studio")
+    again = engine.showcase_world(world_id, first.soul_id, hub_id="studio")
     assert post["asset_type"] == "world"
-    assert engine.list_showcases("studio")
+    assert again["post_id"] == post["post_id"]
+    assert len(engine.list_showcases("studio")) == 1
     started = engine.start_coop_quest(world_id, "quest:demo", [first.soul_id, second.soul_id])
     assert started["party"]
     mid = engine.contribute_coop(world_id, "quest:demo", first.soul_id, ["clue"])
@@ -134,3 +137,55 @@ def test_like_showcase_and_coop(forge):
     assert done["ready"] is True
     moved = engine.move_npc(world_id, next(iter(engine._scenes.get(world_id, {}).get("nodes") or {"x": {}})), next(iter(engine._scenes.get(world_id, {}).get("nodes") or {"x": {}})))
     assert "runtime" in moved
+
+
+def test_reenter_keeps_owner_role_and_sharing_axes(forge):
+    engine: WorldForgeEngine = forge["engine"]
+    souls: SoulStore = forge["souls"]
+    first, _second = _souls(souls)
+    world_id = engine.rslz_store.list_public_worlds()[0]["manifest"]["world_id"]
+    engine.enter_world_session(first.soul_id, first, world_id)
+    engine.update_sharing(world_id, first.soul_id, share_individual="anonymous", share_group="open", alias="ash")
+    engine.heartbeat_presence(world_id, first.soul_id, {"x": 80, "y": 90})
+    again = engine.enter_world_session(first.soul_id, first, world_id)
+    joins = [row for row in engine.presence_snapshot(world_id, first.soul_id)["activity"] if row.get("kind") == "join"]
+    assert len(joins) == 1
+    kept = default_world_presence().get_actor(world_id, first.soul_id)
+    assert kept is not None
+    assert float((kept.get("cursor") or {}).get("x") or 0) == 80
+    actor = engine.presence_snapshot(world_id, first.soul_id)["actors"]
+    mine = next(row for row in actor if row.get("soul_id") == first.soul_id or row.get("share_individual") == "anonymous")
+    assert mine["role"] == "owner"
+    assert mine["share_individual"] == "anonymous"
+    assert mine["share_group"] == "open"
+    assert again["preview"]["meta"]["scene_graph_hash"]
+
+
+def test_csg_persists_live_scene_through_gate(forge):
+    engine: WorldForgeEngine = forge["engine"]
+    souls: SoulStore = forge["souls"]
+    first, _second = _souls(souls)
+    world_id = engine.rslz_store.list_public_worlds()[0]["manifest"]["world_id"]
+    engine.enter_world_session(first.soul_id, first, world_id)
+    target = next(iter(engine._scenes[world_id]["nodes"]))
+    before = engine._scenes[world_id]["meta"]["scene_graph_hash"]
+    updated = engine.apply_scene_op(world_id, first.soul_id, {"op": "dig", "target": target})
+    stored = engine.rslz_store.latest_scene(world_id)
+    assert stored is not None
+    assert stored["meta"]["scene_graph_hash"] == updated["meta"]["scene_graph_hash"]
+    assert stored["meta"]["scene_graph_hash"] != before
+    detail = engine.world_detail(world_id)
+    assert detail["preview"]["meta"]["render_hash"] == updated["meta"]["render_hash"]
+
+
+def test_presence_heartbeat_skips_unchanged_cursor(forge):
+    engine: WorldForgeEngine = forge["engine"]
+    souls: SoulStore = forge["souls"]
+    first, _second = _souls(souls)
+    world_id = engine.rslz_store.list_public_worlds()[0]["manifest"]["world_id"]
+    engine.enter_world_session(first.soul_id, first, world_id)
+    first_beat = engine.heartbeat_presence(world_id, first.soul_id, {"x": 12, "y": 18})
+    second_beat = engine.heartbeat_presence(world_id, first.soul_id, {"x": 12.1, "y": 18.1})
+    moved = engine.heartbeat_presence(world_id, first.soul_id, {"x": 40, "y": 50})
+    assert first_beat["revision"] == second_beat["revision"]
+    assert moved["revision"] == first_beat["revision"] + 1

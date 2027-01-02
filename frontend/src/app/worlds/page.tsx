@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { WorldBuilderModal } from "@/components/worlds/WorldBuilderModal";
 import { WorldCover } from "@/components/worlds/WorldCover";
+import { WorldsMiniWindow } from "@/components/worlds/WorldsMiniWindow";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { stateChange } from "@/lib/overlay/bus";
@@ -203,6 +204,8 @@ function WorldsLobby() {
         </label>
       </section>
 
+      <WorldsMiniWindow />
+
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {copied ? <p className="text-sm text-muted-foreground">{copied}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading worlds…</p> : null}
@@ -242,7 +245,7 @@ function WorldsLobby() {
               <p className="text-sm text-muted-foreground">{world.summary}</p>
               <p className="text-xs text-muted-foreground">
                 by {world.creator_handle} · {world.metrics.verified_quest_clears} verified clears ·{" "}
-                {world.metrics.fork_remix_count} remixes · {world.quest_count} quests
+                {world.metrics.fork_remix_count} remixes · {world.likes || 0} likes · {world.quest_count} quests
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" disabled={Boolean(busy)} onClick={() => enterWorld(world.world_id)}>
@@ -258,31 +261,38 @@ function WorldsLobby() {
                   type="button"
                   variant="ghost"
                   disabled={Boolean(busy)}
-                  onClick={() =>
+                  onClick={() => {
+                    setBusy(`like-${world.world_id}`);
                     api(`/api/worlds/${encodeURIComponent(world.world_id)}/like`, {
                       method: "POST",
                       body: JSON.stringify({ soul_id: soulId }),
                     })
-                      .then(() => setCopied("Liked"))
+                      .then(() => {
+                        setCopied("Liked");
+                        setReloadTick((value) => value + 1);
+                      })
                       .catch((err: Error) => setError(err.message))
-                  }
+                      .finally(() => setBusy(""));
+                  }}
                 >
-                  Like
+                  {busy === `like-${world.world_id}` ? "Liking…" : "Like"}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={Boolean(busy)}
-                  onClick={() =>
-                    api(`/api/worlds/${encodeURIComponent(world.world_id)}/showcase`, {
+                  onClick={() => {
+                    setBusy(`showcase-${world.world_id}`);
+                    api<{ post_id?: string }>(`/api/worlds/${encodeURIComponent(world.world_id)}/showcase`, {
                       method: "POST",
                       body: JSON.stringify({ soul_id: soulId, hub_id: "studio" }),
                     })
                       .then(() => setCopied("Showcased in Commons"))
                       .catch((err: Error) => setError(err.message))
-                  }
+                      .finally(() => setBusy(""));
+                  }}
                 >
-                  Showcase
+                  {busy === `showcase-${world.world_id}` ? "Showcasing…" : "Showcase"}
                 </Button>
               </div>
             </div>

@@ -42,6 +42,7 @@ export type WorldCard = {
   forked_from_world_id?: string | null;
   quest_count: number;
   metrics: WorldMetrics;
+  likes?: number;
   preview?: {
     residual_hash?: string;
     scene_graph_hash?: string;

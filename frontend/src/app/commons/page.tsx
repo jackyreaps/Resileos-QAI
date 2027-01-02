@@ -45,16 +45,28 @@ export default function CommonsPage() {
 
   const current = useMemo(() => souls.find((row) => row.soul_id === soulId) || souls[0], [souls, soulId]);
 
-  const loadFeed = useCallback(async (hub: string) => {
-    const feed = await api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hub)}`);
-    setPosts(feed.posts || []);
-    const worlds = await api<{ posts?: CommonsPost[] }>(`/api/worlds/showcases?hub_id=${encodeURIComponent(hub)}`);
-    setShowcases(worlds.posts || []);
-    const consensus = await api<{ agent_eye?: "green" | "yellow" | "red" }>(
-      `/api/social/consensus?hub_id=${encodeURIComponent(hub)}`,
-    );
-    setEye(consensus.agent_eye || "green");
+  const fetchFeed = useCallback(async (hub: string) => {
+    const [feed, worlds, consensus] = await Promise.all([
+      api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hub)}`),
+      api<{ posts?: CommonsPost[] }>(`/api/worlds/showcases?hub_id=${encodeURIComponent(hub)}`),
+      api<{ agent_eye?: "green" | "yellow" | "red" }>(`/api/social/consensus?hub_id=${encodeURIComponent(hub)}`),
+    ]);
+    return {
+      posts: feed.posts || [],
+      showcases: worlds.posts || [],
+      eye: consensus.agent_eye || "green",
+    };
   }, []);
+
+  const loadFeed = useCallback(
+    async (hub: string) => {
+      const next = await fetchFeed(hub);
+      setPosts(next.posts);
+      setShowcases(next.showcases);
+      setEye(next.eye);
+    },
+    [fetchFeed],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -89,28 +101,12 @@ export default function CommonsPage() {
         if (cancelled) return;
         setError(err.message);
       });
-    api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hubId)}`)
-      .then((feed) => {
+    fetchFeed(hubId)
+      .then((next) => {
         if (cancelled) return;
-        setPosts(feed.posts || []);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setError(err.message);
-      });
-    api<{ posts?: CommonsPost[] }>(`/api/worlds/showcases?hub_id=${encodeURIComponent(hubId)}`)
-      .then((feed) => {
-        if (cancelled) return;
-        setShowcases(feed.posts || []);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setError(err.message);
-      });
-    api<{ agent_eye?: "green" | "yellow" | "red" }>(`/api/social/consensus?hub_id=${encodeURIComponent(hubId)}`)
-      .then((consensus) => {
-        if (cancelled) return;
-        setEye(consensus.agent_eye || "green");
+        setPosts(next.posts);
+        setShowcases(next.showcases);
+        setEye(next.eye);
       })
       .catch((err: Error) => {
         if (cancelled) return;
@@ -119,7 +115,7 @@ export default function CommonsPage() {
     return () => {
       cancelled = true;
     };
-  }, [hubId, soulId]);
+  }, [fetchFeed, hubId, soulId]);
 
   async function saveMoniker(patch: Partial<Moniker> = {}) {
     if (!soulId) return;

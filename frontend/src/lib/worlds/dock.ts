@@ -14,4 +14,5 @@ export const WORLDS_TOOL_DOCK: WorldsDockEntry[] = [
   { id: "worlds.assist", label: "Assist from a brief", href: "/worlds?build=1", description: "Compile locations and quests" },
   { id: "worlds.presence", label: "Live presence", href: "/worlds", description: "See who is in the world" },
   { id: "worlds.csg", label: "Dig, cut, combine", href: "/worlds", description: "Edit geometry as scene-graph ops" },
+  { id: "worlds.coop", label: "Co-op quest", href: "/worlds", description: "Start a party quest in a live world" },
 ];

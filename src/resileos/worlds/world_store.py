@@ -28,6 +28,10 @@ def session_hub(session_id: str) -> str:
     return f"world:session:{str(session_id).strip()}"
 
 
+def scene_hub(world_id: str) -> str:
+    return f"world:scene:{str(world_id).strip()}"
+
+
 def telemetry_hub(target_id: str) -> str:
     return f"world:telemetry:{str(target_id).strip()}"
 
@@ -161,6 +165,31 @@ class WorldCatalog:
         self._put(session_hub(session_id), f"meta:r{int(revision)}", meta)
         # Keep a readable latest pointer under a unique revision key; readers scan.
         return meta
+
+    def save_scene(self, world_id: str, scene: dict[str, Any], revision: int) -> dict[str, Any]:
+        payload = copy.deepcopy(scene)
+        payload["revision"] = int(revision)
+        self._put(scene_hub(world_id), f"scene:r{int(revision)}", payload)
+        return payload
+
+    def latest_scene(self, world_id: str) -> dict[str, Any] | None:
+        facts = default_gate_store().facts(scene_hub(world_id), "world:")
+        latest = None
+        best = -1
+        for key, value in facts.items():
+            if not isinstance(value, dict) or "nodes" not in value:
+                continue
+            text = str(key)
+            rev = int(value.get("revision") or 0)
+            if "scene:r" in text:
+                try:
+                    rev = int(text.rsplit("scene:r", 1)[-1])
+                except ValueError:
+                    rev = int(value.get("revision") or 0)
+            if rev >= best:
+                best = rev
+                latest = copy.deepcopy(value)
+        return latest
 
     def latest_session(self, session_id: str) -> dict[str, Any] | None:
         facts = default_gate_store().facts(session_hub(session_id), "world:")

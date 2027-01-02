@@ -55,11 +55,12 @@ def visible_actor(actor: dict[str, Any], viewer_soul_id: str) -> dict[str, Any] 
     """Hide private-group actors from everyone except themselves."""
     soul_id = str(actor.get("soul_id") or "")
     group = str(actor.get("share_group") or "contribute")
-    if group == "private" and soul_id != str(viewer_soul_id or ""):
+    viewer = str(viewer_soul_id or "")
+    if group == "private" and soul_id != viewer:
         return None
     appearance = dict(actor.get("appearance") or {})
     row = {
-        "soul_id": soul_id if str(actor.get("share_individual") or "") == "full" else appearance.get("id"),
+        "soul_id": soul_id if soul_id == viewer or str(actor.get("share_individual") or "") == "full" else appearance.get("id"),
         "role": actor.get("role"),
         "cursor": actor.get("cursor") if group != "private" or soul_id == viewer_soul_id else None,
         "avatar": actor.get("avatar"),
@@ -79,10 +80,12 @@ class WorldPresence:
     def __init__(self) -> None:
         self._rev: dict[str, int] = {}
         self._activity_seq: dict[str, int] = {}
+        self._latest: dict[str, dict[str, dict[str, Any]]] = {}
 
     def reset(self) -> None:
         self._rev.clear()
         self._activity_seq.clear()
+        self._latest.clear()
 
     def join(
         self,
@@ -98,6 +101,7 @@ class WorldPresence:
         avatar: str = "medallion",
     ) -> dict[str, Any]:
         wanted_role = role if role in ROLES else "visitor"
+        existing = self.get_actor(world_id, soul_id)
         moniker = _moniker_for(world_id, soul_id, alias, soul_ref)
         if share_individual or share_group:
             individual = share_individual or moniker.share_individual
@@ -120,17 +124,19 @@ class WorldPresence:
             "world_id": world_id,
             "soul_id": soul_id,
             "role": wanted_role,
-            "cursor": cursor or {"x": 0.0, "y": 0.0},
+            "cursor": cursor or (existing or {}).get("cursor") or {"x": 0.0, "y": 0.0},
             "avatar": avatar,
-            "note": "",
+            "note": str((existing or {}).get("note") or ""),
             "share_individual": moniker.share_individual,
             "share_group": moniker.share_group,
             "appearance": public_appearance(moniker),
             "updated_at": time.time(),
         }
-        self._write_actor(world_id, soul_id, actor)
-        self.record_activity(world_id, soul_id, "join", f"{wanted_role} entered")
-        return actor
+        written = self._write_actor(world_id, soul_id, actor)
+        already_here = bool(existing) and str(existing.get("role") or "") not in {"", "left"}
+        if not already_here:
+            self.record_activity(world_id, soul_id, "join", f"{wanted_role} entered")
+        return written
 
     def heartbeat(
         self,
@@ -143,11 +149,61 @@ class WorldPresence:
         current = self.get_actor(world_id, soul_id)
         if current is None:
             raise KeyError(soul_id)
-        current["cursor"] = cursor or current.get("cursor") or {"x": 0.0, "y": 0.0}
+        next_cursor = cursor or current.get("cursor") or {"x": 0.0, "y": 0.0}
+        next_note = current.get("note") or ""
         if str(current.get("share_group") or "") == "open":
-            current["note"] = str(note or "")[:80]
+            next_note = str(note or "")[:80]
+        prev = current.get("cursor") or {}
+        same_cursor = abs(float(prev.get("x") or 0.0) - float(next_cursor.get("x") or 0.0)) < 0.5 and abs(
+            float(prev.get("y") or 0.0) - float(next_cursor.get("y") or 0.0)
+        ) < 0.5
+        if same_cursor and str(next_note) == str(current.get("note") or ""):
+            return current
+        current["cursor"] = next_cursor
+        current["note"] = next_note
+        current["updated_at"] = time.time()
+        return self._write_actor(world_id, soul_id, current)
+
+    def set_sharing(
+        self,
+        world_id: str,
+        soul_id: str,
+        *,
+        share_individual: str,
+        share_group: str,
+        alias: str = "visitor",
+    ) -> dict[str, Any]:
+        current = self.get_actor(world_id, soul_id)
+        if current is None:
+            return self.join(
+                world_id=world_id,
+                soul_id=soul_id,
+                role="visitor",
+                alias=alias,
+                share_individual=share_individual,
+                share_group=share_group,
+            )
+        if share_individual not in SHARE_INDIVIDUAL or share_group not in SHARE_GROUP:
+            raise PresenceError("sharing axes are invalid")
+        moniker = _moniker_for(world_id, soul_id, alias, str(current.get("soul_ref") or f"anchor:{soul_id}"))
+        moniker = default_moniker_registry().upsert(
+            hub_id=world_id,
+            soul_id=soul_id,
+            alias=moniker.alias,
+            display_alias=moniker.display_alias,
+            soul_ref=moniker.soul_ref,
+            share_individual=share_individual,
+            share_group=share_group,
+            legion=moniker.legion or "world",
+            tier_badge=moniker.tier_badge,
+            crest_count=moniker.crest_count,
+        )
+        current["share_individual"] = moniker.share_individual
+        current["share_group"] = moniker.share_group
+        current["appearance"] = public_appearance(moniker)
         current["updated_at"] = time.time()
         self._write_actor(world_id, soul_id, current)
+        self.record_activity(world_id, soul_id, "sharing", f"{share_individual}/{share_group}")
         return current
 
     def set_role(self, world_id: str, soul_id: str, role: str, *, actor_soul_id: str) -> dict[str, Any]:
@@ -189,6 +245,9 @@ class WorldPresence:
         }
 
     def list_actors(self, world_id: str) -> list[dict[str, Any]]:
+        cached = self._latest.get(world_id)
+        if cached:
+            return [dict(cached[key]) for key in sorted(cached)]
         facts = default_gate_store().facts(presence_hub(world_id), "world:")
         latest: dict[str, dict[str, Any]] = {}
         for value in facts.values():
@@ -198,6 +257,7 @@ class WorldPresence:
             prev = latest.get(soul_id)
             if prev is None or float(value.get("updated_at") or 0) >= float(prev.get("updated_at") or 0):
                 latest[soul_id] = dict(value)
+        self._latest[world_id] = latest
         return [latest[key] for key in sorted(latest)]
 
     def get_actor(self, world_id: str, soul_id: str) -> dict[str, Any] | None:
@@ -248,13 +308,16 @@ class WorldPresence:
             return str(actor.get("share_group") or "") != "private" or actor.get("role") == "owner"
         return False
 
-    def _write_actor(self, world_id: str, soul_id: str, actor: dict[str, Any]) -> None:
+    def _write_actor(self, world_id: str, soul_id: str, actor: dict[str, Any]) -> dict[str, Any]:
         key = f"{world_id}:{soul_id}"
         rev = int(self._rev.get(key) or 0) + 1
         self._rev[key] = rev
         payload = dict(actor)
         payload["revision"] = rev
         write(presence_hub(world_id), "world:", f"actor:{soul_id}:r{rev}", payload, SOURCE, user_approved=True)
+        bucket = self._latest.setdefault(world_id, {})
+        bucket[str(soul_id)] = dict(payload)
+        return payload
 
 
 _PRESENCE: WorldPresence | None = None

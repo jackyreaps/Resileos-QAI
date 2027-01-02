@@ -277,6 +277,13 @@ def register_world_routes(app: Any, auth_dep: Any) -> None:
         except Exception as exc:
             raise _http_error(exc) from exc
 
+    @app.get("/api/worlds/{world_id}/coop/{trigger_id}", dependencies=deps)
+    def world_coop_state(world_id: str, trigger_id: str) -> dict[str, Any]:
+        try:
+            return _engine().coop_state(world_id, trigger_id)
+        except Exception as exc:
+            raise _http_error(exc) from exc
+
     @app.post("/api/worlds/{world_id}/coop/start", dependencies=deps)
     def world_coop_start(world_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
         body = dict(payload or {})

@@ -31,4 +31,5 @@ test("PR 79 plug-in exports include lobby, builder, and dock actions", () => {
   assert.ok(WORLDS_TOOL_DOCK.some((item) => item.id === "worlds.fork"));
   assert.ok(WORLDS_HUB_MOUNTS.some((item) => item.id === "worlds.presence"));
   assert.ok(WORLDS_TOOL_DOCK.some((item) => item.id === "worlds.csg"));
+  assert.ok(WORLDS_TOOL_DOCK.some((item) => item.id === "worlds.coop"));
 });
