@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,6 @@ const ARCHETYPES = [
 type SoulRow = { soul_id: string; name: string; default_tier?: string };
 
 export default function AcademyPage() {
-  const router = useRouter();
   const [souls, setSouls] = useState<SoulRow[]>([]);
   const [soulId, setSoulId] = useState("");
   const [payload, setPayload] = useState<TrialsPayload | null>(null);
@@ -96,7 +94,7 @@ export default function AcademyPage() {
     try {
       await api(`/api/chiron/${encodeURIComponent(soulId)}/trials/${encodeURIComponent(trialId)}/start`, { method: "POST" });
       rememberAcademySession(soulId, trialId);
-      router.push(href);
+      window.location.assign(href);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start that trial.");
     } finally {
@@ -143,7 +141,7 @@ export default function AcademyPage() {
           <div className="mt-3 flex h-24 items-center justify-center rounded-full bg-muted text-sm">
             {current?.name || "No Soul yet"}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Picture style: simple moving body</p>
+          <p className="mt-2 text-xs text-muted-foreground">Render tier {current?.default_tier || payload?.render_tier || "2d_articulated"}</p>
           <div className="mt-3 space-y-2">
             {souls.map((soul) => (
               <button

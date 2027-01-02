@@ -18,6 +18,7 @@ export const PROJECTS = [
   { id: "tuner", name: "Tuner", blurb: "Dream-cycle suggestions", href: "/tuner" },
   { id: "docs", name: "Docs", blurb: "Guides and the API", href: "/docs" },
   { id: "commons", name: "Commons", blurb: "Share and remix a hub", href: "/commons" },
+  { id: "worlds", name: "World Forge", blurb: "Public worlds and remixes", href: "/worlds" },
   { id: "academy", name: "Academy", blurb: "Trials and guilds", href: "/academy" },
   { id: "hubs", name: "Hubs", blurb: "Starter memories", href: "/hubs" },
   { id: "video", name: "Video", blurb: "Plan a short clip", href: "/video" },

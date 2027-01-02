@@ -37,6 +37,7 @@ export default function CommonsPage() {
   const [alias, setAlias] = useState("Ash");
   const [moniker, setMoniker] = useState<Moniker | null>(null);
   const [posts, setPosts] = useState<CommonsPost[]>([]);
+  const [showcases, setShowcases] = useState<CommonsPost[]>([]);
   const [caption, setCaption] = useState("amber rim");
   const [eye, setEye] = useState<"green" | "yellow" | "red">("green");
   const [error, setError] = useState("");
@@ -44,14 +45,28 @@ export default function CommonsPage() {
 
   const current = useMemo(() => souls.find((row) => row.soul_id === soulId) || souls[0], [souls, soulId]);
 
-  const loadFeed = useCallback(async (hub: string) => {
-    const feed = await api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hub)}`);
-    setPosts(feed.posts || []);
-    const consensus = await api<{ agent_eye?: "green" | "yellow" | "red" }>(
-      `/api/social/consensus?hub_id=${encodeURIComponent(hub)}`,
-    );
-    setEye(consensus.agent_eye || "green");
+  const fetchFeed = useCallback(async (hub: string) => {
+    const [feed, worlds, consensus] = await Promise.all([
+      api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hub)}`),
+      api<{ posts?: CommonsPost[] }>(`/api/worlds/showcases?hub_id=${encodeURIComponent(hub)}`),
+      api<{ agent_eye?: "green" | "yellow" | "red" }>(`/api/social/consensus?hub_id=${encodeURIComponent(hub)}`),
+    ]);
+    return {
+      posts: feed.posts || [],
+      showcases: worlds.posts || [],
+      eye: consensus.agent_eye || "green",
+    };
   }, []);
+
+  const loadFeed = useCallback(
+    async (hub: string) => {
+      const next = await fetchFeed(hub);
+      setPosts(next.posts);
+      setShowcases(next.showcases);
+      setEye(next.eye);
+    },
+    [fetchFeed],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -86,19 +101,12 @@ export default function CommonsPage() {
         if (cancelled) return;
         setError(err.message);
       });
-    api<{ posts?: CommonsPost[] }>(`/api/social/feed?hub_id=${encodeURIComponent(hubId)}`)
-      .then((feed) => {
+    fetchFeed(hubId)
+      .then((next) => {
         if (cancelled) return;
-        setPosts(feed.posts || []);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setError(err.message);
-      });
-    api<{ agent_eye?: "green" | "yellow" | "red" }>(`/api/social/consensus?hub_id=${encodeURIComponent(hubId)}`)
-      .then((consensus) => {
-        if (cancelled) return;
-        setEye(consensus.agent_eye || "green");
+        setPosts(next.posts);
+        setShowcases(next.showcases);
+        setEye(next.eye);
       })
       .catch((err: Error) => {
         if (cancelled) return;
@@ -107,7 +115,7 @@ export default function CommonsPage() {
     return () => {
       cancelled = true;
     };
-  }, [hubId, soulId]);
+  }, [fetchFeed, hubId, soulId]);
 
   async function saveMoniker(patch: Partial<Moniker> = {}) {
     if (!soulId) return;
@@ -304,6 +312,22 @@ export default function CommonsPage() {
             <Link href="/commons/consensus">See shared starting points</Link>
           </Button>
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">World showcases</h2>
+        {showcases.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No worlds showcased yet. Open World Forge and showcase a build.</p>
+        ) : (
+          showcases.map((post) => (
+            <article key={post.post_id} className="rounded-2xl border border-border bg-card p-4">
+              <p className="text-sm">{post.caption || "World showcase"}</p>
+              <Link href={`/worlds/play?id=${encodeURIComponent(post.asset_ref)}`} className="text-xs underline">
+                Visit world
+              </Link>
+            </article>
+          ))
+        )}
       </section>
 
       <section className="space-y-3">

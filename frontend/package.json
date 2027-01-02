@@ -20,6 +20,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@dnd-kit/dom": "^0.5.4",
     "@dnd-kit/react": "^0.5.4",
     "@number-flow/react": "^0.6.2",
@@ -51,8 +52,12 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-konva": "^19.3.2",
+    "recast-navigation": "^0.44.0",
     "tailwind-merge": "^3.7.3",
     "three": "^0.188.0",
+    "three-bvh-csg": "^0.0.19",
+    "three.quarks": "^0.18.0",
+    "tone": "^15.1.22",
     "zustand": "^5.1.1"
   },
   "devDependencies": {

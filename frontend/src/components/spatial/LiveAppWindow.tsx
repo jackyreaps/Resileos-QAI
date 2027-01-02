@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
 import { AgentEye } from "@/components/characters/AgentEye";
@@ -10,8 +11,9 @@ import { MedallionAvatar } from "@/components/souls/MedallionAvatar";
 import { PlayWorld } from "@/components/game/PlayWorld";
 import { WorldCanvas } from "@/components/world/WorldCanvas";
 import { summarizeLines } from "@/lib/ai";
-import { api, sessionUrl } from "@/lib/api";
+import { sessionUrl } from "@/lib/api";
 import { readAcademySession, type TrialsPayload } from "@/lib/chiron";
+import { hubApi } from "@/lib/hub-cache";
 import { fetchComputeStatus, fetchGuardStatus, fetchTunerStatus } from "@/lib/reliability";
 import { friendlyApiMessage } from "@/lib/trial";
 import type { GuildTracksPayload } from "@/lib/guilds";
@@ -41,18 +43,25 @@ export type LiveKind =
   | "tuner";
 
 type AgentRow = { soul_id: string; name: string; role_title?: string };
+type CommonsPost = { post_id?: string; caption?: string; moniker?: string };
 
 export function LiveAppWindow({
   kind,
   title,
   detail,
   expanded,
+  href,
+  embed = true,
 }: {
   kind: LiveKind;
   title: string;
   detail: "far" | "mid" | "near";
   expanded?: boolean;
+  href?: string;
+  embed?: boolean;
 }) {
+  const root = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
   const [lines, setLines] = useState<string[]>(["Reading live state…"]);
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [trials, setTrials] = useState<TrialsPayload | null>(null);
@@ -60,8 +69,22 @@ export function LiveAppWindow({
   const [error, setError] = useState("");
   const [summary, setSummary] = useState("");
   const [tick, setTick] = useState(0);
+  const shouldFetch = visible && (detail !== "far" || Boolean(expanded));
 
   useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const canvas = node.closest("[data-testid='spatial-canvas']");
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(Boolean(entry?.isIntersecting)),
+      { root: canvas instanceof Element ? canvas : null, threshold: 0.08 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldFetch) return;
     let cancelled = false;
     async function load() {
       setError("");
@@ -69,20 +92,17 @@ export function LiveAppWindow({
       try {
         if (kind === "chat" || kind === "world") {
           const [demo, updates] = await Promise.all([
-            api<{ facts?: number; triples?: Triple[] }>(sessionUrl("demo")),
-            api<HubUpdatesPayload>("/api/hub/updates?hub_id=anon").catch(() => null),
+            hubApi<{ facts?: number; triples?: Triple[] }>(sessionUrl("demo")),
+            hubApi<HubUpdatesPayload>("/api/hub/updates?hub_id=anon").catch(() => null),
           ]);
           let conversations: { conversations?: Array<{ title?: string; id?: string }> } | null = null;
           try {
-            const meRes = await fetch("/api/session/me", { credentials: "same-origin" });
-            if (meRes.ok) {
-              const me = (await meRes.json().catch(() => null)) as { email?: string; username?: string } | null;
-              const username = me?.username || me?.email;
-              if (username) {
-                conversations = await api<{ conversations?: Array<{ title?: string; id?: string }> }>(
-                  sessionUrl(`conversations?username=${encodeURIComponent(username)}&hub_id=anon`),
-                );
-              }
+            const me = await hubApi<{ email?: string; username?: string; signed_in?: boolean }>("/api/session/me");
+            const username = me?.username || me?.email;
+            if (username) {
+              conversations = await hubApi<{ conversations?: Array<{ title?: string; id?: string }> }>(
+                sessionUrl(`conversations?username=${encodeURIComponent(username)}&hub_id=anon`),
+              );
             }
           } catch {
             conversations = null;
@@ -99,16 +119,16 @@ export function LiveAppWindow({
             ...recent,
           ];
         } else if (kind === "hubs") {
-          const list = await api<{ templates?: TemplateRow[] }>(sessionUrl("demo/templates"));
+          const list = await hubApi<{ templates?: TemplateRow[] }>(sessionUrl("demo/templates"));
           nextLines = (list.templates || []).map((row) => row.title);
         } else if (kind === "academy" || kind === "crawler") {
           const session = readAcademySession();
-          const souls = await api<{ souls?: Array<{ soul_id: string }> }>("/api/souls");
+          const souls = await hubApi<{ souls?: Array<{ soul_id: string }> }>("/api/souls");
           const soulId = session.soulId || souls.souls?.[0]?.soul_id || "";
           if (!soulId) {
             nextLines = ["No Soul yet. Open Academy to start."];
           } else {
-            const payload = await api<TrialsPayload>(`/api/chiron/${encodeURIComponent(soulId)}/trials`);
+            const payload = await hubApi<TrialsPayload>(`/api/chiron/${encodeURIComponent(soulId)}/trials`);
             if (cancelled) return;
             setTrials(payload);
             const active = payload.active || payload.trials.find((row) => row.progress.status === "IN_PROGRESS");
@@ -117,18 +137,18 @@ export function LiveAppWindow({
               .concat(active ? [`Now: ${active.trial.subtitle}`] : []);
           }
         } else if (kind === "characters" || kind === "research" || kind === "souls") {
-          const payload = await api<{ agents?: AgentRow[]; souls?: AgentRow[] }>(kind === "souls" ? "/api/souls" : "/api/agents");
+          const payload = await hubApi<{ agents?: AgentRow[]; souls?: AgentRow[] }>(kind === "souls" ? "/api/souls" : "/api/agents");
           if (cancelled) return;
           const rows = payload.agents || payload.souls || [];
           setAgents(rows);
           nextLines = rows.map((row) => `${row.name}${row.role_title ? ` · ${row.role_title}` : ""}`);
         } else if (kind === "guilds") {
-          const souls = await api<{ souls?: Array<{ soul_id: string }> }>("/api/souls");
+          const souls = await hubApi<{ souls?: Array<{ soul_id: string }> }>("/api/souls");
           const soulId = souls.souls?.[0]?.soul_id || "";
           if (!soulId) {
             nextLines = ["Guild tracks need a Soul."];
           } else {
-            const payload = await api<GuildTracksPayload>(`/api/guilds/${encodeURIComponent(soulId)}/tracks`);
+            const payload = await hubApi<GuildTracksPayload>(`/api/guilds/${encodeURIComponent(soulId)}/tracks`);
             if (cancelled) return;
             setGuilds(payload);
             nextLines = payload.tracks.map((row) => `${row.track.title}: ${row.progress.status.toLowerCase()} · ${row.community_count} shared`);
@@ -136,21 +156,22 @@ export function LiveAppWindow({
         } else if (kind === "proof") {
           nextLines = ["Paste a receipt on the Proof page to check it.", "Latest check stays on that page."];
         } else if (kind === "files") {
-          const res = await fetch("/api/session/v1/files", { credentials: "same-origin" });
-          const data = (await res.json().catch(() => ({}))) as { files?: Array<{ name: string }>; detail?: string };
-          nextLines = res.ok ? (data.files || []).map((file) => file.name) : [data.detail || "Sign in to see files"];
+          const data = await hubApi<{ files?: Array<{ name: string }> }>(sessionUrl("files"));
+          nextLines = (data.files || []).map((file) => file.name);
+          if (!nextLines.length) nextLines = ["No files yet. Sign in to keep uploads."];
         } else if (kind === "video") {
           nextLines = ["Storyboard preview is ready.", "Full clip generation is coming soon."];
         } else if (kind === "social") {
-          nextLines = ["Hub sharing is ready: person and group choices.", "The commons feed is still landing."];
+          const feed = await hubApi<{ posts?: CommonsPost[] }>("/api/social/feed?hub_id=anon");
+          const posts = feed.posts || [];
+          nextLines = posts.length
+            ? posts.slice(0, 3).map((post) => post.caption || post.moniker || "Shared look")
+            : ["No shared looks yet. Open Commons to post or remix."];
         } else if (kind === "studio" || kind === "game") {
           nextLines = [kind === "studio" ? "Live picture layers" : "Live play world"];
         } else if (kind === "cinema") {
-          const res = await fetch(sessionUrl("studio/cinema"), { credentials: "same-origin" });
-          const data = (await res.json().catch(() => ({}))) as { label?: string; jobs?: unknown[]; detail?: string };
-          nextLines = res.ok
-            ? [data.label || "Cinema ready", `${(data.jobs || []).length} job(s) in the queue`]
-            : [data.detail || "Open Cinema to see the timeline."];
+          const data = await hubApi<{ label?: string; jobs?: unknown[] }>(sessionUrl("studio/cinema"));
+          nextLines = [data.label || "Cinema ready", `${(data.jobs || []).length} job(s) in the queue`];
         } else if (kind === "docs") {
           nextLines = ["Plain-language guides and the API.", "Search stays on the docs pages."];
         } else if (kind === "compute") {
@@ -167,11 +188,8 @@ export function LiveAppWindow({
           const status = await fetchTunerStatus();
           nextLines = [`${status.suggestions.length} suggestion(s) waiting`, status.approved ? "A person approved the last change" : "No approved change yet"];
         } else if (kind === "improve") {
-          const res = await fetch("/api/improve/queue", { credentials: "same-origin" });
-          const data = (await res.json().catch(() => ({}))) as { plain?: string; items?: Array<{ title?: string }>; detail?: string };
-          nextLines = res.ok
-            ? [data.plain || "Improvement queue is ready.", ...(data.items || []).slice(0, 3).map((item) => item.title || "Queued report")]
-            : [data.detail || "The improvement queue is for the owner."];
+          const data = await hubApi<{ plain?: string; items?: Array<{ title?: string }> }>("/api/improve/queue");
+          nextLines = [data.plain || "Improvement queue is ready.", ...(data.items || []).slice(0, 3).map((item) => item.title || "Queued report")];
         }
         if (!cancelled) setLines(nextLines.length ? nextLines : ["Nothing live yet."]);
         if (!cancelled && (detail === "near" || expanded)) {
@@ -190,25 +208,29 @@ export function LiveAppWindow({
     return () => {
       cancelled = true;
     };
-  }, [kind, detail, expanded, tick, title]);
+  }, [kind, detail, expanded, tick, title, shouldFetch]);
 
   const showBody = detail !== "far" || expanded;
+  const commons = kind === "social";
 
   return (
-    <article className={`overflow-hidden rounded-2xl border border-white/15 bg-slate-950/90 text-left text-white shadow-xl ${expanded ? "w-[min(28rem,80vw)]" : "w-52"}`}>
+    <article
+      ref={root}
+      className={`overflow-hidden rounded-2xl border border-white/15 bg-slate-950/90 text-left text-white shadow-xl ${expanded ? "w-[min(28rem,80vw)]" : "w-52"}`}
+    >
       <header className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
         <div className="flex items-center gap-2">
           {kind === "characters" || kind === "souls" ? <AgentEye /> : null}
           <h3 className="text-xs font-medium">{title}</h3>
         </div>
-        <span className="text-[10px] text-slate-300">{kind === "social" ? "soon" : "live"}</span>
+        <span className="text-[10px] text-slate-300">live</span>
       </header>
       {showBody ? (
         <div className="space-y-2 p-3">
-          {kind === "studio" ? <AcademyKonvaLayers /> : null}
-          {kind === "game" && (detail === "near" || expanded) ? <PlayWorld title={title} /> : null}
-          {kind === "world" && (detail === "near" || expanded) ? <WorldCanvas soulName={title} /> : null}
-          {kind === "world" && detail !== "near" && !expanded ? <HomePulse /> : null}
+          {embed && kind === "studio" ? <AcademyKonvaLayers /> : null}
+          {embed && kind === "game" && (detail === "near" || expanded) ? <PlayWorld title={title} /> : null}
+          {embed && kind === "world" && (detail === "near" || expanded) ? <WorldCanvas soulName={title} /> : null}
+          {kind === "world" && (!embed || (detail !== "near" && !expanded)) ? <HomePulse /> : null}
           {(kind === "characters" || kind === "souls") && agents.length
             ? agents.slice(0, expanded ? 4 : 2).map((agent) => <AgentStrip key={agent.soul_id} name={agent.name} />)
             : null}
@@ -234,6 +256,21 @@ export function LiveAppWindow({
               </li>
             ))}
           </ul>
+          {commons ? (
+            <div className="flex flex-wrap gap-2 text-[10px]">
+              <Link href="/commons" className="underline">
+                Post or remix
+              </Link>
+              <Link href="/commons/consensus" className="underline">
+                Consensus
+              </Link>
+            </div>
+          ) : null}
+          {href && expanded ? (
+            <Link href={href} className="text-[10px] underline">
+              Open {title}
+            </Link>
+          ) : null}
         </div>
       ) : (
         <p className="px-3 py-2 text-[11px] text-slate-300">{title}</p>

@@ -14,6 +14,7 @@ import { LiveProbeSandbox } from "@/components/home/LiveProbeSandbox";
 import { PulseLottie } from "@/components/visual/PulseLottie";
 import { ReliabilityDock } from "@/components/reliability/ReliabilityDock";
 import { SpatialCanvas } from "@/components/spatial/SpatialCanvas";
+import { WorldsHubMount } from "@/components/worlds/WorldsHubMount";
 import { APPS } from "@/lib/apps";
 import { LazyHeroScene } from "@/components/visual/LazyHeroScene";
 import { LiquidSurface } from "@/components/visual/LiquidSurface";
@@ -133,6 +134,7 @@ export function HomeShowcase() {
           <Suspense fallback={<p className="text-sm text-muted-foreground">Opening the living map…</p>}>
             <SpatialCanvas />
           </Suspense>
+          <WorldsHubMount />
         </section>
 
         <section className="space-y-4">
@@ -203,6 +205,16 @@ export function HomeShowcase() {
               <Link href="/chat">Ask the sample world</Link>
             </Button>
           </div>
+        </section>
+
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card p-5">
+          <div>
+            <h2 className="text-xl font-semibold">Starter hubs</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Open a sample memory, then choose how this hub shares.</p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/hubs">Browse sample hubs</Link>
+          </Button>
         </section>
 
         {groups.map(({ group, items }) => (

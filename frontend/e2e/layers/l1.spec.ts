@@ -32,3 +32,32 @@ test("L1 workspace chrome keeps recents", async ({ page }) => {
   await page.goto("/chat");
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 });
+
+test("L1 every live window can expand", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    window.localStorage.removeItem("resileos.spatial.camera");
+    window.sessionStorage.setItem("resileos.coach.skip", "1");
+    window.localStorage.setItem("resileos.intro.done", "1");
+  });
+  await page.goto("/");
+  const canvas = page.getByTestId("spatial-canvas");
+  await expect(canvas).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("hub-window-app:chat")).toBeVisible();
+  const ids = await canvas.locator("[data-window]").evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("data-window") || "").filter(Boolean),
+  );
+  expect(ids.length).toBeGreaterThan(8);
+  for (const id of ids) {
+    await page.evaluate((windowId) => {
+      const win = document.querySelector(`[data-testid="hub-window-${windowId}"]`);
+      const button = [...(win?.querySelectorAll("button") || [])].find((node) => node.textContent?.trim() === "Expand");
+      button?.click();
+    }, id);
+    await expect(page.getByTestId(`hub-window-${id}`)).toHaveAttribute("data-expanded", "true");
+    await expect(page.getByTestId("expanded-window")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("expanded-window")).toHaveCount(0);
+  }
+});

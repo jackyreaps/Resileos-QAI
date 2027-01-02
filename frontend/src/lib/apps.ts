@@ -8,6 +8,7 @@ export const APPS = [
   { href: "/academy", name: "Academy", blurb: "Four practice trials for a Soul" },
   { href: "/academy/guilds", name: "Guilds", blurb: "Mastery tracks and shared kits" },
   { href: "/characters", name: "Characters", blurb: "Agents, vault keys, and approvals" },
+  { href: "/worlds", name: "World Forge", blurb: "Public worlds, remixes, and Soul sessions" },
   { href: "/commons", name: "Commons", blurb: "Share short looks and remix a hub" },
   { href: "/game", name: "Play", blurb: "Walk a small world" },
   { href: "/video", name: "Video", blurb: "Plan a short clip" },

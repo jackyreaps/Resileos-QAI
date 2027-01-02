@@ -32,6 +32,13 @@ export const APP_TOOLS: AppTool[] = [
   { id: "tuner-status", app: "tuner", name: "Review dream suggestions", blurb: "A person approves tuner changes.", href: "/tuner", api: "GET /api/v1/tuner/status", status: "live" },
   { id: "docs-home", app: "docs", name: "Open the docs", blurb: "Read plain-language guides and the API.", href: "/docs", status: "live" },
   { id: "commons-feed", app: "commons", name: "Open Commons", blurb: "Share a short look or remix a hub.", href: "/commons", api: "GET /api/social/feed", status: "live" },
+  { id: "worlds.enter", app: "worlds", name: "Enter with My Soul", blurb: "Start a Styx-sandboxed session.", href: "/worlds", status: "live" },
+  { id: "worlds.fork", app: "worlds", name: "Fork & Remix", blurb: "Clone a public .rslz world.", href: "/worlds", status: "live" },
+  { id: "worlds.publish", app: "worlds", name: "Publish Across Styx", blurb: "Scrub and list a world.", href: "/worlds?build=1", status: "live" },
+  { id: "worlds.assist", app: "worlds", name: "Assist from a brief", blurb: "Compile locations and quests.", href: "/worlds?build=1", status: "live" },
+  { id: "worlds.presence", app: "worlds", name: "Live presence", blurb: "See who is in the world.", href: "/worlds", status: "live" },
+  { id: "worlds.csg", app: "worlds", name: "Dig, cut, combine", blurb: "Edit geometry as scene-graph ops.", href: "/worlds", status: "live" },
+  { id: "worlds.coop", app: "worlds", name: "Co-op quest", blurb: "Start a party quest in a live world.", href: "/worlds", status: "live" },
   { id: "academy-trials", app: "academy", name: "Open Academy trials", blurb: "See the four practice trials.", href: "/academy", api: "GET /api/chiron/{soul}/trials", status: "live" },
   { id: "academy-forge", app: "academy", name: "Create a practice Soul", blurb: "Forge a starter Soul for Academy.", href: "/academy", api: "POST /api/chiron/forge", status: "live" },
   { id: "crawler-scrolls", app: "crawler", name: "Read archive scrolls", blurb: "Open the archive reader.", href: "/crawler", status: "live" },
@@ -83,6 +90,7 @@ export function toolsForPath(pathname: string): AppTool[] {
     : path.startsWith("/tuner") ? "tuner"
     : path.startsWith("/docs") ? "docs"
     : path.startsWith("/commons") ? "commons"
+    : path.startsWith("/worlds") ? "worlds"
     : path.startsWith("/academy/guilds") ? "guilds"
     : path.startsWith("/academy") ? "academy"
     : path.startsWith("/crawler") ? "crawler"

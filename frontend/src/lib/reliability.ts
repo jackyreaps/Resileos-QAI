@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { hubApi } from "@/lib/hub-cache";
 
 export type ComputeStatus = {
   nodes: Array<{ node_id: string; capacity: number }>;
@@ -39,11 +40,11 @@ export type TunerStatus = {
 };
 
 export function fetchComputeStatus() {
-  return api<ComputeStatus>("/api/v1/compute/status");
+  return hubApi<ComputeStatus>("/api/v1/compute/status");
 }
 
 export function fetchGuardStatus() {
-  return api<GuardStatus>("/api/v1/guard/status");
+  return hubApi<GuardStatus>("/api/v1/guard/status");
 }
 
 export function fetchGuardReport() {
@@ -53,7 +54,7 @@ export function fetchGuardReport() {
 }
 
 export function fetchTunerStatus() {
-  return api<TunerStatus>("/api/v1/tuner/status");
+  return hubApi<TunerStatus>("/api/v1/tuner/status");
 }
 
 export function suggestTuner() {

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("L0 existing routes stay reachable", async ({ page }) => {
-  for (const path of ["/", "/chat", "/studio", "/academy", "/pricing", "/docs", "/compute", "/guard", "/tuner"]) {
+  for (const path of ["/", "/chat", "/studio", "/academy", "/pricing", "/docs", "/compute", "/guard", "/tuner", "/worlds"]) {
     await page.goto(path);
     await expect(page.getByRole("link", { name: "Resileos" }).first()).toBeVisible();
   }

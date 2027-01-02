@@ -1457,9 +1457,9 @@ def _mount_surfaces() -> None:
     from resileos.api.routes.guilds import register_guild_routes
 
     register_guild_routes(app, verify_api_key)
-    from resileos.api.routes.social_share import register_social_share_routes
+    from resileos.api.routes.worlds import register_world_routes
 
-    register_social_share_routes(app, verify_api_key)
+    register_world_routes(app, verify_api_key)
     from resileos.api.routes.reliability import register_reliability_routes
 
     register_reliability_routes(app, verify_api_key)

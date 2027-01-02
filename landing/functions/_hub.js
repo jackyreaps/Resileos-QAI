@@ -14,7 +14,7 @@ import {
 import { isAdminEmail } from "./_admin.js";
 import { accountApiAllowed } from "./_tiers.js";
 
-const HUB_PREFIXES = new Set(["souls", "chiron", "guilds", "agents", "sectors", "hub", "social", "improve", "telemetry"]);
+const HUB_PREFIXES = new Set(["souls", "chiron", "guilds", "agents", "sectors", "hub", "worlds", "social", "improve", "telemetry"]);
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const PASS_HEADERS = [
   "content-type",

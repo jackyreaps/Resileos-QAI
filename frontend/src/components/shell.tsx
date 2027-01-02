@@ -14,6 +14,7 @@ import { askSample } from "@/lib/ai";
 import { extraCommands } from "@/lib/commands/registry";
 import { allTools } from "@/lib/tools/registry";
 import { readUiState } from "@/lib/ui-state";
+import { WORLDS_COMMANDS } from "@/lib/worlds/commands";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -146,6 +147,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   Ask Chat: {query.trim()}
                 </Command.Item>
               ) : null}
+              {WORLDS_COMMANDS.map((command) => (
+                <Command.Item
+                  key={command.id}
+                  value={`${command.label} ${command.hint}`}
+                  className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"
+                  onSelect={() => go(command.href)}
+                >
+                  {command.label}
+                </Command.Item>
+              ))}
               <Command.Item
                 value="Cinema"
                 className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"

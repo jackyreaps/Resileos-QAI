@@ -4,9 +4,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { LiveAppWindow, type LiveKind } from "@/components/spatial/LiveAppWindow";
-import { api, sessionUrl } from "@/lib/api";
+import { sessionUrl } from "@/lib/api";
+import { hubApi } from "@/lib/hub-cache";
 import { listSouls, type SoulRecord } from "@/lib/souls";
 import { subscribeOverlay } from "@/lib/overlay/bus";
+import { placeHubWindows } from "@/lib/spatial/layout";
 import { listMiniWindows } from "@/lib/spatial/mini-windows";
 
 type Node = {
@@ -25,11 +27,14 @@ const CAMERA_KEY = "resileos.spatial.camera";
 export function SpatialCanvas() {
   const router = useRouter();
   const params = useSearchParams();
+  const canvasRef = useRef<HTMLDivElement | null>(null);
   const [souls, setSouls] = useState<SoulRecord[]>([]);
   const [hubs, setHubs] = useState<Array<{ id: string; title: string }>>([]);
-  const [camera, setCamera] = useState({ x: 0, y: 0, scale: 0.72 });
+  const [viewport, setViewport] = useState({ width: 1040, height: 720 });
+  const [camera, setCamera] = useState({ x: 0, y: 0, scale: 0.45 });
   const [pulse, setPulse] = useState("");
   const [expanded, setExpanded] = useState<string>("");
+  const [raised, setRaised] = useState<string>("");
   const [offsets, setOffsets] = useState<Record<string, { x: number; y: number }>>({});
   const drag = useRef({ active: false, x: 0, y: 0, vx: 0, vy: 0 });
   const windowDrag = useRef<{ id: string; x: number; y: number } | null>(null);
@@ -40,8 +45,18 @@ export function SpatialCanvas() {
   }, [camera]);
 
   useEffect(() => {
+    const node = canvasRef.current;
+    if (!node) return;
+    const sync = () => setViewport({ width: node.clientWidth || 1040, height: node.clientHeight || 720 });
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     listSouls().then((payload) => setSouls(payload.souls));
-    api<{ templates?: Array<{ id: string; title: string }> }>(sessionUrl("demo/templates"))
+    hubApi<{ templates?: Array<{ id: string; title: string }> }>(sessionUrl("demo/templates"))
       .then((data) => setHubs(data.templates || []))
       .catch(() => setHubs([]));
     const focus = params.get("focus");
@@ -71,29 +86,38 @@ export function SpatialCanvas() {
   }, [params]);
 
   const nodes = useMemo<Node[]>(() => {
-    const soulNodes = souls.map((soul, index) => ({
+    const soulNodes = souls.map((soul) => ({
       id: `soul:${soul.soul_id}`,
       label: soul.name,
       kind: "souls" as const,
       href: `/souls/${soul.soul_id}`,
-      x: -40 + index * 180,
-      y: -280,
+      x: 0,
+      y: 0,
     }));
-    const hubNodes = hubs.map((hub, index) => ({
+    const hubNodes = hubs.map((hub) => ({
       id: `hub:${hub.id}`,
       label: hub.title,
       kind: "hubs" as const,
       href: "/hubs",
-      x: -220 + index * 160,
-      y: 300,
+      x: 0,
+      y: 0,
     }));
-    return [
-      { id: "world:demo", label: "Sample world", kind: "world", href: "/chat", x: 0, y: 0 },
+    const raw = [
+      { id: "world:demo", label: "Sample world", kind: "world" as const, href: "/chat", x: 0, y: 0 },
       ...listMiniWindows(),
       ...soulNodes,
       ...hubNodes,
     ];
-  }, [souls, hubs]);
+    const placed = placeHubWindows(
+      raw.map((node) => node.id),
+      viewport,
+    );
+    const byId = new Map(placed.map((row) => [row.id, row]));
+    return raw.map((node) => {
+      const spot = byId.get(node.id);
+      return { ...node, x: spot?.x ?? 0, y: spot?.y ?? 0 };
+    });
+  }, [souls, hubs, viewport]);
 
   const links = useMemo<Link[]>(() => {
     const rows: Link[] = listMiniWindows().map((node) => ({ from: "world:demo", to: node.id }));
@@ -104,8 +128,17 @@ export function SpatialCanvas() {
     rows.push({ from: "app:studio", to: "app:video" });
     rows.push({ from: "app:chat", to: "app:improve" });
     rows.push({ from: "app:hubs", to: "app:social" });
+    rows.push({ from: "app:commons", to: "app:worlds" });
     return rows;
   }, [nodes]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded("");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     let raf = 0;
@@ -124,6 +157,7 @@ export function SpatialCanvas() {
 
   function flyTo(node: Node) {
     setExpanded(node.id);
+    setRaised(node.id);
     const url = new URL(window.location.href);
     url.searchParams.set("focus", node.id);
     window.history.pushState({}, "", url.toString());
@@ -163,6 +197,7 @@ export function SpatialCanvas() {
 
   return (
     <div
+      ref={canvasRef}
       data-testid="spatial-canvas"
       className="relative h-[min(78vh,760px)] overflow-hidden rounded-[2rem] border border-border bg-[#0b1220] text-white"
       onWheel={(event) => {
@@ -247,21 +282,35 @@ export function SpatialCanvas() {
               />
             );
           }
+          const zIndex = raised === node.id || expanded === node.id ? 20 : 1;
           return (
             <div
               key={node.id}
               data-window={node.id}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 ${pulse ? "ring-2 ring-amber-300/70" : ""}`}
-              style={{ left: node.x + offset.x, top: node.y + offset.y, zIndex: expanded === node.id ? 5 : 1 }}
+              data-testid={`hub-window-${node.id}`}
+              data-expanded={expanded === node.id ? "true" : "false"}
+              tabIndex={0}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 outline-none ${pulse ? "ring-2 ring-amber-300/70" : ""}`}
+              style={{ left: node.x + offset.x, top: node.y + offset.y, zIndex }}
               onPointerDown={(event) => {
                 event.stopPropagation();
+                setRaised(node.id);
+                if ((event.target as HTMLElement).closest("button, a")) return;
                 windowDrag.current = { id: node.id, x: event.clientX, y: event.clientY };
               }}
-              onMouseEnter={() => setExpanded((current) => current || node.id)}
+              onMouseEnter={() => setRaised(node.id)}
+              onFocus={() => setRaised(node.id)}
             >
-              <LiveAppWindow kind={node.kind} title={node.label} detail={detail} expanded={expanded === node.id} />
+              <LiveAppWindow kind={node.kind} title={node.label} detail={detail} expanded={false} href={node.href} />
               <div className="mt-1 flex gap-2 text-[10px]">
-                <button type="button" className="underline" onClick={() => flyTo(node)}>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    setExpanded(node.id);
+                    setRaised(node.id);
+                  }}
+                >
                   Expand
                 </button>
                 <button type="button" className="underline" onClick={() => router.push(node.href)}>
@@ -272,6 +321,25 @@ export function SpatialCanvas() {
           );
         })}
       </div>
+      {expanded ? (
+        <div
+          className="absolute left-3 top-3 z-40 w-[min(28rem,calc(100%-1.5rem))]"
+          data-testid="expanded-window"
+        >
+          {(() => {
+            const node = nodes.find((row) => row.id === expanded);
+            if (!node) return null;
+            return (
+              <div className="space-y-2">
+                <LiveAppWindow kind={node.kind} title={node.label} detail="near" expanded embed={false} href={node.href} />
+                <button type="button" className="text-xs underline" onClick={() => setExpanded("")}>
+                  Close expanded window
+                </button>
+              </div>
+            );
+          })()}
+        </div>
+      ) : null}
       <p className="absolute bottom-3 left-3 text-xs text-slate-300">Drag the space to pan. Drag a window to move it. Scroll to zoom. Expand in place.</p>
     </div>
   );
