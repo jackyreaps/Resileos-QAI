@@ -56,7 +56,15 @@ def _packet():
 
 
 def test_omni_budget_placeholder():
-    assert _TABLE["gemini_omni_upscale"]["usd_per_call"] == 0.0
+    assert _TABLE["gemini_omni_upscale"]["usd_per_call"] > 0.0
+    packet = _packet()
+    packet.budget_remaining = {"cost": 0.0}
+    graph = SceneBuilder.build(packet, GOLDEN_TRIPLES, residual_hash=RESIDUAL)
+    from resileos.kin.world_engine import is_allowed
+
+    ok, reason = is_allowed(packet, graph, "gemini_omni_upscale")
+    assert ok is False
+    assert "budget" in reason
 
 
 def test_render_world_reuses_graph_kwarg():

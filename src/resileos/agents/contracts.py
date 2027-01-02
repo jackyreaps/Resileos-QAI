@@ -136,6 +136,35 @@ CREST_MAP: dict[str, str] = {
     "guild_master": "3d_high_fidelity",
 }
 
+# Operational knobs. Dream-cycle tuning may change these after a human
+# approval. ``scripts/gen_contracts.py`` is the only regenerator.
+RELIABILITY_PARAMS: dict[str, float | int] = {
+    "settlement_batch_size": 50,
+    "merit_decay_ratio": 0.10,
+    "pause_invalid_ratio": 0.25,
+    "pause_window_seconds": 3600,
+    "anomaly_window_seconds": 900,
+    "dream_metrics_days": 7,
+    "dream_idle_threshold_min": 15,
+    "dream_min_turns": 5,
+}
+
+# Locked. Tuning never rewrites these, and gen_contracts refuses drift.
+LOCKED_INVARIANTS: dict[str, object] = {
+    "subset_check": "12subset9subset3",
+    "creator_dedup": True,
+    "rslz_gate_table": True,
+    "residual_hash_verify": True,
+    "ed25519_verify": True,
+    "append_only_chain": True,
+    "no_auto_resume": True,
+    "waist": 36,
+    "phi_ranking_only": True,
+    "penrose_orientation_only": True,
+    "fibonacci_marks": (8, 13),
+    "hash_chain": "residual_hash>scene_graph_hash>render_hash",
+}
+
 try:
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey

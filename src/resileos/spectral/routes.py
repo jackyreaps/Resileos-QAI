@@ -12,7 +12,12 @@ from dataclasses import asdict, is_dataclass, replace
 from enum import Enum
 from typing import Any, Callable, Optional
 
-from resileos.spectral.crawlers import HermesAtlasGate, ObserverHopVector, step_crawler
+from resileos.spectral.crawlers import (
+    HermesAtlasGate,
+    ObserverHopVector,
+    fetch_http_page,
+    step_crawler,
+)
 from resileos.spectral.operator_and_temporal import DormancyWakeChannel, compact_slices
 from resileos.spectral.quorum import ZeusCommitLedger, ZeusQuorumGate
 from resileos.spectral.types_and_proxy import (
@@ -154,6 +159,33 @@ def register_spectral_routes(
 
     class CompactRequest(BaseModel):
         slices: list[SemanticSliceDTO]
+
+    class HttpCrawlRequest(BaseModel):
+        url: str
+        timeout: float = 8.0
+
+    @app.get("/api/v1/spectral/status")
+    def spectral_status():
+        return {
+            "ok": True,
+            "service": "spectral",
+            "routes": [
+                "/api/v1/spectral/status",
+                "/api/v1/spectral/crawl/step",
+                "/api/v1/spectral/crawl/http",
+                "/api/v1/spectral/context/compact",
+                "/api/v1/spectral/temporal/dormancy",
+                "/api/v1/spectral/temporal/dream",
+                "/api/v1/spectral/temporal/wake",
+                "/api/v1/spectral/zeus/commit",
+            ],
+        }
+
+    @app.post("/api/v1/spectral/crawl/http", dependencies=deps)
+    def crawl_http(req: HttpCrawlRequest):
+        timeout = min(max(float(req.timeout), 1.0), 15.0)
+        page = fetch_http_page(req.url, timeout=timeout)
+        return page
 
     @app.post("/api/v1/spectral/crawl/step", dependencies=deps)
     def crawl_step(
