@@ -29,7 +29,7 @@ class UpscaleAdapter:
     """
 
     name = "gemini_omni_upscale"
-    USD_PER_CALL_ESTIMATE = 0.0  # placeholder until Omni 1.2 Flash pricing is pinned
+    USD_PER_CALL_ESTIMATE = 2.08512  # 15s × $0.139008/s, 720p→4K Google list ceiling
 
     def __init__(self, sdk):
         """
@@ -59,6 +59,13 @@ class UpscaleAdapter:
             # Omni supports 360p→720p/1080p, 720p→1080p/4k; 360p→4k is not a valid path.
             raise ValueError("360p→4k not supported by Omni 1.2 Flash")
 
+        from resileos.studio.world.budget import omni_upscale_cost_usd
+
+        usd_est = omni_upscale_cost_usd(
+            seconds=clip_seconds,
+            source_resolution=str(source_resolution),
+            target=str(target),
+        )
         resp = self.sdk.generate(
             model=OMNI_MODEL,
             api_version=OMNI_API_VERSION,
@@ -76,7 +83,7 @@ class UpscaleAdapter:
             compute_cost={
                 "cpu_s": 0.0,
                 "gpu_s": 0.0,
-                "usd_est": self.USD_PER_CALL_ESTIMATE,
+                "usd_est": usd_est,
             },
             render_hash=render_hash,
             graph_hash=graph.meta["scene_graph_hash"],

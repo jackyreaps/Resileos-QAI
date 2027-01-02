@@ -96,6 +96,29 @@ export async function mockAppApis(page: Page) {
   await page.route("**/api/chiron/**/trials/**/start", async (route) => {
     await route.fulfill({ json: { ok: true } });
   });
+  await page.route("**/api/v1/compute/status", async (route) => {
+    await route.fulfill({
+      json: {
+        nodes: [{ node_id: "local-a", capacity: 8 }],
+        inflight: 0,
+        completed: 0,
+        shedder: { paused_nodes: [], paused_global: false, threshold: 0.25, window_seconds: 3600 },
+        settlement: { pending: 0, batch_size: 50, settled_batches: 0, decay_ratio: 0.1, balances: {} },
+      },
+    });
+  });
+  await page.route("**/api/v1/guard/status", async (route) => {
+    await route.fulfill({ json: { events: 0, latest: null, window_seconds: 900, hooks: [] } });
+  });
+  await page.route("**/api/v1/guard/report", async (route) => {
+    await route.fulfill({ json: { anomaly: false, abstain: 0, events: 0, window_minutes: 15 } });
+  });
+  await page.route("**/api/v1/tuner/status", async (route) => {
+    await route.fulfill({ json: { metrics: 0, suggestions: [], approved: null, params: {} } });
+  });
+  await page.route("**/api/v1/spectral/status", async (route) => {
+    await route.fulfill({ json: { ok: true, routes: ["/api/v1/spectral/status"] } });
+  });
   await page.route("**/api/create-checkout-session", async (route) => {
     await route.fulfill({
       status: 503,
