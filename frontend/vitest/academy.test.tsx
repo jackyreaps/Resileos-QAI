@@ -13,6 +13,6 @@ describe("Academy page", () => {
     expect(await screen.findByRole("heading", { name: "Chiron Academy" })).toBeInTheDocument();
     expect((await screen.findAllByText("Academy Guide")).length).toBeGreaterThan(0);
     expect(await screen.findByText("Ask a first question")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enter Trial" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Start this trial" })).toBeEnabled();
   });
 });

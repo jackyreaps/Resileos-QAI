@@ -2,7 +2,7 @@
 
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { useOptimistic, useState } from "react";
+import { useEffect, useOptimistic, useState } from "react";
 
 import { GraphCanvas } from "@/components/studio/graph-canvas";
 import type { Triple } from "@/lib/types";
@@ -40,6 +40,31 @@ function SortablePanel({
 export function PanelBoard({ triples }: { triples: Triple[] }) {
   const [panels, setPanels] = useState(INITIAL);
   const [optimistic, setOptimistic] = useOptimistic(panels);
+  const [history, setHistory] = useState<typeof INITIAL[]>([INITIAL]);
+  const [cursor, setCursor] = useState(0);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("resileos.studio.panels") || "null") as typeof INITIAL | null;
+        if (saved?.length) {
+          setPanels(saved);
+          setHistory([saved]);
+        }
+      } catch {
+        /* ignore */
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  function commit(next: typeof INITIAL) {
+    setPanels(next);
+    setOptimistic(next);
+    setHistory((prev) => [...prev.slice(0, cursor + 1), next]);
+    setCursor((value) => value + 1);
+    window.localStorage.setItem("resileos.studio.panels", JSON.stringify(next));
+  }
 
   return (
     <DragDropProvider
@@ -50,10 +75,39 @@ export function PanelBoard({ triples }: { triples: Triple[] }) {
         const next = [...optimistic];
         const [moved] = next.splice(from, 1);
         next.splice(to, 0, moved);
-        setOptimistic(next);
-        setPanels(next);
+        commit(next);
       }}
     >
+      <div className="mb-3 flex gap-2">
+        <button
+          type="button"
+          className="rounded-full border border-border px-3 py-1 text-xs"
+          disabled={cursor === 0}
+          onClick={() => {
+            const next = history[cursor - 1];
+            if (!next) return;
+            setCursor(cursor - 1);
+            setPanels(next);
+            setOptimistic(next);
+          }}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="rounded-full border border-border px-3 py-1 text-xs"
+          disabled={cursor >= history.length - 1}
+          onClick={() => {
+            const next = history[cursor + 1];
+            if (!next) return;
+            setCursor(cursor + 1);
+            setPanels(next);
+            setOptimistic(next);
+          }}
+        >
+          Redo
+        </button>
+      </div>
       <div className="grid gap-4">
         {optimistic.map((panel, index) => (
           <SortablePanel key={panel.id} id={panel.id} index={index} title={panel.title}>

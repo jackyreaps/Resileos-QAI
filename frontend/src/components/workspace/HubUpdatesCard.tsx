@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { DreamEvolutionItem, HubUpdatesPayload } from "@/lib/types";
+import { learningToast } from "@/lib/overlay/bus";
 
 function categoryLabel(category: string): string {
   if (category === "verbal") return "Phrasing";
@@ -32,6 +33,7 @@ export function HubUpdatesCard({ hubId = "anon" }: { hubId?: string }) {
         if (cancelled) return;
         setData(payload);
         setError("");
+        if (payload.evolutions?.length) learningToast("New learning notes", `${payload.evolutions.length} items waiting`);
       })
       .catch((err: Error) => {
         if (cancelled) return;

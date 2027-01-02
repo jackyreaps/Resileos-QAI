@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { rememberAcademySession } from "@/lib/chiron";
 import type { CommonsPayload, GuildTrackRow, GuildTracksPayload, SubmitResult } from "@/lib/guilds";
+import { commonsNoted } from "@/lib/overlay/bus";
 
 type SoulRow = { soul_id: string; name: string; default_tier?: string };
 
@@ -31,6 +32,7 @@ export default function GuildsPage() {
   const loadCommons = useCallback(async (sector: string) => {
     const data = await api<CommonsPayload>(`/api/sectors/${encodeURIComponent(sector)}/commons`);
     setCommons(data);
+    commonsNoted(`Commons for ${sector}`);
   }, []);
 
   useEffect(() => {

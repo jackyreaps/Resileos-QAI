@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
+import { ShareAxes } from "@/components/hubs/ShareAxes";
 import { Button } from "@/components/ui/button";
 import { api, sessionUrl } from "@/lib/api";
 import type { TemplateRow, Triple } from "@/lib/types";
@@ -59,6 +60,7 @@ export default function HubsPage() {
         <h1 className="text-3xl font-semibold">Hubs & Templates</h1>
         <p className="mt-2 text-muted-foreground">Browse the read-only sample world and four starter memories. Forking needs a signed-in account.</p>
       </header>
+      <ShareAxes hubId="anon" soulId="anon" />
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
 

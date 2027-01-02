@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { AgentEye } from "@/components/characters/AgentEye";
@@ -37,34 +38,57 @@ type CinemaResult = {
 
 export function CinemaToolDock({
   onBuild,
-  busy,
+  busy = false,
+  compact = false,
 }: {
-  onBuild: () => void;
-  busy: boolean;
+  onBuild?: () => void;
+  busy?: boolean;
+  compact?: boolean;
 }) {
+  const [open, setOpen] = useState(!compact);
+  const router = useRouter();
+  const cinemaHref = (hash: string) => `/studio/cinema#${hash}`;
+  function build() {
+    if (onBuild) {
+      onBuild();
+      return;
+    }
+    router.push("/studio/cinema");
+  }
   return (
     <aside className="rounded-2xl border border-border bg-card p-4" data-dock="cinema">
-      <h2 className="text-sm font-medium">Cinema tools</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">Cinema tools</h2>
+        {compact ? (
+          <button type="button" className="text-xs text-muted-foreground" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            {open ? "Hide" : "Show"}
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <>
       <p className="mt-2 text-xs text-muted-foreground">
-        Timeline, queue, mix, and preview. When the spatial Studio dock from the display-layer work lands, these same controls plug in there.
+        Timeline, queue, mix, and preview. These same controls sit in the Studio tool dock.
       </p>
       <div className="mt-3 flex flex-col gap-2">
-        <Button type="button" onClick={onBuild} disabled={busy}>
+        <Button type="button" onClick={build} disabled={busy}>
           {busy ? "Building…" : "Make sequence"}
         </Button>
-        <a className="text-sm text-primary" href="#timeline">
+        <a className="text-sm text-primary" href={cinemaHref("timeline")}>
           Timeline
         </a>
-        <a className="text-sm text-primary" href="#queue">
+        <a className="text-sm text-primary" href={cinemaHref("queue")}>
           Render queue
         </a>
-        <a className="text-sm text-primary" href="#mix">
+        <a className="text-sm text-primary" href={cinemaHref("mix")}>
           Mix
         </a>
-        <a className="text-sm text-primary" href="#preview">
+        <a className="text-sm text-primary" href={cinemaHref("preview")}>
           Preview
         </a>
       </div>
+        </>
+      ) : null}
     </aside>
   );
 }

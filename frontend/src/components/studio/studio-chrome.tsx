@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
 import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
+import { VisualRigPanel } from "@/components/studio/VisualRigPanel";
 
 export function StudioChrome({
   children,
@@ -28,6 +29,7 @@ export function StudioChrome({
           <div>{sidebar}</div>
           <div className="space-y-4">
             {children}
+            <VisualRigPanel />
             <AcademyKonvaLayers />
             {panels}
           </div>

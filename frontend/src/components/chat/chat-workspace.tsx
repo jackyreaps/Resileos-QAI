@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { TrialBanner } from "@/components/trial-banner";
 import { Button } from "@/components/ui/button";
 import { HubUpdatesCard } from "@/components/workspace/HubUpdatesCard";
 import { api, sessionUrl } from "@/lib/api";
-import { csrfHeaders } from "@/lib/session";
+import { csrfHeaders, loadSession } from "@/lib/session";
 import { routeIntent } from "@/lib/intent";
 import type {
   ChatReply,
@@ -86,6 +87,7 @@ export function ChatWorkspace() {
   const [busyLabel, setBusyLabel] = useState("Working…");
   const [error, setError] = useState("");
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [conversations, setConversations] = useState<Array<{ id?: string; title?: string }>>([]);
   const [timeline, setTimeline] = useState<Checkpoint[]>([]);
   const [triples, setTriples] = useState<Triple[]>([]);
   const [recallOpen, setRecallOpen] = useState(searchParams.get("recall") === "1");
@@ -115,6 +117,25 @@ export function ChatWorkspace() {
   }, [turns, busy, proposals, toast]);
 
   useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("resileos.chat.draft") || "null") as { input?: string; turns?: Turn[] } | null;
+        if (saved?.input) setInput(saved.input);
+        if (saved?.turns?.length) setTurns(saved.turns);
+      } catch {
+        /* ignore */
+      }
+      const ask = searchParams.get("ask");
+      if (ask) setInput(ask);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [searchParams]);
+
+  useEffect(() => {
+    window.localStorage.setItem("resileos.chat.draft", JSON.stringify({ input, turns: turns.slice(-40) }));
+  }, [input, turns]);
+
+  useEffect(() => {
     api<{ templates?: TemplateRow[] }>(sessionUrl("demo/templates"))
       .then(async (data) => {
         setTemplates(data.templates || []);
@@ -126,6 +147,15 @@ export function ChatWorkspace() {
     api<{ triples?: Triple[] }>(sessionUrl("demo"))
       .then((data) => setTriples(data.triples || []))
       .catch(() => setTriples([]));
+    loadSession()
+      .then(async (me) => {
+        if (!me.signed_in || !me.email) return;
+        const data = await api<{ conversations?: Array<{ id?: string; title?: string }> }>(
+          sessionUrl(`conversations?username=${encodeURIComponent(me.email)}&hub_id=anon`),
+        );
+        setConversations(data.conversations || []);
+      })
+      .catch(() => setConversations([]));
   }, []);
 
   useEffect(() => {
@@ -428,6 +458,18 @@ export function ChatWorkspace() {
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-3">
             <HubUpdatesCard hubId="anon" />
+            {conversations.length ? (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-muted-foreground">Saved chats</div>
+                {conversations.slice(0, 6).map((row) => (
+                  <a key={row.id || row.title} href={`/chat?conversation=${encodeURIComponent(row.id || "")}`} className="block rounded-xl border border-border p-3 text-sm hover:bg-muted">
+                    {row.title || row.id}
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Saved chats appear here after you sign in.</p>
+            )}
             {templates.map((tpl) => (
               <a key={tpl.id} href={`/chat?template=${tpl.id}`} className="block rounded-xl border border-border p-3 hover:bg-muted">
                 <div className="text-sm font-medium">{tpl.title}</div>
@@ -544,9 +586,13 @@ export function ChatWorkspace() {
           ) : null}
           {proof ? (
             <div className="max-w-3xl rounded-2xl border border-border bg-card p-4 text-sm">
-              Shared proof ready.{" "}
+              Shared receipt ready.{" "}
               <a className="text-primary underline" href="/proof">
-                Open the proof checker
+                Open the receipt checker
+              </a>
+              {" · "}
+              <a className="text-primary underline" href="/files">
+                My files
               </a>
               <details className="mt-2">
                 <summary className="cursor-pointer text-xs">Details</summary>
@@ -555,7 +601,7 @@ export function ChatWorkspace() {
             </div>
           ) : null}
           {savedNote ? <p className="text-sm text-muted-foreground">{savedNote}</p> : null}
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          {error ? <TrialBanner message={error} /> : null}
         </div>
 
         <div className="border-t border-border p-3">
@@ -594,6 +640,7 @@ export function ChatWorkspace() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Ask a question, paste a website, or drop in notes"
+              data-coach="chat-ask"
               className="min-h-12 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
             />
             <Button type="submit" disabled={busy}>

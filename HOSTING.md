@@ -114,7 +114,7 @@ export CLOUDFLARE_ACCOUNT_ID='...'
 export CLOUDFLARE_KV_NAMESPACE_ID='463f5f1f1d0a484fb3b9a8e79f0fc413'
 export RESILEOS_KV_CACHE_TTL='30'          # optional, seconds
 export RESILEOS_PROXY_SECRET='...'         # same value as the Pages secret
-export RESILEOS_TRIAL_DAILY_LIMIT='20'     # optional, per IP per UTC day
+export RESILEOS_TRIAL_DAILY_LIMIT='200'    # optional, per IP per UTC day
 ```
 
 Optional self-improvement sinks (any one can stay unset; see [docs/self-improvement.md](docs/self-improvement.md)):

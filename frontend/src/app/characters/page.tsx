@@ -6,6 +6,7 @@ import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
 import { AgentStrip } from "@/components/characters/AgentStrip";
 import { CredentialSetupModal } from "@/components/characters/CredentialSetupModal";
 import { SquadCard } from "@/components/characters/SquadCard";
+import { CommitmentCard } from "@/components/party/CommitmentCard";
 import { TaskPlanApprovalCard } from "@/components/characters/TaskPlanApprovalCard";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -39,6 +40,7 @@ export default function CharactersPage() {
   const [pending, setPending] = useState<PendingApproval | null>(null);
   const [party, setParty] = useState<string[]>([]);
   const [lastStep, setLastStep] = useState("");
+  const [plan, setPlan] = useState<{ intent?: string; routed_soul_id?: string | null; formed?: boolean }>({});
 
   const current = useMemo(() => agents.find((row) => row.soul_id === selected) || agents[0], [agents, selected]);
 
@@ -190,7 +192,7 @@ export default function CharactersPage() {
                   {current.bound_obols?.includes(obol.slot_id) ? "Rebind" : "Bind"} {obol.human_label}
                 </Button>
               ))}
-              <Button type="button" size="sm" onClick={() => runTask(current.role_title?.includes("Studio") ? "preview_scene" : "monid_runner")}>
+              <Button type="button" size="sm" data-coach="agents-task" onClick={() => runTask(current.role_title?.includes("Studio") ? "preview_scene" : "monid_runner")}>
                 Run read
               </Button>
               {current.role_title?.includes("Studio") ? (
@@ -218,7 +220,8 @@ export default function CharactersPage() {
             </div>
           </article>
           <div className="grid gap-4">
-            <SquadCard members={party} lastStep={lastStep} tick={overlay.squadTick} />
+            <CommitmentCard />
+            <SquadCard members={party} lastStep={lastStep} tick={overlay.squadTick} plan={plan} />
             {overlay.hint ? <p className="text-xs text-muted-foreground">{overlay.hint}</p> : null}
             {pending ? (
               <TaskPlanApprovalCard
@@ -241,6 +244,10 @@ export default function CharactersPage() {
                     body: JSON.stringify({ members }),
                   });
                   setParty(members);
+                  const nextPlan = await api<{ intent?: string; routed_soul_id?: string | null; formed?: boolean }>(
+                    `/api/agents/${encodeURIComponent(members[0])}/party/plan?intent=fact_audit`,
+                  );
+                  setPlan(nextPlan);
                 } catch (err) {
                   setError(err instanceof Error ? err.message : "Party refused");
                 }

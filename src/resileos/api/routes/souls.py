@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from resileos.agents.commitment import check_gate
 from resileos.agents.compute_gate import ComputeGate
 from resileos.agents.contracts import emit_for_output
-from resileos.agents.schemas import list_blueprints
+from resileos.agents.schemas import RENDER_TIERS, list_blueprints
 from resileos.agents.soul_store import default_soul_store
 from resileos.agents.task_executor import TaskExecutor
 from resileos.spectral.types_and_proxy import TitanosReadView
@@ -71,6 +72,21 @@ def register_soul_routes(
     @app.put("/api/souls/{soul_id}", dependencies=deps)
     def update_soul(soul_id: str, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         store = default_soul_store()
+        wanted = payload.get("default_tier")
+        if wanted is not None:
+            tier = str(wanted)
+            if tier not in RENDER_TIERS:
+                raise HTTPException(400, "unknown render tier")
+            if not check_gate(store.commitment, "render", render_tier=tier):
+                raise HTTPException(403, "render tier exceeds commitment cap")
+        costume = payload.get("equipped_costume")
+        if costume:
+            try:
+                wardrobe = {item.costume_id for item in store.get(soul_id).wardrobe}
+            except KeyError as exc:
+                raise HTTPException(404, "unknown soul") from exc
+            if str(costume) not in wardrobe:
+                raise HTTPException(400, "costume is not in this Soul wardrobe")
         try:
             store.update(soul_id, payload)
             return store.public_view(soul_id)
@@ -78,6 +94,43 @@ def register_soul_routes(
             raise HTTPException(404, "unknown soul") from exc
         except PermissionError as exc:
             raise HTTPException(403, str(exc)) from exc
+
+    @app.get("/api/souls/{soul_id}/chronicle", dependencies=deps)
+    def soul_chronicle(soul_id: str) -> dict[str, Any]:
+        store = default_soul_store()
+        try:
+            view = store.public_view(soul_id)
+        except KeyError as exc:
+            raise HTTPException(404, "unknown soul") from exc
+        chain = list(store.chains.get(soul_id) or [])
+        birth = str((chain[0] or {}).get("hash") or view.get("checkpoint_hash") or "")
+        skills = view.get("skills") or []
+        wardrobe = view.get("wardrobe") or []
+        events = [
+            {"kind": "birth", "label": f"Born at {birth[:8]}…" if birth else "Born"},
+            {
+                "kind": "skill",
+                "label": f"{len(skills)} verified skill sequence" + ("" if len(skills) == 1 else "s"),
+            },
+        ]
+        if view.get("equipped_costume"):
+            events.append({"kind": "costume", "label": f"Wearing {view.get('equipped_costume')}"})
+        elif wardrobe:
+            events.append({"kind": "costume", "label": f"{len(wardrobe)} costume pack" + ("" if len(wardrobe) == 1 else "s")})
+        return {
+            "soul_id": soul_id,
+            "name": view.get("name"),
+            "birth_hash": birth,
+            "checkpoint_hash": view.get("checkpoint_hash"),
+            "chain_length": len(chain),
+            "derivations": max(0, len(chain) - 1),
+            "skills": skills,
+            "wardrobe": wardrobe,
+            "equipped_costume": view.get("equipped_costume"),
+            "default_tier": view.get("default_tier"),
+            "parent_soul_id": view.get("parent_soul_id"),
+            "events": events,
+        }
 
     @app.delete("/api/souls/{soul_id}", dependencies=deps)
     def delete_soul(soul_id: str) -> dict[str, Any]:

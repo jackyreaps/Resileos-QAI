@@ -1,4 +1,5 @@
 import { csrfHeaders } from "./session";
+import { friendlyApiMessage } from "./trial";
 
 export class ApiError extends Error {
   status: number;
@@ -42,7 +43,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         });
       });
     }
-    throw new ApiError(detail, res.status, body);
+    throw new ApiError(friendlyApiMessage(res.status, body, detail), res.status, body);
   }
   return body as T;
 }

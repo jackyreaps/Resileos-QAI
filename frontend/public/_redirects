@@ -1,0 +1,16 @@
+/souls/:id /souls/_/ 200
+/souls/:id/ /souls/_/ 200
+/souls/:id/text /souls/_/text/ 200
+/souls/:id/text/ /souls/_/text/ 200
+/souls/:id/history /souls/_/history/ 200
+/souls/:id/history/ /souls/_/history/ 200
+/souls/:id/studio /souls/_/studio/ 200
+/souls/:id/studio/ /souls/_/studio/ 200
+/souls/:id/video /souls/_/video/ 200
+/souls/:id/video/ /souls/_/video/ 200
+/souls/:id/world /souls/_/world/ 200
+/souls/:id/world/ /souls/_/world/ 200
+/souls/:id/game /souls/_/game/ 200
+/souls/:id/game/ /souls/_/game/ 200
+/souls/:id/chronicle /souls/_/chronicle/ 200
+/souls/:id/chronicle/ /souls/_/chronicle/ 200

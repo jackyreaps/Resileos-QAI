@@ -56,9 +56,10 @@ export default function PricingPage() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10">
       <header>
-        <h1 className="text-3xl font-semibold">Pricing</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
-          Start free in Chat. Plus is $20/mo. Pro API is $79/mo and is the plan that unlocks X-API-Key. A $5 credit pack is a one-time add-on.
+        <h1 id="pricing" className="text-3xl font-semibold">Pricing</h1>
+        <p id="start" className="mt-2 max-w-2xl text-muted-foreground">
+          Start free. Plus is $20/mo for hosted memory. Pro API is $79/mo and is the plan that unlocks a programmatic key. A $5 credit pack is a one-time add-on.
+          Free includes 500 steps a day. Plus includes 20,000 steps a month. Pro API includes 100,000 steps a month.
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-3">
