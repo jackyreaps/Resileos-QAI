@@ -6,6 +6,7 @@ import { Command } from "cmdk";
 
 import { GlassNav } from "@/components/glass-nav";
 import { APPS } from "@/lib/apps";
+import { WORLDS_COMMANDS } from "@/lib/worlds/commands";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -65,6 +66,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 Search saved facts in Chat
               </Command.Item>
+              {WORLDS_COMMANDS.map((command) => (
+                <Command.Item
+                  key={command.id}
+                  value={command.label}
+                  className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"
+                  onSelect={() => {
+                    setOpen(false);
+                    router.push(command.href);
+                  }}
+                >
+                  {command.label}
+                </Command.Item>
+              ))}
               <Command.Item
                 value="Cinema"
                 className="cursor-pointer rounded-xl px-3 py-2 text-sm data-[selected=true]:bg-muted"

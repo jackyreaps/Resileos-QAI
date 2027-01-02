@@ -99,6 +99,8 @@ def _allowed(source: str, namespace: str) -> bool:
         return _ns_matches(ns, "trial:")
     if src == "guild":
         return _ns_matches(ns, "sector:")
+    if src == "world_forge":
+        return _ns_matches(ns, "world:")
     if src == "shard_dispatcher":
         return _ns_matches(ns, "compute:")
     if src == "merit_settlement":
