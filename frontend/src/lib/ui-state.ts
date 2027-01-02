@@ -26,10 +26,16 @@ export function writeUiState(patch: Partial<UiState>): UiState {
   return next;
 }
 
+function canonicalPath(path: string): string {
+  if (path === "/cinema" || path === "/cinema/") return "/studio/cinema";
+  return path;
+}
+
 export function rememberVisit(path: string): UiState {
   const current = readUiState();
-  const recents = [path, ...current.recents.filter((item) => item !== path)].slice(0, 8);
-  return writeUiState({ recents, lastPath: path });
+  const nextPath = canonicalPath(path);
+  const recents = [nextPath, ...current.recents.map(canonicalPath).filter((item) => item !== nextPath)].slice(0, 8);
+  return writeUiState({ recents, lastPath: nextPath });
 }
 
 export function toggleFavorite(path: string): UiState {

@@ -13,6 +13,7 @@ import { summarizeLines } from "@/lib/ai";
 import { api, sessionUrl } from "@/lib/api";
 import { readAcademySession, type TrialsPayload } from "@/lib/chiron";
 import { fetchComputeStatus, fetchGuardStatus, fetchTunerStatus } from "@/lib/reliability";
+import { friendlyApiMessage } from "@/lib/trial";
 import type { GuildTracksPayload } from "@/lib/guilds";
 import type { HubUpdatesPayload, TemplateRow, Triple } from "@/lib/types";
 
@@ -179,7 +180,8 @@ export function LiveAppWindow({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Live state is unavailable.");
+          const message = err instanceof Error ? err.message : "Live state is unavailable.";
+          setError(friendlyApiMessage(/api key|401|sign in/i.test(message) ? 401 : 0, null, message));
           setLines(["Live state is unavailable."]);
         }
       }

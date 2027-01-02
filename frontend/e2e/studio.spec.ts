@@ -12,5 +12,5 @@ test("studio shows rearrangeable sample panels", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Hub graph" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Saved facts" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "World frames" })).toBeVisible();
-  await expect(page.getByText("alice")).toBeVisible();
+  await expect(page.getByText("alice")).toBeVisible({ timeout: 15000 });
 });

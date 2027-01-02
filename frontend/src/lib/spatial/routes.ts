@@ -96,6 +96,7 @@ export function hrefForLevel(level: ScaleLevel, place: SpatialPlace): string {
   if (level === 4) {
     if (soulId) return `/souls/${soulId}/${place.tool && place.tool !== "talk" && place.tool !== "game" ? place.tool : "studio"}`;
     if (place.projectId === "video") return "/video";
+    if (place.projectId === "cinema") return "/studio/cinema";
     return "/studio";
   }
   return soulId ? `/souls/${soulId}/game` : "/game";

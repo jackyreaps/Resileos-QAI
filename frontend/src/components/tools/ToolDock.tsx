@@ -14,15 +14,8 @@ export function ToolDock() {
   const router = useRouter();
   const tools = toolsForPath(pathname);
   const suggestions = localSuggestions(pathname);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const cinema = (pathname.startsWith("/studio") && !pathname.startsWith("/studio/cinema")) || pathname.startsWith("/video");
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      if (window.innerWidth < 768) setOpen(false);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -42,14 +35,19 @@ export function ToolDock() {
     <aside className="pointer-events-none fixed bottom-3 left-3 z-40 max-w-[min(22rem,calc(100vw-1.5rem))] space-y-2">
       {cinema ? (
         <div className="pointer-events-auto">
-          <CinemaToolDock />
+          <CinemaToolDock compact />
         </div>
       ) : null}
       {tools.length ? (
         <div className="pointer-events-auto rounded-2xl border border-border bg-card/95 p-3 shadow-lg">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-medium">Tools for this room</div>
-            <button type="button" className="text-xs text-muted-foreground" onClick={() => setOpen((value) => !value)}>
+            <button
+              type="button"
+              className="text-xs text-muted-foreground"
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
+            >
               {open ? "Hide" : "Show"}
             </button>
           </div>

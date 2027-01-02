@@ -22,6 +22,8 @@ test("L1 zoom hud is present", async ({ page }) => {
 test("L1 tool dock and command search", async ({ page }) => {
   await page.goto("/chat");
   await expect(page.getByText("Tools for this room")).toBeVisible();
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page.getByRole("link", { name: /Ask a question/ })).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page.getByPlaceholder("Jump to an app, tool, or ask a question…")).toBeVisible();
 });
