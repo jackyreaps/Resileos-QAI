@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Resileos frontend
+
+- App Router UI lives in `src/app`. Public docs live in `content/docs` and render at `/docs`.
+- Browser API calls go through same-origin `/api/*`. Pages Functions own those routes in production.
+- Static export: `PAGES_STATIC_EXPORT=1` plus `scripts/pages-build.mjs`. Keep docs search as a static `/api/search` file.
+- Tests: `npm test` (Node BFF + Vitest), `npm run e2e` (Playwright), `npm run lhci` (Lighthouse scores).
+- Do not commit secrets. Use `.env.example` placeholders only.

@@ -41,11 +41,14 @@ Apollo, Eat, or the cascade address.
 - Dream replay does not call `learn`.
 - Query-time `as_of` is not copied into `valid_from`.
 
-Routes: `/api/v1/spectral/crawl/step`, `/context/compact`,
-`/temporal/*`, `/zeus/commit`. Crawl slices enter the dormancy
-channel so dream replay has a ledger. A rejected Eat decision returns
-422 and does not write. Perception and chiral grafting stay callable
-from `resileos.spectral`; they have no HTTP route in the packets.
+Routes: `/api/v1/spectral/status`, `/crawl/step`, `/crawl/http`,
+`/context/compact`, `/temporal/*`, `/zeus/commit`. Crawl slices enter
+the dormancy channel so dream replay has a ledger. A rejected Eat
+decision returns 422 and does not write. Perception and chiral
+grafting stay callable from `resileos.spectral`; they have no HTTP
+route in the packets. Pages proxies `/api/v1/spectral/*` to the
+FastAPI host. HTTP crawl honors robots.txt, times out, and tags every
+page `UNVERIFIED_EXTERNAL`.
 
 HTTP crawl keeps the crawler fail-closed necessity default, so a
 Titanos `ACCEPTED` hop parks as `SCAFFOLD` until a caller supplies a

@@ -27,6 +27,7 @@ ACTION_OPERATION = {
     "render_2d": "render_2d",
     "render_25d": "render_25d",
     "render_3d": "render_3d",
+    "cinema_sequence": "cinema_sequence",
 }
 
 

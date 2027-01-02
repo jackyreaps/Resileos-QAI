@@ -12,8 +12,10 @@ import base64
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
 
 from resileos.agents.schemas import CANDIDATE_DREAM, LEARNED_STRUCTURAL, UNVERIFIED_EXTERNAL
@@ -21,6 +23,45 @@ from resileos.agents.schemas import CANDIDATE_DREAM, LEARNED_STRUCTURAL, UNVERIF
 SYNC_EVERY_DREAM_CYCLES = 5
 MAX_ACTIVE_KEYS = 2
 SIGNING_KEY_REGISTRY = "schemas/registry/signing-keys.v1.json"
+
+# Canonical alias charset: hyphens, matching guild-system
+# issuer_moniker / beneficiary_moniker (`^[a-z0-9-]+$`) plus the 2–32 length.
+# Keep this the single runtime constant.
+MONIKER_ALIAS_PATTERN = r"^[a-z0-9-]{2,32}$"
+MONIKER_ID_PATTERN = r"^[a-z0-9_]{1,12}$"
+GUILD_MONIKER_PATTERN = r"^[a-z0-9-]+$"
+MONIKER_ALIAS_RE = re.compile(MONIKER_ALIAS_PATTERN)
+MONIKER_ID_RE = re.compile(MONIKER_ID_PATTERN)
+GUILD_MONIKER_RE = re.compile(GUILD_MONIKER_PATTERN)
+
+# Tunable social/dream parameters. Dream cycles may SUGGEST changes; a human
+# or quorum must approve before the live values move. Invariants below are
+# never data-tunable.
+SOCIAL_CONSENSUS_PARAMS: dict[str, float | int] = {
+    "hub_n": 2,
+    "hub_confidence": 0.75,
+    "legion_n": 5,
+    "legion_confidence": 0.80,
+    "global_n": 3,
+    "global_confidence": 0.90,
+    "recency_days": 30,
+    "heterogeneity_share": 0.30,
+    "pause_invalid_ratio": 0.25,
+    "pause_window_seconds": 3600,
+    "report_frequency_minutes": 15,
+    "merit_decay_rate": 0.05,
+}
+
+SOCIAL_INVARIANT_NAMES: tuple[str, ...] = (
+    "subset_check",
+    "creator_dedup",
+    "rslz_gate_boundary_table",
+    "residual_hash_verify",
+    "ed25519_verify",
+    "append_only_chain",
+    "no_auto_resume",
+)
+SOCIAL_INVARIANTS = MappingProxyType({name: True for name in SOCIAL_INVARIANT_NAMES})
 
 TIER_LIMITS: dict[str, dict[str, object]] = {
     "VISITOR": {
@@ -95,6 +136,35 @@ CREST_MAP: dict[str, str] = {
     "guild_master": "3d_high_fidelity",
 }
 
+# Operational knobs. Dream-cycle tuning may change these after a human
+# approval. ``scripts/gen_contracts.py`` is the only regenerator.
+RELIABILITY_PARAMS: dict[str, float | int] = {
+    "settlement_batch_size": 50,
+    "merit_decay_ratio": 0.10,
+    "pause_invalid_ratio": 0.25,
+    "pause_window_seconds": 3600,
+    "anomaly_window_seconds": 900,
+    "dream_metrics_days": 7,
+    "dream_idle_threshold_min": 15,
+    "dream_min_turns": 5,
+}
+
+# Locked. Tuning never rewrites these, and gen_contracts refuses drift.
+LOCKED_INVARIANTS: dict[str, object] = {
+    "subset_check": "12subset9subset3",
+    "creator_dedup": True,
+    "rslz_gate_table": True,
+    "residual_hash_verify": True,
+    "ed25519_verify": True,
+    "append_only_chain": True,
+    "no_auto_resume": True,
+    "waist": 36,
+    "phi_ranking_only": True,
+    "penrose_orientation_only": True,
+    "fibonacci_marks": (8, 13),
+    "hash_chain": "residual_hash>scene_graph_hash>render_hash",
+}
+
 try:
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -139,6 +209,11 @@ def _evidence(artifact_ref: str, log_ref: str) -> dict[str, str]:
     }
 
 
+def emit_moniker_slug(slug: str) -> str:
+    """Normalize an internal Soul slug to the guild hyphen moniker charset."""
+    return str(slug or "").strip().replace("_", "-")
+
+
 def emit_merit_candidate(
     *,
     artifact_ref: str,
@@ -158,9 +233,9 @@ def emit_merit_candidate(
     payload = {
         "candidate_version": 1,
         "issuer_guild": issuer_guild,
-        "issuer_moniker": issuer_moniker,
+        "issuer_moniker": emit_moniker_slug(issuer_moniker),
         "beneficiary_guild": beneficiary_guild,
-        "beneficiary_moniker": beneficiary_moniker,
+        "beneficiary_moniker": emit_moniker_slug(beneficiary_moniker),
         "artifact_ref": artifact_ref,
         "artifact_hash": digest,
         "verification_evidence": _evidence(artifact_ref, log_ref),
@@ -214,10 +289,10 @@ def emit_attestation(
     doc: dict[str, Any] = {
         "attestation_version": 1,
         "issuer_guild": issuer_guild,
-        "issuer_moniker": issuer_moniker,
+        "issuer_moniker": emit_moniker_slug(issuer_moniker),
         "signing_key_id": signing_key_id,
         "beneficiary_guild": beneficiary_guild,
-        "beneficiary_moniker": beneficiary_moniker,
+        "beneficiary_moniker": emit_moniker_slug(beneficiary_moniker),
         "artifact_ref": artifact_ref,
         "artifact_hash": artifact,
         "verification_evidence": {

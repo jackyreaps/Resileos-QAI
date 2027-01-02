@@ -27,7 +27,11 @@ export async function summarizeLines(title: string, lines: string[]): Promise<st
 
 export function localSuggestions(pathname: string): string[] {
   if (pathname.startsWith("/chat")) return ["Ask a sample question", "Check a public page", "Review overnight notes"];
-  if (pathname.startsWith("/studio")) return ["Swap the picture style", "Share a costume pack", "Rearrange panels"];
+  if (pathname.startsWith("/studio/cinema")) return ["Build the cinema beat", "Check the mix", "Open the preview"];
+  if (pathname.startsWith("/studio")) return ["Swap the picture style", "Share a costume pack", "Open cinema"];
+  if (pathname.startsWith("/compute")) return ["See which nodes are paused", "Check pending settlement"];
+  if (pathname.startsWith("/guard")) return ["Read the latest gate", "See the 15-minute window"];
+  if (pathname.startsWith("/tuner")) return ["Review waiting suggestions", "Approve only after a person checks"];
   if (pathname.startsWith("/souls")) return ["Talk to this Soul", "Open the chronicle", "Try a costume"];
   if (pathname.startsWith("/characters")) return ["See remaining steps", "Form a party", "Run a safe read"];
   if (pathname.startsWith("/hubs")) return ["Set sharing for this hub", "Fork a starter memory"];

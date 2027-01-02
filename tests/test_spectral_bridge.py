@@ -524,7 +524,9 @@ def test_live_app_registers_spectral_routes_and_hides_learn(client, monkeypatch)
 
     paths = {getattr(route, "path", None) for route in app_module.app.routes}
     for path in (
+        "/api/v1/spectral/status",
         "/api/v1/spectral/crawl/step",
+        "/api/v1/spectral/crawl/http",
         "/api/v1/spectral/context/compact",
         "/api/v1/spectral/temporal/dormancy",
         "/api/v1/spectral/temporal/dream",

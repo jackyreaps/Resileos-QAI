@@ -12,7 +12,9 @@ import { MedallionAvatar } from "@/components/souls/MedallionAvatar";
 import { CapabilityMarquee } from "@/components/home/CapabilityMarquee";
 import { LiveProbeSandbox } from "@/components/home/LiveProbeSandbox";
 import { PulseLottie } from "@/components/visual/PulseLottie";
+import { ReliabilityDock } from "@/components/reliability/ReliabilityDock";
 import { SpatialCanvas } from "@/components/spatial/SpatialCanvas";
+import { APPS } from "@/lib/apps";
 import { LazyHeroScene } from "@/components/visual/LazyHeroScene";
 import { LiquidSurface } from "@/components/visual/LiquidSurface";
 import { MeshBackdrop } from "@/components/visual/MeshBackdrop";
@@ -79,6 +81,9 @@ export function HomeShowcase() {
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild>
+                <Link href="/chat">Open Chat</Link>
+              </Button>
+              <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
                 <Link href="/souls">Talk to a Soul</Link>
               </Button>
               <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
@@ -155,6 +160,22 @@ export function HomeShowcase() {
 
         <CapabilityMarquee />
         <LiveProbeSandbox />
+
+        <section className="below-fold space-y-4">
+          <ReliabilityDock />
+          <div className="grid gap-3 sm:grid-cols-3">
+            {APPS.filter((app) => app.href === "/compute" || app.href === "/guard" || app.href === "/tuner").map((app) => (
+              <Link
+                key={app.href}
+                href={app.href}
+                className="rounded-2xl border border-border bg-card p-4 hover:border-primary/40"
+              >
+                <div className="font-medium">{app.name}</div>
+                <p className="mt-1 text-sm text-muted-foreground">{app.blurb}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
 
         <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="rounded-3xl border border-border bg-card p-5">

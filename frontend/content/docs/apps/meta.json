@@ -1,0 +1,21 @@
+{
+  "title": "App guides",
+  "pages": [
+    "index",
+    "home",
+    "chat",
+    "hubs",
+    "studio",
+    "proof",
+    "characters",
+    "academy",
+    "guilds",
+    "crawler",
+    "compute",
+    "guard",
+    "tuner",
+    "kin",
+    "pricing",
+    "sign-in"
+  ]
+}

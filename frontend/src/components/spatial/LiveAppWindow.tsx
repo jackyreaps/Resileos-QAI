@@ -12,6 +12,7 @@ import { WorldCanvas } from "@/components/world/WorldCanvas";
 import { summarizeLines } from "@/lib/ai";
 import { api, sessionUrl } from "@/lib/api";
 import { readAcademySession, type TrialsPayload } from "@/lib/chiron";
+import { fetchComputeStatus, fetchGuardStatus, fetchTunerStatus } from "@/lib/reliability";
 import type { GuildTracksPayload } from "@/lib/guilds";
 import type { HubUpdatesPayload, TemplateRow, Triple } from "@/lib/types";
 
@@ -31,7 +32,12 @@ export type LiveKind =
   | "files"
   | "research"
   | "social"
-  | "improve";
+  | "improve"
+  | "cinema"
+  | "docs"
+  | "compute"
+  | "guard"
+  | "tuner";
 
 type AgentRow = { soul_id: string; name: string; role_title?: string };
 
@@ -138,6 +144,27 @@ export function LiveAppWindow({
           nextLines = ["Hub sharing is ready: person and group choices.", "The commons feed is still landing."];
         } else if (kind === "studio" || kind === "game") {
           nextLines = [kind === "studio" ? "Live picture layers" : "Live play world"];
+        } else if (kind === "cinema") {
+          const res = await fetch(sessionUrl("studio/cinema"), { credentials: "same-origin" });
+          const data = (await res.json().catch(() => ({}))) as { label?: string; jobs?: unknown[]; detail?: string };
+          nextLines = res.ok
+            ? [data.label || "Cinema ready", `${(data.jobs || []).length} job(s) in the queue`]
+            : [data.detail || "Open Cinema to see the timeline."];
+        } else if (kind === "docs") {
+          nextLines = ["Plain-language guides and the API.", "Search stays on the docs pages."];
+        } else if (kind === "compute") {
+          const status = await fetchComputeStatus();
+          nextLines = [
+            `${status.nodes.length} node(s)`,
+            `${status.settlement.pending}/${status.settlement.batch_size} pending settlement`,
+            status.shedder.paused_global ? "Dispatch paused" : "Dispatch open",
+          ];
+        } else if (kind === "guard") {
+          const status = await fetchGuardStatus();
+          nextLines = [status.latest?.gate || "OK", `${status.events} inspect(s) in the window`];
+        } else if (kind === "tuner") {
+          const status = await fetchTunerStatus();
+          nextLines = [`${status.suggestions.length} suggestion(s) waiting`, status.approved ? "A person approved the last change" : "No approved change yet"];
         } else if (kind === "improve") {
           const res = await fetch("/api/improve/queue", { credentials: "same-origin" });
           const data = (await res.json().catch(() => ({}))) as { plain?: string; items?: Array<{ title?: string }>; detail?: string };

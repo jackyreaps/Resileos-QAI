@@ -12,6 +12,12 @@ export const PROJECTS = [
   { id: "souls", name: "Souls", blurb: "Talk with a character", href: "/souls" },
   { id: "chat", name: "Chat", blurb: "Ask and save facts", href: "/chat" },
   { id: "studio", name: "Studio", blurb: "Pictures and panels", href: "/studio" },
+  { id: "cinema", name: "Cinema", blurb: "Timeline, mix, and preview", href: "/studio/cinema" },
+  { id: "compute", name: "Compute", blurb: "Shard dispatch and settlement", href: "/compute" },
+  { id: "guard", name: "Guard", blurb: "Residual guard window", href: "/guard" },
+  { id: "tuner", name: "Tuner", blurb: "Dream-cycle suggestions", href: "/tuner" },
+  { id: "docs", name: "Docs", blurb: "Guides and the API", href: "/docs" },
+  { id: "commons", name: "Commons", blurb: "Share and remix a hub", href: "/commons" },
   { id: "academy", name: "Academy", blurb: "Trials and guilds", href: "/academy" },
   { id: "hubs", name: "Hubs", blurb: "Starter memories", href: "/hubs" },
   { id: "video", name: "Video", blurb: "Plan a short clip", href: "/video" },
@@ -58,6 +64,9 @@ export function placeFromPath(pathname: string): SpatialPlace {
   }
   if (parts[0] === "video") {
     return { level: 4, projectId: "video", soulId: "", tool: "video", href: "/video" };
+  }
+  if (parts[0] === "studio" && parts[1] === "cinema") {
+    return { level: 4, projectId: "cinema", soulId: "", tool: "cinema", href: "/studio/cinema" };
   }
   if (parts[0] === "studio") {
     return { level: 4, projectId: "studio", soulId: "", tool: "studio", href: "/studio" };

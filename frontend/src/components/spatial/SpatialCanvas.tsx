@@ -163,6 +163,7 @@ export function SpatialCanvas() {
 
   return (
     <div
+      data-testid="spatial-canvas"
       className="relative h-[min(78vh,760px)] overflow-hidden rounded-[2rem] border border-border bg-[#0b1220] text-white"
       onWheel={(event) => {
         event.preventDefault();

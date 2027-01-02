@@ -25,8 +25,14 @@ export const CORE_WINDOWS: MiniWindowSpec[] = [
   { id: "app:guilds", label: "Guilds", kind: "guilds", href: "/academy/guilds", x: 160, y: 180, packet: "guilds" },
   { id: "app:social", label: "Shared learning", kind: "social", href: "/hubs", x: 360, y: 40, packet: "social" },
   { id: "app:studio", label: "Studio", kind: "studio", href: "/studio", x: 40, y: -160, packet: "world" },
+  { id: "app:cinema", label: "Cinema", kind: "cinema", href: "/studio/cinema", x: 120, y: -240, packet: "world" },
   { id: "app:video", label: "Video", kind: "video", href: "/video", x: 200, y: -180, packet: "world" },
   { id: "app:game", label: "Play", kind: "game", href: "/game", x: 80, y: 40, packet: "world" },
+  { id: "app:commons", label: "Commons", kind: "social", href: "/commons", x: 400, y: 140, packet: "social" },
+  { id: "app:docs", label: "Docs", kind: "docs", href: "/docs", x: -400, y: 80, packet: "docs" },
+  { id: "app:compute", label: "Compute", kind: "compute", href: "/compute", x: -40, y: 260, packet: "reliability" },
+  { id: "app:guard", label: "Guard", kind: "guard", href: "/guard", x: 80, y: 280, packet: "reliability" },
+  { id: "app:tuner", label: "Tuner", kind: "tuner", href: "/tuner", x: 200, y: 260, packet: "reliability" },
   { id: "app:improve", label: "Improvements", kind: "improve", href: "/improve", x: -320, y: -160, packet: "improve" },
 ];
 

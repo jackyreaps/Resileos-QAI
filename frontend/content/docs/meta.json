@@ -1,0 +1,11 @@
+{
+  "title": "Resileos Docs",
+  "pages": [
+    "index",
+    "getting-started",
+    "how-it-works",
+    "apps",
+    "api",
+    "developers"
+  ]
+}

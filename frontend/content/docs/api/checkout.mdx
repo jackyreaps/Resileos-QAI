@@ -1,0 +1,18 @@
+---
+title: Checkout API
+description: Start a Stripe Checkout Session for Plus, Pro API, or the credit pack.
+---
+
+`POST /api/create-checkout-session`
+
+```json
+{ "plan": "plus" }
+```
+
+Plans: `plus`, `pro_api`, `topup_5`.
+
+A ready environment returns `{ "url": "https://checkout.stripe.com/..." }`. The Pricing page then sends the browser there.
+
+If Stripe is not configured, the route returns 503 and a plain message such as **Stripe is not configured in this preview**. Pricing shows that message. It does not invent a payment page.
+
+Checkout secrets stay in the Pages dashboard. They are not in this repository.

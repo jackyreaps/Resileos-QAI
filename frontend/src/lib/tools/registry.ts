@@ -25,6 +25,13 @@ export const APP_TOOLS: AppTool[] = [
   { id: "studio-rig", app: "studio", name: "Swap picture style", blurb: "Hot-swap the visual rig tier for this Soul.", href: "/studio", api: "PUT /api/souls/{id}", status: "live" },
   { id: "studio-costume", app: "studio", name: "Share a costume pack", blurb: "Copy a Styx-safe costume descriptor.", href: "/studio", status: "live" },
   { id: "studio-dream", app: "studio", name: "Review learning notes", blurb: "Open hub dream updates and approve a change.", href: "/chat", api: "GET /api/hub/updates", status: "live" },
+  { id: "studio-cinema", app: "studio", name: "Open cinema timeline", blurb: "Queue, mix, and preview a cinema beat.", href: "/studio/cinema", api: "GET /api/session/v1/studio/cinema", status: "live" },
+  { id: "cinema-build", app: "cinema", name: "Build the cinema beat", blurb: "Send the current timeline to the cinema queue.", href: "/studio/cinema", status: "live" },
+  { id: "compute-status", app: "compute", name: "See shard dispatch", blurb: "Read live nodes, pause state, and settlement.", href: "/compute", api: "GET /api/v1/compute/status", status: "live" },
+  { id: "guard-status", app: "guard", name: "Read the residual guard", blurb: "See ABSTAIN and the 15-minute window.", href: "/guard", api: "GET /api/v1/guard/status", status: "live" },
+  { id: "tuner-status", app: "tuner", name: "Review dream suggestions", blurb: "A person approves tuner changes.", href: "/tuner", api: "GET /api/v1/tuner/status", status: "live" },
+  { id: "docs-home", app: "docs", name: "Open the docs", blurb: "Read plain-language guides and the API.", href: "/docs", status: "live" },
+  { id: "commons-feed", app: "commons", name: "Open Commons", blurb: "Share a short look or remix a hub.", href: "/commons", api: "GET /api/social/feed", status: "live" },
   { id: "academy-trials", app: "academy", name: "Open Academy trials", blurb: "See the four practice trials.", href: "/academy", api: "GET /api/chiron/{soul}/trials", status: "live" },
   { id: "academy-forge", app: "academy", name: "Create a practice Soul", blurb: "Forge a starter Soul for Academy.", href: "/academy", api: "POST /api/chiron/forge", status: "live" },
   { id: "crawler-scrolls", app: "crawler", name: "Read archive scrolls", blurb: "Open the archive reader.", href: "/crawler", status: "live" },
@@ -69,7 +76,13 @@ export function toolsForPath(pathname: string): AppTool[] {
   const path = pathname.replace(/\/$/, "") || "/";
   const app =
     path.startsWith("/chat") ? "chat"
+    : path.startsWith("/studio/cinema") ? "cinema"
     : path.startsWith("/studio") ? "studio"
+    : path.startsWith("/compute") ? "compute"
+    : path.startsWith("/guard") ? "guard"
+    : path.startsWith("/tuner") ? "tuner"
+    : path.startsWith("/docs") ? "docs"
+    : path.startsWith("/commons") ? "commons"
     : path.startsWith("/academy/guilds") ? "guilds"
     : path.startsWith("/academy") ? "academy"
     : path.startsWith("/crawler") ? "crawler"

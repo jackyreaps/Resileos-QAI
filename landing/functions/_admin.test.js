@@ -63,6 +63,7 @@ test("publicApiAllowed lets through only what chat and Studio use", () => {
     ["GET", "files"], ["POST", "files"], ["GET", "files/0123456789abcdef0123456789abcdef"], ["DELETE", "files/0123456789abcdef0123456789abcdef"],
     ["GET", "conversations"], ["POST", "conversations"], ["GET", "conversations/abc123"], ["PUT", "conversations/abc123"],
     ["POST", "studio/forge/video"], ["POST", "studio/video"], ["POST", "generate/video"],
+    ["GET", "studio/cinema"], ["POST", "studio/cinema"], ["GET", "studio/cinema/queue"],
     ["POST", "studio/variations"], ["POST", "studio/clip-from-picture"],
     ["GET", "aphrodite/anon/state"], ["HEAD", "ready"],
     ["GET", "state/export"], ["POST", "state/import"], ["GET", "state/telemetry"], ["POST", "state/logout"],
