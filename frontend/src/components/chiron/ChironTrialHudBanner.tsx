@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { readAcademySession, type TrialRow, type TrialsPayload } from "@/lib/chiron";
+import { readAcademySession, trialForPath, type TrialRow, type TrialsPayload } from "@/lib/chiron";
 import { trialNoted } from "@/lib/overlay/bus";
+import { unlockCodex } from "@/lib/progress/codex";
+import { patchEmbodied } from "@/lib/soul/embodied";
 
-export function ChironTrialHudBanner({ surface }: { surface: "chat" | "studio" | "crawler" | "characters" }) {
+export function ChironTrialHudBanner({ surface }: { surface?: "chat" | "studio" | "crawler" | "characters" | "app" }) {
   const [row, setRow] = useState<TrialRow | null>(null);
   const [soulId, setSoulId] = useState("");
   const [error, setError] = useState("");
@@ -37,16 +39,20 @@ export function ChironTrialHudBanner({ surface }: { surface: "chat" | "studio" |
       setRow(null);
       return;
     }
-    const target = active.trial.app_target;
-    const matches =
-      (surface === "chat" && target === "chat_memory") ||
-      (surface === "studio" && target === "studio_forge") ||
-      (surface === "crawler" && target === "spectral_crawler") ||
-      (surface === "characters" && target === "styx_arena") ||
-      Boolean(trialHint);
-    const next = matches ? active : payload.active;
+    const pathTrial = trialForPath(window.location.pathname);
+    const hinted = payload.trials.find((item) => item.trial.trial_id === (trialHint || pathTrial?.trialId));
+    const next = hinted && hinted.progress.status !== "LOCKED" ? hinted : active;
     setRow(next);
-    if (next) trialNoted(next.trial.title);
+    if (next) {
+      trialNoted(next.trial.title);
+      patchEmbodied({ mood: "speaking", caption: next.trial.subtitle, lookAt: next.trial.href });
+      if (next.progress.status === "GRADUATED") {
+        unlockCodex("skill:trial");
+        if (next.progress.graduation_receipt_hash) unlockCodex("receipt:check");
+      }
+    }
+    // Path decides the trial; surface is kept for older callers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surface]);
 
   useEffect(() => {
@@ -72,20 +78,14 @@ export function ChironTrialHudBanner({ surface }: { surface: "chat" | "studio" |
         payload.trials.find((item) => item.trial.trial_id === trialHint && item.progress.status !== "LOCKED") ||
         payload.trials.find((item) => item.progress.status === "GRADUATED" && item.trial.trial_id === trialHint) ||
         null;
-      if (!active) {
-        setRow(null);
-        return;
-      }
-      const target = active.trial.app_target;
-      const matches =
-        (surface === "chat" && target === "chat_memory") ||
-        (surface === "studio" && target === "studio_forge") ||
-        (surface === "crawler" && target === "spectral_crawler") ||
-        (surface === "characters" && target === "styx_arena") ||
-        Boolean(trialHint);
-      const next = matches ? active : payload.active;
+      const pathTrial = trialForPath(window.location.pathname);
+      const hinted = payload.trials.find((item) => item.trial.trial_id === (trialHint || pathTrial?.trialId));
+      const next = hinted && hinted.progress.status !== "LOCKED" ? hinted : active;
       setRow(next);
-      if (next) trialNoted(next.trial.title);
+      if (next) {
+        trialNoted(next.trial.title);
+        patchEmbodied({ mood: "speaking", caption: next.trial.subtitle, lookAt: next.trial.href });
+      }
     };
     boot().catch((err: Error) => {
       if (!cancelled) setError(err.message);

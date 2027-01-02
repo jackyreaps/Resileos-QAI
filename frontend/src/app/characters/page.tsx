@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
 import { AgentStrip } from "@/components/characters/AgentStrip";
 import { CredentialSetupModal } from "@/components/characters/CredentialSetupModal";
 import { SquadCard } from "@/components/characters/SquadCard";
@@ -129,7 +128,6 @@ export default function CharactersPage() {
 
   return (
     <>
-    <ChironTrialHudBanner surface="characters" />
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10">
       <header>
         <h1 className="text-3xl font-semibold">Characters</h1>
@@ -244,6 +242,11 @@ export default function CharactersPage() {
                     body: JSON.stringify({ members }),
                   });
                   setParty(members);
+                  try {
+                    window.localStorage.setItem("resileos.party", JSON.stringify(members));
+                  } catch {
+                    /* private mode */
+                  }
                   const nextPlan = await api<{ intent?: string; routed_soul_id?: string | null; formed?: boolean }>(
                     `/api/agents/${encodeURIComponent(members[0])}/party/plan?intent=fact_audit`,
                   );

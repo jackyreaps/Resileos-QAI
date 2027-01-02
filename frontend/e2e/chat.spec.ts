@@ -11,7 +11,7 @@ test("chat answers a sample question", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "What do you want to know?" })).toBeVisible();
   await page.getByPlaceholder("Ask a question, paste a website, or drop in notes").fill("Where is the company Alice works at located?");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Acme is in Paris.")).toBeVisible();
+  await expect(page.getByText("Acme is in Paris.").first()).toBeVisible();
 });
 
 test("chat search recalls a saved fact", async ({ page }) => {

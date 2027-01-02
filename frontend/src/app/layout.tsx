@@ -8,6 +8,7 @@ import { GamepadHost } from "@/components/input/GamepadHost";
 import { TelemetryListener } from "@/components/improve/telemetry-listener";
 import { SetPieceHost } from "@/components/motion/SetPieceHost";
 import { QualityBoot } from "@/components/quality/QualityBoot";
+import { EmbodiedSoulHost } from "@/components/souls/EmbodiedSoulHost";
 import { Shell } from "@/components/shell";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SceneWipe />
           <HudMeters />
           <RightMenu />
+          <EmbodiedSoulHost />
           <Shell>{children}</Shell>
         </ThemeProvider>
       </body>

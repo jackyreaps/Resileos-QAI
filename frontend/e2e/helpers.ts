@@ -7,7 +7,7 @@ const triples = [
 
 export async function mockAppApis(page: Page) {
   await page.route("**/api/session/me", async (route) => {
-    await route.fulfill({ json: { signed_in: false } });
+    await route.fulfill({ json: { signed_in: false, csrf: "test-csrf" } });
   });
   await page.route("**/api/session/login", async (route) => {
     await route.fulfill({ json: { csrf: "test-csrf", email: "reader@example.com" } });
@@ -30,6 +30,9 @@ export async function mockAppApis(page: Page) {
     await route.fulfill({ json: { triples } });
   });
   await page.route("**/api/session/v1/demo", async (route) => {
+    await route.fulfill({ json: { facts: 12, triples, world: "world:demo" } });
+  });
+  await page.route("**/api/session/v1/demo/", async (route) => {
     await route.fulfill({ json: { facts: 12, triples, world: "world:demo" } });
   });
   await page.route("**/api/session/v1/chat/stream", async (route) => {
@@ -95,6 +98,25 @@ export async function mockAppApis(page: Page) {
   });
   await page.route("**/api/chiron/**/trials/**/start", async (route) => {
     await route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/chiron/**/start", async (route) => {
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/session/v1/studio/cinema**", async (route) => {
+    await route.fulfill({
+      json: {
+        status: "OK",
+        capabilities: { ffmpeg: { label: "CPU fallback", available: true } },
+        jobs: [],
+        label: "Cinema ready",
+      },
+    });
+  });
+  await page.route("**/api/social/**", async (route) => {
+    await route.fulfill({ json: { posts: [], patterns: [], moniker: null, plain_english: "No shared looks yet." } });
+  });
+  await page.route("**/api/agents/commitment", async (route) => {
+    await route.fulfill({ json: { tier: "free", limits: { state_steps: 200 }, remaining: { state_steps: 200 }, pay_to_win: false } });
   });
   await page.route("**/api/create-checkout-session", async (route) => {
     await route.fulfill({

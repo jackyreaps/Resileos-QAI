@@ -7,7 +7,23 @@ import json
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Literal, Mapping
 
-TrialAppTarget = Literal["chat_memory", "studio_forge", "spectral_crawler", "styx_arena"]
+TrialAppTarget = Literal[
+    "chat_memory",
+    "studio_forge",
+    "spectral_crawler",
+    "styx_arena",
+    "souls_talk",
+    "hubs_share",
+    "commons_remix",
+    "guild_tracks",
+    "proof_receipt",
+    "files_keep",
+    "cinema_cut",
+    "play_world",
+    "video_board",
+    "docs_read",
+    "improve_report",
+]
 TrialStatus = Literal["LOCKED", "AVAILABLE", "IN_PROGRESS", "GRADUATED"]
 
 

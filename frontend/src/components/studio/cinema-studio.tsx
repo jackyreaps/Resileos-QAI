@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { AgentEye } from "@/components/characters/AgentEye";
@@ -37,19 +38,32 @@ type CinemaResult = {
 
 export function CinemaToolDock({
   onBuild,
-  busy,
+  busy = false,
 }: {
-  onBuild: () => void;
-  busy: boolean;
+  onBuild?: () => void;
+  busy?: boolean;
 }) {
+  const router = useRouter();
+
+  function build() {
+    if (onBuild) {
+      onBuild();
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("resileos:cinema-build"));
+    if (!window.location.pathname.replace(/\/$/, "").startsWith("/studio/cinema")) {
+      router.push("/studio/cinema");
+    }
+  }
+
   return (
     <aside className="rounded-2xl border border-border bg-card p-4" data-dock="cinema">
       <h2 className="text-sm font-medium">Cinema tools</h2>
       <p className="mt-2 text-xs text-muted-foreground">
-        Timeline, queue, mix, and preview. When the spatial Studio dock from the display-layer work lands, these same controls plug in there.
+        Timeline, queue, mix, and preview. These same controls sit in the per-app tool dock.
       </p>
       <div className="mt-3 flex flex-col gap-2">
-        <Button type="button" onClick={onBuild} disabled={busy}>
+        <Button type="button" onClick={build} disabled={busy}>
           {busy ? "Building…" : "Make sequence"}
         </Button>
         <a className="text-sm text-primary" href="#timeline">
@@ -94,6 +108,16 @@ export function CinemaStudio() {
       setError(err instanceof Error ? err.message : "Cinema status unavailable");
     }
   }
+
+  useEffect(() => {
+    function onBuild() {
+      void build();
+    }
+    window.addEventListener("resileos:cinema-build", onBuild);
+    return () => window.removeEventListener("resileos:cinema-build", onBuild);
+    // The dock event should call the latest build closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prompt, soul, sfxDb]);
 
   useEffect(() => {
     let cancelled = false;

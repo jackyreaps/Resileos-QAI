@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MedallionAvatar, type MedallionState } from "@/components/souls/MedallionAvatar";
+import { TalkingPortrait } from "@/components/souls/TalkingPortrait";
+import { AgentDepthPanel } from "@/components/souls/AgentDepthPanel";
+import { loadHistory } from "@/lib/souls";
+import { visemeFromSpeech, writeActiveSoul } from "@/lib/soul/embodied";
+import { KOKORO_VOICES } from "@/lib/speech/voice-recipe";
+import { requestMic } from "@/lib/speech/vad";
 import { WaveformBar } from "@/components/souls/WaveformBar";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -29,6 +35,8 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
   const [sttEngine, setSttEngine] = useState<SttEngine>("web_speech");
   const [ttsEngine, setTtsEngine] = useState<TtsEngine>("speechSynthesis");
   const [showType, setShowType] = useState(forceText);
+  const [pip, setPip] = useState(false);
+  const [micNote, setMicNote] = useState("");
   const session = useRef<SttSession | null>(null);
   const silence = useRef<number>(0);
 
@@ -45,6 +53,7 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
       });
       setRecipe(stored);
       setShowType(forceText || !stored.prefers_voice);
+      writeActiveSoul(next.soul_id, next.name);
     });
     chooseSttEngine().then(setSttEngine);
     return () => {
@@ -82,7 +91,7 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
       setCaption(spoken);
       setLastReply(spoken);
       setMode("speaking");
-      const engine = await speakText(spoken, nextRecipe, level);
+      const engine = nextRecipe.captions_only ? "speechSynthesis" : await speakText(spoken, nextRecipe, level);
       setTtsEngine(engine);
       saveRecipe(nextRecipe);
       setRecipe(nextRecipe);
@@ -117,10 +126,11 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
     setCaption("Listening…");
     session.current = await startListening((transcript, final) => {
       setCaption(transcript);
+      if (mode === "speaking") stopSpeaking();
       if (final && transcript.trim().split(/\s+/).length > 1) {
         void finishTurn(transcript, "voice");
       }
-    });
+    }, recipe.language);
     setSttEngine(session.current.engine);
   }
 
@@ -128,6 +138,106 @@ export function SoulConversation({ soulId, forceText = false }: { soulId: string
 
   return (
     <div className="relative flex min-h-[calc(100vh-7rem)] flex-col items-center justify-center gap-6 px-4 py-8">
+      <TalkingPortrait
+        name={soul.name}
+        role={soul.role_title || "Soul"}
+        mood={mode}
+        viseme={visemeFromSpeech(caption, meter)}
+        loudness={meter}
+        caption={caption}
+        transcript={loadHistory(soul.soul_id).map((row) => ({ role: row.role, text: row.text }))}
+        pip={pip}
+        onTogglePip={() => setPip((value) => !value)}
+        onTalk={() => {
+          if (mode === "listening") {
+            session.current?.stop();
+            setMode("idle");
+            setCaption("Tap to talk");
+            return;
+          }
+          void startTalk();
+        }}
+      />
+      <AgentDepthPanel soulId={soul.soul_id} />
+      <div className="flex flex-wrap justify-center gap-2 text-xs">
+        <label>
+          Voice
+          <select
+            className="ml-2 rounded-full border border-border bg-card px-2 py-1"
+            value={recipe.tts_voice}
+            onChange={(event) => {
+              const next = { ...recipe, tts_voice: event.target.value };
+              saveRecipe(next);
+              setRecipe(next);
+            }}
+          >
+            {KOKORO_VOICES.map((voice) => (
+              <option key={voice} value={voice}>
+                {voice}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Speed
+          <input
+            className="ml-2 w-24"
+            type="range"
+            min={0.8}
+            max={1.4}
+            step={0.05}
+            value={recipe.tts_rate}
+            onChange={(event) => {
+              const next = { ...recipe, tts_rate: Number(event.target.value) };
+              saveRecipe(next);
+              setRecipe(next);
+            }}
+          />
+        </label>
+        <label>
+          Language
+          <select
+            className="ml-2 rounded-full border border-border bg-card px-2 py-1"
+            value={recipe.language}
+            onChange={(event) => {
+              const next = { ...recipe, language: event.target.value };
+              saveRecipe(next);
+              setRecipe(next);
+            }}
+          >
+            <option value="en-US">English</option>
+            <option value="es-ES">Spanish</option>
+            <option value="fr-FR">French</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="rounded-full border px-2 py-1"
+          onClick={() => {
+            const next = { ...recipe, captions_only: !recipe.captions_only };
+            saveRecipe(next);
+            setRecipe(next);
+          }}
+        >
+          {recipe.captions_only ? "Captions only" : "Speak replies"}
+        </button>
+        <button
+          type="button"
+          className="rounded-full border px-2 py-1"
+          onClick={() => {
+            void requestMic().then((result) => setMicNote(result.reason));
+          }}
+        >
+          Check microphone
+        </button>
+        {micNote ? <span>{micNote}</span> : null}
+        <Link href={`/souls/${soul.soul_id}/profile`} className="underline">
+          Public profile
+        </Link>
+        <Link href={`/souls/${soul.soul_id}/hire`} className="underline">
+          Hire
+        </Link>
+      </div>
       <p className="text-sm text-muted-foreground">{soul.role_title || "Soul"}</p>
       <h1 className="text-2xl font-semibold">{soul.name}</h1>
       <MedallionAvatar

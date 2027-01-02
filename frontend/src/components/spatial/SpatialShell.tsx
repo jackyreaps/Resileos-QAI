@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
 import { ZoomHud } from "@/components/spatial/ZoomHud";
 import { ScaleZoom } from "@/components/spatial/ScaleZoom";
 import { ParallaxLayer } from "@/components/spatial/ParallaxLayer";
@@ -101,6 +102,7 @@ export function SpatialShell({ children }: { children: React.ReactNode }) {
         className="pointer-events-none absolute inset-0 opacity-70"
       />
       <div className="relative z-10 pb-36">
+        <ChironTrialHudBanner surface="app" />
         <ZoomHud />
         <ScaleZoom level={level}>
           <ParallaxLayer depth={0}>

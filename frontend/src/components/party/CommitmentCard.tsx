@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { loadCommitment, renderCap, type CommitmentSnapshot } from "@/lib/commitment";
 
 const LABELS: Record<string, string> = {
-  VISITOR: "Visitor",
-  COMPANION: "Companion",
-  SPECIALIST: "Specialist",
-  ARCHITECT: "Architect",
+  VISITOR: "Casual Explorer",
+  COMPANION: "Dedicated Companion",
+  SPECIALIST: "Guild Specialist",
+  ARCHITECT: "Autonomous Orchestrator",
 };
 
 export function CommitmentCard() {

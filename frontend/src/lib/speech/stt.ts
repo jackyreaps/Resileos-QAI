@@ -48,7 +48,7 @@ export async function chooseSttEngine(): Promise<SttEngine> {
   return "typed";
 }
 
-export async function startListening(onTranscript: (text: string, final: boolean) => void): Promise<SttSession> {
+export async function startListening(onTranscript: (text: string, final: boolean) => void, lang = "en-US"): Promise<SttSession> {
   const engine = await chooseSttEngine();
   if (engine === "whisper_stream") {
     try {
@@ -64,7 +64,7 @@ export async function startListening(onTranscript: (text: string, final: boolean
   const rec = new Ctor();
   rec.continuous = true;
   rec.interimResults = true;
-  rec.lang = "en-US";
+  rec.lang = lang;
   rec.processLocally = true;
   rec.onresult = (event) => {
     const last = event.results[event.results.length - 1];

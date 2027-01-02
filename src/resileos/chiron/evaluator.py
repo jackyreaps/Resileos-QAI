@@ -91,6 +91,11 @@ class ChironTrialEngine:
                 return current
         if spec.order_index <= 1:
             return current or self._blank_progress(soul_id, spec.trial_id, "AVAILABLE")
+        if spec.order_index > 4:
+            first = self._load_progress(soul_id, "trial_01_memory_hall")
+            if first is not None and first.status == "GRADUATED":
+                return current or self._blank_progress(soul_id, spec.trial_id, "AVAILABLE")
+            return self._blank_progress(soul_id, spec.trial_id, "LOCKED")
         previous = next(item for item in list_trials() if item.order_index == spec.order_index - 1)
         prior = self._load_progress(soul_id, previous.trial_id)
         if prior is not None and prior.status == "GRADUATED":
@@ -153,7 +158,10 @@ class ChironTrialEngine:
         }
 
     def apply_chip(self, soul_id: str, spec: ChironTrialSpec, chip: str) -> dict[str, Any]:
-        action = CHIP_ACTIONS.get(spec.trial_id, {}).get(str(chip or "").strip())
+        chip_name = str(chip or "").strip()
+        action = CHIP_ACTIONS.get(spec.trial_id, {}).get(chip_name)
+        if not action and chip_name in spec.contextual_chips and spec.order_index > 4:
+            action = "practice_step"
         if not action:
             raise ValueError(f"unknown trial action {chip!r}")
         hub = sandbox_hub_id(soul_id, spec.trial_id)
@@ -181,6 +189,8 @@ class ChironTrialEngine:
         elif action == "approve_gate":
             if telemetry.get("obol_bound") and telemetry.get("autonomous_scan_ran"):
                 telemetry["styx_gated_step_completed"] = True
+        elif action == "practice_step":
+            telemetry["practice_step_count"] = int(telemetry.get("practice_step_count") or 0) + 1
         self.rslz_store.save_sandbox_telemetry(hub, telemetry)
         return telemetry
 
@@ -272,11 +282,7 @@ class ChironTrialEngine:
         if current is not None and current.status == "GRADUATED":
             kept = current
         else:
-            unlocked = spec.order_index <= 1
-            if spec.order_index > 1:
-                previous = next(item for item in list_trials() if item.order_index == spec.order_index - 1)
-                prior = self._load_progress(soul_id, previous.trial_id)
-                unlocked = prior is not None and prior.status == "GRADUATED"
+            unlocked = self._status_for(soul_id, spec).status != "LOCKED"
             kept = self._blank_progress(soul_id, trial_id, "AVAILABLE" if unlocked else "LOCKED")
             if kept.status == "AVAILABLE":
                 self.rslz_store.save_trial_progress(soul_id, kept)
@@ -326,6 +332,10 @@ class ChironTrialEngine:
         if "approved_styx_gate" in predicate:
             if stats.get("styx_gated_step_completed", False) is True:
                 met.append("approved_styx_gate")
+
+        if "min_practice_steps" in predicate:
+            if stats.get("practice_step_count", 0) >= predicate["min_practice_steps"]:
+                met.append("min_practice_steps")
 
         return met
 

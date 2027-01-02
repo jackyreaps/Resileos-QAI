@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  transpilePackages: ["three.quarks", "ecctrl", "@takram/three-atmosphere", "@takram/three-clouds", "@takram/three-geospatial"],
   // Cloudflare Pages serves the static export. Local `next dev` / `next build`
   // keep the App Router BFF so the same UI can run against a Node server.
   ...(pagesExport

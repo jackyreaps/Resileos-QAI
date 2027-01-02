@@ -1,7 +1,5 @@
 "use client";
 
-import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
-
 const SCROLLS = [
   { id: "scroll-a", title: "Scroll A", provenance: "Rooted archive note" },
   { id: "scroll-b", title: "Scroll B", provenance: "Rooted archive note" },
@@ -11,7 +9,6 @@ const SCROLLS = [
 export default function CrawlerPage() {
   return (
     <div>
-      <ChironTrialHudBanner surface="crawler" />
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10">
         <header>
           <h1 className="text-3xl font-semibold">Archive reader</h1>

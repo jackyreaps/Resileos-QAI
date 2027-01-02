@@ -40,7 +40,11 @@ export function saveQuality(preset: QualityPreset): void {
 }
 
 export function qualityBudget(preset: QualityPreset) {
-  if (preset === "low") return { dpr: 1, shadows: false, weather: 0, particles: 0, islands: true };
-  if (preset === "high") return { dpr: 1.75, shadows: true, weather: 180, particles: 80, islands: true };
-  return { dpr: 1.25, shadows: false, weather: 60, particles: 24, islands: true };
+  if (preset === "low") {
+    return { dpr: 1, shadows: false, weather: 0, particles: 0, islands: true, physics: false, walk: false, sky: "flat" as const, htmlWindows: false };
+  }
+  if (preset === "high") {
+    return { dpr: 1.75, shadows: true, weather: 180, particles: 80, islands: true, physics: true, walk: true, sky: "geospatial" as const, htmlWindows: true };
+  }
+  return { dpr: 1.25, shadows: false, weather: 60, particles: 24, islands: true, physics: true, walk: true, sky: "drei" as const, htmlWindows: true };
 }

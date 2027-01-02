@@ -11,6 +11,8 @@ export type VoiceRecipe = {
   avg_response_len: number;
   keep_score: number;
   checkpoint_hash: string;
+  language: string;
+  captions_only: boolean;
 };
 
 const KEY = "resileos.voice.recipes";
@@ -30,6 +32,8 @@ export function defaultRecipe(soulId: string, voiceAnchor = "", rate = 1, regist
     avg_response_len: 40,
     keep_score: 0.5,
     checkpoint_hash: "",
+    language: "en-US",
+    captions_only: false,
   };
 }
 

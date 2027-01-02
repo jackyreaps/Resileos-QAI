@@ -102,6 +102,52 @@ TRIALS: tuple[ChironTrialSpec, ...] = (
     ),
 )
 
+def _app_trial(
+    *,
+    trial_id: str,
+    order_index: int,
+    app_target: str,
+    title: str,
+    subtitle: str,
+    href: str,
+    chips: tuple[str, str],
+    skill: str,
+) -> ChironTrialSpec:
+    return ChironTrialSpec(
+        trial_id=trial_id,
+        order_index=order_index,
+        app_target=app_target,  # type: ignore[arg-type]
+        title=title,
+        subtitle=subtitle,
+        step_cost_multiplier=TRIAL_STEP_MULTIPLIER,
+        max_trial_steps=25,
+        seeded_world_triples=(("practice", "room", app_target),),
+        contextual_chips=chips,
+        completion_predicate={"min_practice_steps": 2},
+        reward_skill_id=skill,
+        href=href,
+        objectives=(
+            {"id": "min_practice_steps", "label": "Finish both practice steps in the live app"},
+        ),
+    )
+
+
+APP_TRIALS: tuple[ChironTrialSpec, ...] = (
+    _app_trial(trial_id="trial_05_souls_talk", order_index=5, app_target="souls_talk", title="Talk with a Soul", subtitle="Open a Soul, speak or type, and keep the reply.", href="/souls?trial=trial_05_souls_talk", chips=("Open a Soul", "Send a turn"), skill="skill:chiron_soul_talk"),
+    _app_trial(trial_id="trial_06_hubs_share", order_index=6, app_target="hubs_share", title="Share a hub", subtitle="Open a starter hub and set how a person and a group share.", href="/hubs?trial=trial_06_hubs_share", chips=("Open a starter hub", "Set sharing"), skill="skill:chiron_hub_share"),
+    _app_trial(trial_id="trial_07_commons_remix", order_index=7, app_target="commons_remix", title="Remix in Commons", subtitle="Read a shared look and remix one.", href="/commons?trial=trial_07_commons_remix", chips=("Read the feed", "Remix a look"), skill="skill:chiron_commons_remix"),
+    _app_trial(trial_id="trial_08_guild_tracks", order_index=8, app_target="guild_tracks", title="Open a guild track", subtitle="See a mastery track and its sector commons.", href="/academy/guilds?trial=trial_08_guild_tracks", chips=("Open a track", "Read the commons"), skill="skill:chiron_guild_track"),
+    _app_trial(trial_id="trial_09_proof_receipt", order_index=9, app_target="proof_receipt", title="Check a receipt", subtitle="Open Proof and verify a shared receipt.", href="/proof?trial=trial_09_proof_receipt", chips=("Open Proof", "Verify a receipt"), skill="skill:chiron_proof_check"),
+    _app_trial(trial_id="trial_10_files_keep", order_index=10, app_target="files_keep", title="Keep a file", subtitle="Open Files and see a private upload.", href="/files?trial=trial_10_files_keep", chips=("Open Files", "See a private file"), skill="skill:chiron_files_keep"),
+    _app_trial(trial_id="trial_11_cinema_cut", order_index=11, app_target="cinema_cut", title="Cut a cinema beat", subtitle="Open the cinema timeline and preview a beat.", href="/studio/cinema?trial=trial_11_cinema_cut", chips=("Open cinema", "Preview a beat"), skill="skill:chiron_cinema_cut"),
+    _app_trial(trial_id="trial_12_play_world", order_index=12, app_target="play_world", title="Play the small world", subtitle="Move and gather a star.", href="/game?trial=trial_12_play_world", chips=("Move", "Gather a star"), skill="skill:chiron_play_world"),
+    _app_trial(trial_id="trial_13_video_board", order_index=13, app_target="video_board", title="Step a storyboard", subtitle="Open Video and step one frame.", href="/video?trial=trial_13_video_board", chips=("Open Video", "Step a frame"), skill="skill:chiron_video_board"),
+    _app_trial(trial_id="trial_14_docs_read", order_index=14, app_target="docs_read", title="Read the docs", subtitle="Open Docs and find the Chat guide.", href="/docs?trial=trial_14_docs_read", chips=("Open Docs", "Find Chat"), skill="skill:chiron_docs_read"),
+    _app_trial(trial_id="trial_15_improve_report", order_index=15, app_target="improve_report", title="Report a problem", subtitle="Open the improvement queue.", href="/improve?trial=trial_15_improve_report", chips=("Open improvements", "Read a report"), skill="skill:chiron_improve_report"),
+)
+
+TRIALS = TRIALS + APP_TRIALS
+
 TRIAL_BY_ID = {spec.trial_id: spec for spec in TRIALS}
 
 

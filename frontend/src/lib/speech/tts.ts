@@ -53,6 +53,7 @@ function speakNative(text: string, recipe: VoiceRecipe, volume: number): Promise
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = recipe.language || "en-US";
     utterance.rate = recipe.tts_rate;
     utterance.volume = volume;
     utterance.pitch = recipe.voice_register === "low" ? 0.85 : recipe.voice_register === "playful" ? 1.15 : 1;
@@ -162,6 +163,8 @@ export async function speakHint(text: string): Promise<void> {
     avg_response_len: 8,
     keep_score: 1,
     checkpoint_hash: "",
+    language: "en-US",
+    captions_only: false,
   };
   await speakNative(text, recipe, KOKORO_VOLUME);
 }

@@ -1,4 +1,4 @@
-type Zone = "hub" | "academy" | "studio" | "commons" | "play";
+export type Zone = "hub" | "academy" | "studio" | "commons" | "play";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -36,6 +36,10 @@ export function setAmbientMuted(next: boolean): void {
   if (!audio || !master) return;
   if (!muted) void audio.resume();
   master.gain.setTargetAtTime(muted ? 0 : 0.035, audio.currentTime, 0.08);
+  void import("@/lib/audio/tone-hub").then(({ setHubMuted, playHubZone }) => {
+    void setHubMuted(next);
+    if (!next) void playHubZone("hub");
+  });
 }
 
 export function playZone(zone: Zone): void {
@@ -52,6 +56,12 @@ export function playZone(zone: Zone): void {
   filter.connect(master);
   osc.start();
   current = osc;
+  if (!muted) {
+    void import("@/lib/audio/tone-hub").then(({ playHubZone, playHubSfx }) => {
+      void playHubZone(zone);
+      void playHubSfx("whoosh");
+    });
+  }
 }
 
 export function zoneForPath(path: string): Zone {

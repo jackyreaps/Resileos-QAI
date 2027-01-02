@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { AcademyKonvaLayers } from "@/components/chiron/AcademyKonvaLayers";
-import { ChironTrialHudBanner } from "@/components/chiron/ChironTrialHudBanner";
+import { VisualRigPanel } from "@/components/studio/VisualRigPanel";
 
 export function StudioChrome({
   children,
@@ -20,14 +20,14 @@ export function StudioChrome({
   const cinema = pathname.startsWith("/studio/cinema");
   return (
     <div>
-      <ChironTrialHudBanner surface="studio" />
       {cinema ? (
         <div className="mx-auto max-w-6xl px-4 py-6">{children}</div>
       ) : (
-        <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl gap-4 px-4 py-6 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
+        <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl gap-4 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)_280px]">
           <div>{sidebar}</div>
           <div className="space-y-4">
             {children}
+            <VisualRigPanel />
             <AcademyKonvaLayers />
             {panels}
           </div>

@@ -30,9 +30,9 @@ export function QuestChain() {
   const chapter = QUEST_CHAPTERS[Math.min(quest.chapter, QUEST_CHAPTERS.length - 1)];
   if (!open || !chapter) {
     return (
-      <div className="fixed bottom-3 right-3 z-40">
+      <div className="fixed right-3 top-28 z-40">
         <Button asChild size="sm" variant="outline" data-coach="learn-app">
-          <Link href={`/academy?learn=${encodeURIComponent(pathname)}`}>Learn this app</Link>
+          <Link href={`${pathname}?learn=${encodeURIComponent(pathname)}`}>Learn this app</Link>
         </Button>
       </div>
     );
@@ -40,7 +40,7 @@ export function QuestChain() {
 
   return (
     <aside
-      className="fixed bottom-3 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card p-4 shadow-xl"
+      className="fixed right-3 top-28 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card p-4 shadow-xl"
       data-testid="quest-chain"
     >
       <div className="text-xs uppercase tracking-wide text-muted-foreground">

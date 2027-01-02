@@ -26,6 +26,7 @@ export const CORE_WINDOWS: MiniWindowSpec[] = [
   { id: "app:social", label: "Commons", kind: "social", href: "/commons", x: 360, y: 40, packet: "social" },
   { id: "app:studio", label: "Studio", kind: "studio", href: "/studio", x: 40, y: -160, packet: "world" },
   { id: "app:video", label: "Video", kind: "video", href: "/video", x: 200, y: -180, packet: "world" },
+  { id: "app:cinema", label: "Cinema", kind: "video", href: "/studio/cinema", x: 240, y: -80, packet: "cinema" },
   { id: "app:game", label: "Play", kind: "game", href: "/game", x: 80, y: 40, packet: "world" },
   { id: "app:improve", label: "Improvements", kind: "improve", href: "/improve", x: -320, y: -160, packet: "improve" },
 ];

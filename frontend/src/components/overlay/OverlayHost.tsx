@@ -33,7 +33,7 @@ export function OverlayHost() {
         <AgentEye blink={overlay.eye.blink} widen={overlay.eye.widen} red={overlay.eye.red} />
         {overlay.hint ? <span className="max-w-[9rem] truncate text-[11px] text-muted-foreground">{overlay.hint}</span> : null}
       </LiquidSurface>
-      <div className="pointer-events-auto absolute bottom-4 right-3 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-2">
+      <div className="pointer-events-auto absolute left-1/2 top-16 flex w-[min(20rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col gap-2">
         {overlay.toasts.map((toast) => (
           <button
             key={toast.id}

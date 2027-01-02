@@ -238,7 +238,16 @@ def test_chiron_http_routes_start_evaluate_reset(client, academy):
     listed = client.get(f"/api/chiron/{soul_id}/trials")
     assert listed.status_code == 200
     body = listed.json()
-    assert len(body["trials"]) == 4
+    assert len(body["trials"]) >= 4
+    assert {row["trial"]["trial_id"] for row in body["trials"]} >= {
+        "trial_01_memory_hall",
+        "trial_02_studio_forge",
+        "trial_03_spectral_labyrinth",
+        "trial_04_styx_arena",
+        "trial_05_souls_talk",
+    }
+    souls_trial = next(row for row in body["trials"] if row["trial"]["trial_id"] == "trial_05_souls_talk")
+    assert souls_trial["progress"]["status"] == "LOCKED"
     assert body["step_cost_multiplier"] == 0.25
     started = client.post(f"/api/chiron/{soul_id}/trials/trial_01_memory_hall/start")
     assert started.status_code == 200

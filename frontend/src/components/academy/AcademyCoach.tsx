@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { QuestChain } from "@/components/progress/QuestChain";
 import { api } from "@/lib/api";
-import { readAcademySession, rememberAcademySession, type TrialsPayload } from "@/lib/chiron";
+import { readAcademySession, rememberAcademySession, trialForPath, type TrialsPayload } from "@/lib/chiron";
 import { stateChange } from "@/lib/overlay/bus";
 
 const INTRO_KEY = "resileos.intro.done";
@@ -48,6 +47,7 @@ export function AcademyCoach() {
   }, [pathname, params]);
 
   const learn = params.get("learn") || params.get("trial");
+  const mapped = trialForPath(pathname);
   const active = payload?.active || payload?.trials.find((row) => row.progress.status === "IN_PROGRESS") || null;
   const showGuide = Boolean(learn || active) && !skipped;
   const room = ROOM_STEPS[pathname.replace(/\/$/, "") || "/"];
@@ -56,9 +56,10 @@ export function AcademyCoach() {
     if (intro) return "Welcome. We will walk one short path, then open the Academy.";
     if (active) return `${active.trial.title}: ${active.trial.subtitle}`;
     if (learn && room) return room.copy;
+    if (learn && mapped) return `Start ${mapped.title}. Do the highlighted step yourself.`;
     if (learn) return "This room has a practice path. Start it from Academy when you are ready.";
     return "";
-  }, [intro, active, learn, room]);
+  }, [intro, active, learn, room, mapped]);
 
   useEffect(() => {
     if (hint) stateChange("academy", "coach", hint.split(" ").slice(0, 8).join(" "));
@@ -81,7 +82,7 @@ export function AcademyCoach() {
   }
 
   return (
-    <div className="fixed bottom-3 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card p-4 shadow-xl">
+    <div className="fixed right-3 top-28 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card p-4 shadow-xl">
       <div className="text-sm font-medium">{intro ? "First visit" : "Academy guide"}</div>
       <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
       {active ? (
@@ -101,14 +102,34 @@ export function AcademyCoach() {
             onClick={() => {
               window.localStorage.setItem(INTRO_KEY, "1");
               setIntro(false);
-              router.push("/academy?learn=/");
+              router.push("/chat?trial=trial_01_memory_hall&learn=/chat");
             }}
           >
             Start the Academy
           </Button>
         ) : (
-          <Button asChild size="sm">
-            <Link href={active?.trial.href || "/academy"}>{active ? "Resume this trial" : "Do the next step"}</Link>
+          <Button
+            size="sm"
+            type="button"
+            onClick={() => {
+              const session = readAcademySession();
+              const trialId = active?.trial.trial_id || mapped?.trialId || "trial_01_memory_hall";
+              const href = active?.trial.href || mapped?.prefix || "/academy";
+              const soulId = session.soulId;
+              const go = () => {
+                rememberAcademySession(soulId, trialId);
+                router.push(href.includes("?") ? href : `${href}?trial=${trialId}`);
+              };
+              if (!soulId) {
+                router.push("/academy");
+                return;
+              }
+              void api(`/api/chiron/${encodeURIComponent(soulId)}/trials/${encodeURIComponent(trialId)}/start`, { method: "POST" })
+                .then(go)
+                .catch(() => router.push("/academy"));
+            }}
+          >
+            {active ? "Resume this trial" : "Start this trial"}
           </Button>
         )}
         <Button
